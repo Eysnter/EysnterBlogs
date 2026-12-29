@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-test("subpath build output does not contain un-prefixed theme internal routes", () => {
+test("subpath build output does not contain un-prefixed theme internal routes", (t) => {
 	const distDir = path.resolve("dist");
-	if (!fs.existsSync(distDir)) {
+	if (!fs.existsSync(path.join(distDir, "index.html"))) { t.skip("Requires static package subpath build; current application emits an SSR server/client bundle");
 		return;
 	}
 

@@ -1,12 +1,10 @@
 ---
-import ArchivePanel from "@components/organisms/ArchivePanel.svelte";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandArchiveView } from "@components/island-journal/IslandArchiveView";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import { archivePosts, requestProfile, unavailable } from "../utils/preview";
 export const prerender=false;
 Astro.response.headers.set("Cache-Control","no-store");
@@ -17,33 +15,31 @@ const [sortedPostsList, profile] = await Promise.all([
 ]);
 if(!sortedPostsList) return unavailable(503);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const archiveSummary = `${sortedPostsList.length} ${i18n(I18nKey.postsCount)}`;
 const urlCat = Astro.url.searchParams.get("category") || "";
 const urlTag = Astro.url.searchParams.get("tag") || "";
 const defaultTab = urlCat ? "category" : urlTag ? "tag" : "year";
+const design = activeAppearancePreview()?.purpose==="design";
+const designDates=["2026-12-20","2026-12-05","2026-10-13","2025-11-16","2025-09-04","2024-12-21"];
 ---
 
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={i18n(I18nKey.archive)} description={archiveSummary}>
 		<IslandArchiveView
 			client:load
 			defaultTab={defaultTab}
 			initialCategory={urlCat}
 			initialTag={urlTag}
-			posts={sortedPostsList.map((p) => ({
+			defaultFold={appearance.island.archiveDefaultFold}
+      designPreview={design}
+      posts={sortedPostsList.map((p,i) => ({
 				slug: p.slug,
 				url: p.url,
 				title: p.data.title,
-				published: p.data.published.toISOString().slice(0, 10),
+				published: design ? designDates[i % designDates.length] : Number.isFinite(p.data.published.getTime()) ? p.data.published.toISOString().slice(0, 10) : "",
 				category: p.data.category || "",
 				tags: p.data.tags || [],
 				words: p.data.words,
 			}))}
 		/>
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={i18n(I18nKey.archive)} description={archiveSummary} page="archive">
-    <ArchivePanel sortedPosts={sortedPostsList} client:visible></ArchivePanel>
-</MainGridLayout>
-)}
+

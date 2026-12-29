@@ -1,0 +1,70 @@
+.ij-anime-page{display:grid;gap:18px;min-width:0;container-type:inline-size}
+.ij-anime-sheet{background:var(--ij-paper);color:var(--ij-ink);border:1px solid var(--ij-border);border-radius:16px;min-width:0}
+.ij-anime-intro{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:22px 24px;border-top:3px solid var(--ij-mint); }
+.ij-anime-eyebrow{display:inline-flex;align-items:center;gap:7px;color:var(--ij-ink-soft);font-size:12px;font-weight:700;letter-spacing:.06em}
+.ij-anime-intro h1{font-size:26px;font-weight:850;margin:7px 0 4px;color:var(--ij-ink-strong);line-height:1.25}
+.ij-anime-intro p{line-height:1.6;font-size:14px;margin:0;color:var(--ij-ink-soft)}
+.ij-anime-intro-count{min-width:76px;padding-left:18px;border-left:1px dashed var(--ij-border);display:grid;text-align:center;gap:2px;color:var(--ij-ink-soft);font-size:12px;flex-shrink:0}
+.ij-anime-intro-count strong{color:var(--ij-ink-strong);font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+.ij-anime-controls{display:grid;gap:13px;padding:16px 20px}
+.ij-anime-search{display:flex;align-items:center;gap:9px;border:1px solid var(--ij-border);border-radius:9px;padding:0 10px;color:var(--ij-ink-soft)}
+.ij-anime-search input{background:none;border:0;min-width:0;flex:1;height:44px;color:var(--ij-ink-strong);outline:none;font:inherit}
+.ij-anime-search:focus-within{outline:2px solid var(--ij-mint);outline-offset:2px}
+.ij-anime-page button,.ij-anime-widget a{color:var(--ij-ink);font:inherit;cursor:pointer}
+.ij-anime-page button:focus-visible,.ij-anime-widget a:focus-visible{outline:2px solid var(--ij-link);outline-offset:2px}
+.ij-anime-search button,.ij-anime-results button{background:none;border:0;font-size:13px;min-height:38px;color:var(--ij-link)}
+.ij-anime-status-tabs{display:flex;flex-wrap:wrap;gap:7px}
+.ij-anime-status-tabs button,.ij-anime-facets button,.ij-anime-pagination button,.ij-anime-empty button{border:1px solid var(--ij-border);border-radius:8px;background:transparent;min-height:38px;padding:6px 11px;font-size:13px;font-weight:700}
+.ij-anime-status-tabs button b{font-variant-numeric:tabular-nums;color:var(--ij-ink-soft);margin-inline-start:4px;font-size:12px}
+.ij-anime-status-tabs button[aria-pressed=true],.ij-anime-facets button[aria-pressed=true]{border-color:var(--ij-mint);background:color-mix(in srgb,var(--ij-mint-soft) 45%,var(--ij-paper));color:var(--ij-ink-strong)}
+.ij-anime-facets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:9px;border-top:1px solid var(--ij-border)}
+.ij-anime-facets>span{font-size:12px;font-weight:800;color:var(--ij-ink-soft);margin-right:4px}
+.ij-anime-facets button{min-height:32px;padding:4px 7px;font-size:12px;border-radius:6px;font-weight:500}
+.ij-anime-facets small{font-size:10px;color:var(--ij-ink-soft)}
+.ij-anime-results{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ij-anime-results h2{font-size:19px;font-weight:800;color:var(--ij-ink-strong);margin:0}
+.ij-anime-results h2 span{font-size:12px;font-weight:500;color:var(--ij-ink-soft);margin-left:7px}
+.ij-anime-shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ij-anime-entry{display:grid;grid-template-columns:minmax(92px,32%) minmax(0,1fr);gap:13px;padding:13px;align-items:start;transition:border-color .16s}
+.ij-anime-entry:hover{border-color:var(--ij-border-strong)}
+.ij-anime-cover{aspect-ratio:2/3;overflow:hidden;border:1px solid var(--ij-border);border-radius:9px;background:var(--ij-paper-deep)}
+.ij-anime-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.ij-anime-placeholder{display:grid;place-content:center;justify-items:center;height:100%;gap:8px;font-size:12px;color:var(--ij-ink-soft)}
+.ij-anime-entry-content{display:grid;gap:6px;min-width:0;align-content:start}
+.ij-anime-entry-kicker{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;color:var(--ij-ink-soft);font-size:11px;line-height:1.4}
+.ij-anime-status{font-size:11px;font-weight:800;padding:2px 6px;border:1px solid var(--ij-border);border-radius:5px;color:var(--ij-ink-strong);white-space:nowrap}
+.ij-anime-status[data-status=watching]{border-color:var(--ij-mint);background:var(--ij-mint-soft)}
+.ij-anime-status[data-status=completed]{border-color:color-mix(in srgb,var(--ij-mint) 65%,var(--ij-border))}
+.ij-anime-status[data-status=planned]{border-style:dashed}
+.ij-anime-favorite,.ij-anime-rating{color:var(--ij-ink-soft)}
+.ij-anime-entry h3{font-size:16px;line-height:1.38;font-weight:800;margin:0;color:var(--ij-ink-strong);overflow-wrap:anywhere}
+.ij-anime-entry h3 a{color:inherit;text-decoration:none}
+.ij-anime-entry h3 a:hover{color:var(--ij-link);text-decoration:underline;text-underline-offset:3px}
+.ij-anime-rating{font-size:12px;font-variant-numeric:tabular-nums}.ij-anime-rating span{color:var(--ij-ink-strong)}
+.ij-anime-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:1.55;color:var(--ij-ink-soft);margin:0}
+.ij-anime-entry-tags{display:flex;flex-wrap:wrap;gap:4px 7px}
+.ij-anime-entry-tags button{background:none;border:0;padding:0;font-size:11px;color:var(--ij-link);max-width:100%;overflow-wrap:anywhere}
+.ij-anime-entry-tags button:hover,.ij-anime-entry-tags button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+.ij-anime-progress{display:grid;gap:4px;padding-top:5px;border-top:1px solid var(--ij-border);font-size:11px;color:var(--ij-ink-soft)}
+.ij-anime-progress>span{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.ij-anime-progress b{font-weight:700;font-variant-numeric:tabular-nums}
+.ij-anime-progress progress{width:100%;height:6px;accent-color:var(--ij-mint);border-radius:6px;overflow:hidden;border:0}
+.ij-anime-progress progress::-webkit-progress-bar{background:var(--ij-paper-deep)}.ij-anime-progress progress::-webkit-progress-value{background:var(--ij-mint)}
+.ij-anime-empty{padding:36px 14px;text-align:center;display:grid;justify-items:center;gap:8px}.ij-anime-empty h3,.ij-anime-empty p{margin:0}.ij-anime-empty p{color:var(--ij-ink-soft);font-size:13px}
+.ij-anime-pagination{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px}.ij-anime-pagination button:disabled{opacity:.4;cursor:not-allowed}
+@container(max-width:600px){.ij-anime-shelf{grid-template-columns:minmax(0,1fr)}.ij-anime-entry{grid-template-columns:98px minmax(0,1fr)}}
+@container(max-width:380px){.ij-anime-intro{padding:17px 14px;gap:9px}.ij-anime-intro h1{font-size:22px}.ij-anime-intro-count{min-width:58px;padding-left:8px}.ij-anime-controls{padding:12px}.ij-anime-status-tabs button{min-height:44px}.ij-anime-facets button{min-height:38px}}
+.ij-anime-widget{display:grid;gap:10px}.ij-anime-widget .ij-widget-head{margin-bottom:0}.ij-anime-widget a{text-decoration:none}
+.ij-anime-widget-rows{display:grid;gap:6px}.ij-anime-widget-rows a{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;font-size:13px;padding:4px 0;border-bottom:1px solid var(--ij-border)}
+.ij-anime-widget-rows a:hover,.ij-anime-widget-tag:hover{color:var(--ij-link)}
+.ij-anime-widget-rows b{font-variant-numeric:tabular-nums;font-size:12px;color:var(--ij-ink-soft)}
+.ij-anime-widget-tags{display:flex;flex-wrap:wrap;gap:5px}.ij-anime-widget-tag{border:1px solid var(--ij-border);border-radius:5px;padding:4px 6px;font-size:12px;overflow-wrap:anywhere}
+.ij-anime-widget-empty{margin:4px 0;color:var(--ij-ink-soft);font-size:12px;line-height:1.6}
+.ij-anime-widget-current{display:grid;gap:9px}.ij-anime-widget-current article{border-bottom:1px solid var(--ij-border);padding-bottom:8px;display:grid;gap:5px;min-width:0}.ij-anime-widget-current article:last-child{border-bottom:0;padding-bottom:0}
+.ij-anime-widget-current h4{font-size:13px;margin:0;overflow-wrap:anywhere;color:var(--ij-ink-strong)}
+
+/* Facet titles are user-defined; a single unbroken name must never widen all controls. */
+.ij-anime-controls { grid-template-columns: minmax(0, 1fr); }
+.ij-anime-controls > * { min-width: 0; max-width: 100%; }
+.ij-anime-facets button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.ij-anime-intro > :first-child { min-width: 0; overflow-wrap: anywhere; }

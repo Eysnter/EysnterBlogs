@@ -1,3 +1,4 @@
+import {canonicalSiteRoot} from "@utils/public-discovery";
 import {liveFeed} from "@utils/live-feed";
 export const prerender=false;
 import { buildAtomXml } from "@utils/feed";
@@ -5,7 +6,7 @@ import type { APIContext } from "astro";
 import { siteConfig } from "@/config";
 
 export async function GET(context: APIContext): Promise<Response> {
-	const site = new URL("/",process.env.BLOG_PUBLIC_ORIGIN || context.url);
+	const site = canonicalSiteRoot(context.site);
 	const {items:posts,profile} = await liveFeed(site);
 
 	const xml = buildAtomXml({

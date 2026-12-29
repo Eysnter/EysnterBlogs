@@ -101,14 +101,14 @@ export default function Timelines() {
             <button
               type="button"
               onClick={() => { setFilter('all'); setPage(1); }}
-              className={`wc-tab${filter === 'all' ? ' wc-tab-active' : ''}`}
+              aria-pressed={filter === 'all'} className={`wc-tab${filter === 'all' ? ' wc-tab-active' : ''}`}
             >
               全部
             </button>
             <button
               type="button"
               onClick={() => { setFilter('my'); setPage(1); }}
-              className={`wc-tab${filter === 'my' ? ' wc-tab-active' : ''}`}
+              aria-pressed={filter === 'my'} className={`wc-tab${filter === 'my' ? ' wc-tab-active' : ''}`}
             >
               我的
             </button>

@@ -168,3 +168,15 @@
     transform: scale(1) translateY(0);
   }
 }
+
+/* Keep the heading and footer accessible even in short/mobile viewports. */
+.modal-dialog{max-height:calc(100dvh - 3rem);display:flex;flex-direction:column;min-height:0}
+.modal-dialog>form{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.modal-header,.modal-footer{flex:none;min-width:0}
+.modal-title-group,.modal-title{min-width:0;overflow-wrap:anywhere}
+.modal-close-btn{flex:none}
+.modal-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.modal-footer{flex-wrap:wrap}
+.modal-footer .wc-btn{max-width:100%;white-space:normal}
+@media(max-width:700px),(pointer:coarse){.modal-backdrop{padding:.75rem}.modal-dialog{max-height:calc(100dvh - 1.5rem)}.modal-header,.modal-body,.modal-footer{padding-inline:1rem}.modal-footer .wc-btn,.modal-close-btn{min-height:44px}.modal-close-btn{min-width:44px}}
+@media(prefers-reduced-motion:reduce){.modal-dialog,.modal-backdrop{animation:none}}

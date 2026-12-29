@@ -1,7 +1,13 @@
-export type IslandArticleMetaStyle = "journal" | "icons" | "bottom-text" | "top-text";
+export function normalizeIslandArticleListMode(value:unknown):"grid"|"list-right"|"grid-wide-3" {
+  return value==="grid-wide-3" ? value : value==="list" || value==="list-right" ? "list-right" : "grid";
+}
+
+export type IslandArticleCardTemplate = "journal" | "editorial-paper";
+export type IslandArticleMetaStyle = "journal" | "icons" | "bottom-text" | "top-text" | "index-tab" | "postmark" | "paper-strip";
 export type IslandArticleCoverRatio = "auto" | "16:9" | "3:2" | "4:3" | "1:1";
 export type IslandArticleCardDensity = "auto" | "compact" | "comfortable";
 export interface IslandArticleCardSettings {
+  postCardTemplate: IslandArticleCardTemplate;
   postCardMetaStyle: IslandArticleMetaStyle;
   postCardDensity: IslandArticleCardDensity;
   postCardCoverFit: "cover" | "contain";
@@ -16,7 +22,7 @@ export interface IslandArticleCardSettings {
 }
 
 export const DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS: IslandArticleCardSettings = {
-  postCardMetaStyle: "journal", postCardDensity: "auto",
+  postCardTemplate: "journal", postCardMetaStyle: "journal", postCardDensity: "auto",
   postCardCoverFit: "cover", postCardCoverRatio: "auto", postCardCoverWidth: 36,
   postCardExcerptLines: 3, postCardTagLimit: 2,
   postCardShowTags: true, postCardShowDate: true, postCardShowCategory: true, postCardShowStats: true,
@@ -32,7 +38,8 @@ export function normalizeIslandArticleCardSettings(raw: unknown): IslandArticleC
   };
   const toggle = (key: string) => r[key] !== false;
   return {
-    postCardMetaStyle: choice("postCardMetaStyle", ["journal", "icons", "bottom-text", "top-text"], "journal"),
+    postCardTemplate: choice("postCardTemplate", ["journal", "editorial-paper"], "journal"),
+    postCardMetaStyle: choice("postCardMetaStyle", ["journal", "icons", "bottom-text", "top-text", "index-tab", "postmark", "paper-strip"], "journal"),
     postCardDensity: choice("postCardDensity", ["auto", "compact", "comfortable"], "auto"),
     postCardCoverFit: choice("postCardCoverFit", ["cover", "contain"], "cover"),
     postCardCoverRatio: choice("postCardCoverRatio", ["auto", "16:9", "3:2", "4:3", "1:1"], "auto"),

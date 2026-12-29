@@ -38,12 +38,12 @@ export function FriendOverview({friends,title,t=identity}:{friends?:Friends;titl
 
 type HealthItem={status?:"online"|"slow"|"offline"|"unknown"|"restricted"|"blocked";latency_ms?:number|null};
 type Probe={items:Record<string,HealthItem>;checked_at:string|null};
-export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Friends;title?:string;isPreview:boolean;t?:Translate}){
- const total=friends?.total||0;
+export function FriendHealth({friends,title,isPreview,simulated=false,t=identity}:{friends?:Friends;title?:string;isPreview:boolean;simulated?:boolean;t?:Translate}){
+ const total=simulated?8:(friends?.total||0);
  const [probe,setProbe]=useState<Probe|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState(false);
- const sample=isPreview?{online:Math.min(2,total),slow:total>=3?1:0,offline:total>=4?1:0,unknown:Math.max(0,total-4)}:null;
+ const sample=simulated?{online:3,slow:2,offline:1,unknown:2}:isPreview?{online:Math.min(2,total),slow:total>=3?1:0,offline:total>=4?1:0,unknown:Math.max(0,total-4)}:null;
  const values=Object.values(probe?.items||{});
  const online=sample?.online??values.filter(i=>i?.status==="online").length;
  const slow=sample?.slow??values.filter(i=>i?.status==="slow"||i?.status==="restricted").length;
@@ -53,7 +53,7 @@ export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Frie
  const ratio=checked?pct(online+slow,checked):null;
  const pieces=[{key:"online",label:t("在线"),n:online},{key:"slow",label:t("较慢"),n:slow},{key:"offline",label:t("离线"),n:offline},{key:"unknown",label:t("未检测"),n:unknown}];
  async function check(){
-  if(isPreview||busy||!total)return;
+  if(simulated||isPreview||busy||!total)return;
   setBusy(true);setError(false);
   try {
    const res=await fetch("/api/friends-health?refresh=1",{cache:"no-store",signal:AbortSignal.timeout(15000)});
@@ -73,8 +73,8 @@ export function FriendHealth({friends,title,isPreview,t=identity}:{friends?:Frie
    </div>
    <div className="ij-signal-legend">{pieces.map(p=><span key={p.key}><i className={"ij-signal-"+p.key}/>{p.label}<b>{p.n}</b></span>)}</div>
   </div>
-  <button type="button" className="ij-friend-action" disabled={busy||isPreview||!total} onClick={check}><IslandIcon name="compass" size={16}/>{busy?t("读取中…"):t("查看检测结果")}</button>
-  <p className="ij-friend-footnote" role="status">{error?t("检测暂不可用，请稍后重试。"):probe?.checked_at?t("检测于")+" "+new Date(probe.checked_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):isPreview?t("示例检测结果"):t("定时后台检测 · 不影响页面加载")}</p>
+  <button type="button" className="ij-friend-action" disabled={simulated||busy||isPreview||!total} onClick={check}><IslandIcon name="compass" size={16}/>{busy?t("读取中…"):t("查看检测结果")}</button>
+  <p className="ij-friend-footnote" role="status">{simulated?t("模拟数据 · 非实际测速"):error?t("检测暂不可用，请稍后重试。"):probe?.checked_at?t("检测于")+" "+new Date(probe.checked_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):isPreview?t("示例检测结果"):t("定时后台检测 · 不影响页面加载")}</p>
  </Card>;
 }
 

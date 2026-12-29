@@ -66,6 +66,19 @@ class ChatAssistantTest(unittest.TestCase):
         self.assertEqual(task["answer"],"fixture answer")
         self.assertEqual(self.client.get(self.public+"/tasks/"+str(task["id"]),headers=self.headers(self.other)).status_code,404)
         self.assertEqual(self.client.get(self.public+"/tasks/"+str(task["id"]),headers=self.headers()).json()["answer"],"fixture answer")
+    def test_member_allowed_when_guest_ai_disabled_guest_rejected(self):
+        self.assertEqual(self.cfg(allow_guests=False).status_code,200)
+        # Isolate the assistant's role policy from account-token implementation.
+        with self.Session.begin() as db:
+            db.get(ChatIdentity,2).role="member"
+        with patch.object(chat_assistant,"actor",side_effect=lambda db,request:db.get(ChatIdentity,2 if request.headers.get("authorization")==self.headers(self.other)["Authorization"] else 1)):
+            self.assertEqual(self.client.post(self.public+"/ask",headers=self.headers(),json={"room_id":1,"prompt":"guest","consent":True}).status_code,403)
+            result=self.client.post(self.public+"/ask",headers=self.headers(self.other),json={"room_id":1,"prompt":"member","consent":True})
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(result.json()["answer"],"fixture answer")
+            self.assertEqual(self.client.post(self.public+"/ask",headers=self.headers(self.other),json={"room_id":2,"prompt":"private","consent":True}).status_code,403)
+        self.provider.assert_awaited_once()
+
     def test_budget_and_audit(self):
         self.cfg(daily_limit=1)
         self.assertEqual(self.client.post(self.public+"/ask",headers=self.headers(),json={"room_id":1,"prompt":"hi","consent":True}).status_code,200)

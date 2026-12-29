@@ -1,6 +1,6 @@
 import {
  DEFAULT_ADMIN_UI_STYLE, applyAdminUiStyle,cacheAdminUiStyle, fetchAdminUiStyleFromServer,
- getCachedAdminUiStyle, saveAdminUiStyleToServer, type AdminUiStyle,
+ getCachedAdminUiStyle, saveAdminUiStyleToServer, isRetiredAdminUiField, type AdminUiStyle,
 } from './adminUiStyle';
 import {applyTheme,getTheme,setTheme,THEME_PREFERENCE_EVENT,type Theme} from './theme';
 import {applyHue,getHue,setHue,HUE_PREFERENCE_EVENT} from './hue';
@@ -23,7 +23,7 @@ function publish(next:EditorState,render=false){
  for(const listener of listeners)listener();
 }
 export function adminStyleChanges(before:AdminUiStyle,after:AdminUiStyle):Partial<AdminUiStyle>{
- return Object.fromEntries((Object.keys(after) as (keyof AdminUiStyle)[]).filter(key=>before[key]!==after[key]).map(key=>[key,after[key]]));
+ return Object.fromEntries((Object.keys(after) as (keyof AdminUiStyle)[]).filter(key=>!isRetiredAdminUiField(key)&&before[key]!==after[key]).map(key=>[key,after[key]]));
 }
 export function isAdminStyleDirty(s:EditorState){return Object.keys(adminStyleChanges(s.saved,s.draft)).length>0||s.savedTheme!==s.draftTheme||s.savedHue!==s.draftHue;}
 export function hasAdminStyleEditor(){return state!==null&&inEditorRoute();}
@@ -62,7 +62,8 @@ export function connectAdminStyleEditor(){
 }
 export function previewAdminStyle(patch:Partial<AdminUiStyle>,colors?:{theme?:Theme;hue?:number}){
  if(!state||state.saving||state.loading)return;
- publish({...state,draft:{...state.draft,...patch},draftTheme:colors?.theme??state.draftTheme,draftHue:colors?.hue??state.draftHue},true);
+ const editable=Object.fromEntries(Object.entries(patch).filter(([key])=>!isRetiredAdminUiField(key)));
+ publish({...state,draft:{...state.draft,...editable},draftTheme:colors?.theme??state.draftTheme,draftHue:colors?.hue??state.draftHue},true);
 }
 export function previewAdminTheme(mode:AdminUiStyle['defaultTheme']){
  if(state)previewAdminStyle({defaultTheme:mode},{theme:mode==='follow'?state.savedTheme:mode});
@@ -74,7 +75,7 @@ export function discardAdminStyleDraft(){
 }
 export function resetAdminStyleDraft(){
  if(!state||state.saving)return;
- previewAdminStyle({...DEFAULT_ADMIN_UI_STYLE,layoutMode:state.draft.layoutMode},{theme:state.savedTheme,hue:state.savedHue});
+ previewAdminStyle({...DEFAULT_ADMIN_UI_STYLE,defaultHue:state.draft.defaultHue},{theme:state.savedTheme,hue:state.savedHue});
 }
 export async function saveImmediateAdminStyle(patch:Partial<AdminUiStyle>):Promise<boolean>{
  const current=state;if(!current||current.saving||current.loading)return false;

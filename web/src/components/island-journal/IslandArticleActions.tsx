@@ -1,4 +1,5 @@
 import React from "react";
+import IslandArticlePoster,{type IslandPosterProps} from "./IslandArticlePoster";
 import { Button, Card, Divider, Notification, Tag } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
 import ChatPublicShareLink from "../chat/ChatPublicShareLink";
@@ -13,7 +14,8 @@ export const IslandArticleHeaderActions: React.FC<{
 	showCommentsAnchor?: boolean;
 	showShare?: boolean;
  chatShare?: ChatShareDraft;
-}> = ({ showCommentsAnchor = true, showShare = true, chatShare }) => {
+ poster?:IslandPosterProps;
+}> = ({ showCommentsAnchor = true, showShare = true, chatShare,poster }) => {
 	const [reading, setReading] = React.useState(false);
 	React.useEffect(() => {
 		if (!reading) return;
@@ -50,6 +52,7 @@ export const IslandArticleHeaderActions: React.FC<{
 				</a>
 			)}
 			{chatShare&&<ChatPublicShareLink {...chatShare}/>}
+   {showShare&&poster&&<IslandArticlePoster {...poster}/>}
    {showShare && (
 				<Button type="default" size="small" onClick={copyLink} icon={<IslandIcon name="copy" size={15} />}>
 					复制链接
@@ -67,7 +70,7 @@ export const IslandArticleNav: React.FC<{
 	return (
 		<>
 			<Divider type="ocean-wave" />
-			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%,220px), 1fr))", gap: 14 }}>
 				{prev ? (
 					<a href={prev.url}>
 						<Card pattern="app-teal" hoverable className="ij-widget-card">
@@ -77,7 +80,7 @@ export const IslandArticleNav: React.FC<{
 									上一篇手账
 								</Tag>
 							</div>
-							<div style={{ fontSize: 14.5, fontWeight: 800, color: "var(--ij-ink-strong)" }}>{prev.title}</div>
+							<div style={{ fontSize: 14.5, fontWeight: 800, color: "var(--ij-ink-strong)", overflowWrap: "anywhere" }}>{prev.title}</div>
 						</Card>
 					</a>
 				) : (
@@ -92,7 +95,7 @@ export const IslandArticleNav: React.FC<{
 								</Tag>
 								<IslandIcon name="arrow-right" size={15} />
 							</div>
-							<div style={{ fontSize: 14.5, fontWeight: 800, color: "var(--ij-ink-strong)" }}>{next.title}</div>
+							<div style={{ fontSize: 14.5, fontWeight: 800, color: "var(--ij-ink-strong)", overflowWrap: "anywhere" }}>{next.title}</div>
 						</Card>
 					</a>
 				)}
@@ -100,3 +103,4 @@ export const IslandArticleNav: React.FC<{
 		</>
 	);
 };
+

@@ -84,7 +84,17 @@ def test_random_by_category_route_rejects_overlong(client: TestClient):
 
 
 def test_get_link_by_id_still_resolves(client: TestClient):
-    response = client.get("/api/v1/links/999999")
+    # Management details must not be anonymously readable (the old main
+    # router exposed even inactive links). Keep route-resolution coverage
+    # for authorized administrators.
+    from app.api.deps import get_current_active_superuser
+    from types import SimpleNamespace
+    assert client.get("/api/v1/links/999999").status_code==401
+    app.dependency_overrides[get_current_active_superuser]=lambda:SimpleNamespace(is_superuser=True)
+    try:
+        response=client.get("/api/v1/links/999999")
+    finally:
+        app.dependency_overrides.pop(get_current_active_superuser,None)
     assert response.status_code == 404
     # 全局异常处理器会改写响应体结构，只断言消息文本存在
     assert "链接不存在" in response.text

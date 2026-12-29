@@ -26,6 +26,7 @@ IMAGE_FORMAT_METADATA = {
     "GIF": (".gif", "image/gif"),
     "WEBP": (".webp", "image/webp"),
     "BMP": (".bmp", "image/bmp"),
+    "AVIF": (".avif", "image/avif"),
 }
 
 
@@ -686,7 +687,7 @@ class MinIOService:
             # verify 后需要重新打开才能获取尺寸/格式
             img = Image.open(_io.BytesIO(data))
             # 仅允许安全的位图格式，拒绝 SVG/PDF 等可携带脚本的格式
-            allowed_formats = {"JPEG", "PNG", "GIF", "WEBP", "BMP"}
+            allowed_formats = set(IMAGE_FORMAT_METADATA)
             if img.format not in allowed_formats:
                 return False, None, None
 

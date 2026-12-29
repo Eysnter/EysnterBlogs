@@ -457,3 +457,22 @@
 .links-source-err {
   color: #dc2626;
 }
+
+/* Follow the selected admin theme; keep semantic status colors legible. */
+.links-tab.active{background:var(--bg-active,var(--bg-inset));border-color:var(--primary-600);color:var(--text-primary)}
+.links-filter-pill.active{background:var(--bg-active,var(--bg-inset));border-color:var(--primary-600);color:var(--text-primary)}
+[data-theme=dark] .links-pill-violet,[data-theme=dark] .links-app-avatar-fallback{color:#c7b4ff}
+[data-theme=dark] .links-pill-blue{color:#a6cbff}
+[data-theme=dark] :is(.links-pill-amber,.links-status-badge.status-pending){color:#ffd38a}
+[data-theme=dark] :is(.links-pill-green,.links-status-badge.status-approved,.links-notice-banner){color:#95e5bb}
+[data-theme=dark] :is(.links-pill-red,.links-status-badge.status-rejected,.links-source-err){color:#ffb4ad}
+.links-app-title-row h3,.links-app-desc{overflow-wrap:anywhere}
+@media(max-width:540px){
+ .links-app-top{gap:.45rem;flex-direction:column}
+ .links-app-head{width:100%;min-width:0;gap:.6rem}
+ .links-app-time{align-self:flex-end;white-space:normal}
+ .links-app-card{padding:.9rem}
+ .links-app-options,.links-app-actions{max-width:100%;min-width:0;gap:.45rem}
+ .links-cat-input{max-width:100%}
+ .links-tabs button,.links-filter-pill,.links-app-actions .wc-btn{min-height:44px}
+}

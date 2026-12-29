@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { publicOrigin } from "@utils/sections";
+import { commentAuthHeaders } from "@utils/comment-auth-proxy";
 
 export const prerender = false;
 
@@ -42,6 +43,7 @@ export const GET: APIRoute = async ({ url }) => {
 };
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+ const auth = commentAuthHeaders(request); if (auth instanceof Response) return auth;
 	try {
 		const rawBody = await request.text();
 		const upstream = await fetch(`${publicOrigin}comments`, {
@@ -49,10 +51,12 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 			headers: {
 				"Content-Type": "application/json; charset=utf-8",
 				...clientForwardHeaders(request, clientAddress),
+                ...auth,
 			},
 			body: rawBody,
 			cache: "no-store",
 			signal: AbortSignal.timeout(10000),
+            redirect: "error",
 		});
 		const text = await upstream.text();
 		return new Response(text, {
@@ -69,3 +73,4 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 		});
 	}
 };
+

@@ -43,18 +43,30 @@ function IslandMiniPost({withCover=true,alt=false,right=false}:{withCover?:boole
     <span className="st-island-copy"><span className="st-island-meta"><i>笔记</i><span>05-23</span></span><b>{alt?'岛屿来信':'学习手账'}</b><Lines count={2}/><span className="st-island-footer"><i>#日常</i><span>430 字</span></span></span>
   </span>;
 }
+/** Show the complete default grid-card structure, rather than a metadata strip. */
+function IslandTemplatePreview({value}:{value:string}){
+ if(value!=='editorial-paper')return <span className="st-island-template-sample" data-island-template-preview="journal"><IslandMiniPost/></span>;
+ return <span className="st-island-template-sample" data-island-template-preview="editorial-paper"><span className="st-island-editorial-post">
+   <span className="st-island-editorial-kicker"><i>笔记</i><span>05-23</span></span>
+   <b>学习手账</b>
+   <span className="st-island-cover"><MiniCover/></span>
+   <Lines count={2}/>
+   <span className="st-island-editorial-rule"><span>#日常</span><span>430 字</span></span>
+ </span></span>;
+}
 function IslandMetaPreview({value}:{value:string}){
  const chips=value==='journal',icons=value==='icons',bottom=value==='bottom-text';
- const details=<span className={'st-island-info-line'+(icons?' st-island-info-pills':'')}><span>{icons?'▣ ':''}05-23</span><span>{icons?'▰ ':''}笔记</span><span>430 字</span></span>;
+ const craft=['index-tab','postmark','paper-strip'].includes(value);
+ const details=<span className={'st-island-info-line'+(icons?' st-island-info-pills':'')+(craft?' st-island-info-craft st-island-info-'+value:'')}><span data-mini-meta="date">{icons||craft?'▣ ':''}05-23</span><span data-mini-meta="category">{icons||craft?'▰ ':''}笔记</span><span data-mini-meta="words">430 字</span></span>;
  return <span className="st-island-post st-island-meta-sample" data-island-meta-preview={value}>
    {chips&&<span className="st-island-meta"><i>笔记</i><span>05-23</span></span>}
    <span className="st-island-copy"><b>学习手账</b>{!chips&&!bottom&&details}<Lines count={2}/><span className="st-island-footer"><i>#日常</i>{chips&&<span>430 字</span>}</span>{bottom&&details}</span>
  </span>
 }
 function IslandPostList({value,coverDisplay='follow'}:{value:string;coverDisplay?:string}){
-  const grid=value==='grid',right=value==='list-right';
-  return <span className={'st-island-list '+(grid?'st-island-grid':right?'st-island-list-right':'st-island-list-top')}>
-    <IslandMiniPost withCover={coverDisplay!=='hide'} right={right}/><IslandMiniPost withCover={coverDisplay==='show'} alt right={right}/>
+  const wide=value==='grid-wide-3',grid=wide||value==='grid',right=!grid;
+  return <span className={'st-island-list '+(wide?'st-island-grid st-island-grid-wide':grid?'st-island-grid':'st-island-list-right')}>
+    <IslandMiniPost withCover={coverDisplay!=='hide'} right={right}/><IslandMiniPost withCover={coverDisplay==='show'} alt right={right}/>{wide&&<IslandMiniPost withCover={coverDisplay!=='hide'}/>}
   </span>;
 }
 function IslandSidebar({kind,value}:{kind:string;value:string}){
@@ -63,7 +75,7 @@ function IslandSidebar({kind,value}:{kind:string;value:string}){
   const side=(id:string)=><span className={'st-island-side st-island-side-'+id}><i className="st-island-side-profile"/><i/><i/></span>;
   return <span className="st-island-page"><span className="st-island-nav"><i/><b/><b/><b/></span><span className="st-island-columns">{(!right||dual)&&side('left')}<span className="st-island-main"><i/><span><MiniCover/><MiniCover/></span><Lines/></span>{(right||dual)&&side('right')}</span></span>;
 }
-export function IslandArticleStyleSample({list,coverDisplay='follow'}:{list:'grid'|'list'|'list-right';coverDisplay?:string}){
+export function IslandArticleStyleSample({list,coverDisplay='follow'}:{list:'grid'|'list'|'list-right'|'grid-wide-3';coverDisplay?:string}){
   return <span className="style-thumbnail st-native-island st-island-composed" data-thumbnail-theme="island-journal" data-style-composed-list={list} data-style-composed-cover-display={coverDisplay} aria-hidden="true"><IslandPostList value={list} coverDisplay={coverDisplay}/></span>;
 }
 /** Tiny, inert visual examples of existing style settings. These are static illustrative
@@ -73,6 +85,7 @@ export function StyleThumbnail({kind,value,preview=EMPTY_PROFILE}:Props){
  switch(kind){
   case 'profile':sample=<ProfileStyleThumbnail value={value} preview={preview}/>;break;
   case 'island-profile':sample=<ProfileStyleThumbnail island value={value} preview={preview}/>;break;
+  case 'island-post-template':sample=<IslandTemplatePreview value={value}/>;break;
   case 'island-post-meta':sample=<IslandMetaPreview value={value}/>;break;
    case 'island-post-list':sample=<IslandPostList value={value}/>;break;
   case 'island-cover-display':sample=<IslandPostList value="grid" coverDisplay={value}/>;break;

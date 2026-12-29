@@ -15,6 +15,7 @@
 import Icon from "@iconify/svelte";
 import { reveal } from "@utils/motion";
 import type { CompassEntry } from "../../data/compass";
+import {compassBrandPaths} from "../../data/compass-icons";
 
 let {
 	entry,
@@ -38,6 +39,7 @@ const iconKind = $derived(
 
 /** 图片形态的 src：image 优先，回退 icon 的图片 URL */
 const imageSrc = $derived(entry.image || entry.icon || "");
+const brandPath=$derived.by(()=>{const key=(entry.icon||"").split(":").pop()||"";return Object.hasOwn(compassBrandPaths,key)?compassBrandPaths[key]:undefined});
 
 const letter = $derived((entry.label.charAt(0) || "?").toUpperCase());
 
@@ -66,6 +68,8 @@ const host = $derived.by(() => {
 					referrerpolicy="no-referrer"
 					onerror={() => (imgFailed = true)}
 				/>
+			{:else if iconKind === "iconify" && brandPath}
+				<svg data-compass-local-brand viewBox="0 0 24 24" fill="currentColor" width="24" height="24" aria-hidden="true">{@html brandPath}</svg>
 			{:else if iconKind === "iconify"}
 				<Icon icon={entry.icon!} />
 			{:else}

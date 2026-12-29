@@ -10,22 +10,22 @@ function load(path) {
   }).outputText)((name)=>name==='axios'?require(name):{},result);
   return result;
 }
-test('legacy classic preference always migrates to cozy without losing palette, density or navigation', () => {
+test('legacy classic preference resolves to paper without losing palette, density or navigation', () => {
   const {normalizeAdminUiStyle}=load('src/utils/adminUiStyle.ts');
   const style=normalizeAdminUiStyle({layoutMode:'classic',cozyPalette:'mint',density:'compact',cozyNavStyle:'dock'});
-  assert.equal(style.layoutMode,'cozy');
+  assert.equal(style.layoutMode,'paper-island');
   assert.equal(style.cozyPalette,'mint');
   assert.equal(style.density,'compact');
   assert.equal(style.cozyNavStyle,'dock');
 });
-test('Paper Island is separately selectable; retired classic layout stays removed',()=>{
+test('Paper Island is the sole active admin shell; retired layouts stay removed',()=>{
   const {normalizeAdminUiStyle}=load('src/utils/adminUiStyle.ts');
   assert.equal(normalizeAdminUiStyle({layoutMode:'paper-island'}).layoutMode,'paper-island');
   assert.match(read('src/components/Layout.tsx'), /PaperIslandShell/);
-  assert.doesNotMatch(read('src/components/Layout.tsx'), /<Sidebar\b|<TopIsland\b/);
+  assert.doesNotMatch(read('src/components/Layout.tsx'), /<Sidebar\b|<TopIsland\b|import CozyShell/);
   assert.doesNotMatch(read('src/pages/Dashboard.tsx'), /ClassicDashboard|layoutMode ===/);
   assert.doesNotMatch(read('src/components/CozyShell.tsx'), /handleSwitchClassic|切回经典|切换经典/);
-  assert.doesNotMatch(read('src/pages/AdminStyle.tsx'), /经典纯色版|sidebarDefaultExpanded|islandPosition/);
+  assert.doesNotMatch(read('src/pages/AdminStyle.tsx'), /经典纯色版|Cozy Studio|islandPosition/);
 });
 test('branding keeps avatar separate from favicon',()=>{
   const {extractAdminBranding}=load('src/utils/branding.ts');

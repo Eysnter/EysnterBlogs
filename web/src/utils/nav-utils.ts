@@ -98,3 +98,17 @@ export function resolvePageKey(
 	if (pathname === "/about") return "about";
 	return "";
 }
+export function pruneSubscriptionGuideLinks(links: ResolvedNavBarLink[]): ResolvedNavBarLink[] {
+ const output:ResolvedNavBarLink[]=[];
+ for(const link of links){
+  const children=link.children?pruneSubscriptionGuideLinks(link.children):undefined;
+  const route=normalizeNavRoute(link.url);
+  if(route==="/rss"||route==="/subscribe"){
+   if(children?.length){const {url,pageKey,...rest}=link;output.push({...rest,children});}
+   continue;
+  }
+  if(children&&!children.length&&link.url===undefined)continue;
+  output.push({...link,children});
+ }
+ return output;
+}

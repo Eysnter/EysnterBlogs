@@ -68,3 +68,10 @@
 .ij-letter-stack.is-timeline .ij-letter-paper:hover,.ij-letter-stack.is-timeline .ij-letter-paper:focus-visible{background:color-mix(in srgb,var(--ij-mint-soft) 55%,transparent);color:var(--ij-link)}
 .ij-letter-stack.is-timeline .ij-letter-avatar{border-radius:50%;border:1px solid var(--ij-border);padding:0}
 .ij-letter-stack.is-timeline .ij-letter-avatar img{border-radius:50%}
+
+/* Community UI audit: external tags, categories and site-card fields must never enlarge the grid. */
+#ij-friend-results{min-width:0;grid-template-columns:minmax(0,1fr)}
+#ij-friend-results>div,.ij-friends-share-detail>div{min-width:0;max-width:100%}
+.ij-friends-share-detail{overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
+.ij-friend-tag-list>*,.ij-friend-category-list>button{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.ij-friend-tag-label{min-width:0;white-space:normal;overflow-wrap:anywhere;display:block}

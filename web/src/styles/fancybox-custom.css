@@ -178,3 +178,67 @@ html[data-site-theme="island-journal"] .ij-photo-viewer .f-thumbs__slide.is-sele
 		padding: 6px 10px;
 	}
 }
+/* Diary-specific dark contact-sheet stage. Album and article viewers retain their previous geometry. */
+html[data-site-theme="island-journal"] .fancybox__container.ij-diary-photo-viewer {
+	--fancybox-backdrop-bg: #111b1c;
+	--fancybox-backdrop-filter: none;
+	--f-button-width: 44px;
+	--f-button-height: 44px;
+	--f-button-border-radius: 11px;
+	--f-button-bg: #ffffff13;
+	--f-button-hover-bg: #ffffff24;
+	--f-button-active-bg: #ffffff31;
+	--f-caption-color: #f5eee2;
+}
+html[data-site-theme="island-journal"] .ij-diary-photo-viewer .f-carousel__toolbar {
+	padding: max(12px, env(safe-area-inset-top)) 15px 12px;
+	background: linear-gradient(to bottom,#111b1cf5,transparent);
+}
+.ij-diary-photo-viewer .f-counter {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	color: #e3f2e9;
+}
+html[lang^="zh"] .ij-diary-photo-viewer .f-counter::before {
+	content: "日记相册";
+	padding: 5px 9px;
+	border: 1px solid #ffffff30;
+	border-radius: 8px;
+	color: #a6e5c8;
+	font-size: 11px;
+	white-space: nowrap;
+}
+.ij-diary-photo-viewer .fancybox__slide .fancybox__content {
+	box-shadow: 0 12px 50px #0007;
+	border-radius: 3px;
+}
+html[data-site-theme="island-journal"] .ij-diary-photo-viewer .f-caption {
+	background: #223031;
+	color: #f5eee2;
+	padding: 8px 16px;
+	border: 1px solid #ffffff20;
+	border-radius: 9px;
+	margin-bottom: 10px;
+}
+html[data-site-theme="island-journal"] .ij-diary-photo-viewer .fancybox__thumbs {
+	background: linear-gradient(to top,#111b1c,#1c292a);
+	border-top: 1px solid #ffffff16;
+	padding: 10px 0 max(12px, env(safe-area-inset-bottom));
+}
+.ij-diary-photo-viewer .f-thumbs__slide button {
+	border-radius: 6px;
+}
+html[data-site-theme="island-journal"] .ij-diary-photo-viewer .f-thumbs__slide.is-selected button {
+	outline: 2px solid #9de3c1;
+	outline-offset: -2px;
+}
+@media(max-width:600px) {
+	html[data-site-theme="island-journal"] .fancybox__container.ij-diary-photo-viewer {--f-button-width:37px;--f-button-height:40px}
+	html[data-site-theme="island-journal"] .ij-diary-photo-viewer .f-carousel__toolbar {padding-inline:5px;gap:3px}
+	html[lang^="zh"] .ij-diary-photo-viewer .f-counter::before {display:none}
+	.ij-diary-photo-viewer .f-counter {gap:0;font-size:12px}
+	html[data-site-theme="island-journal"] .ij-diary-photo-viewer .f-caption {padding:7px 11px;max-width:90vw}
+}

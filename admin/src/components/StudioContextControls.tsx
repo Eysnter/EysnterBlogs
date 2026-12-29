@@ -3,6 +3,7 @@ import type {AppearanceSettings} from '../pages/Appearance';
 import type {PageWidgetScope} from '../utils/pageWidgetsCatalog';
 import {InspectorDefault,ArticleDefaultActions} from './InspectorDefaults';
 import {IslandLayoutControls,IslandFeedControls,IslandArticleWidthControl} from './IslandLayoutControls';
+import {IslandArchiveControls} from './IslandArchiveControls';
 import {StudioIslandInspector} from './StudioIslandPreview';
 import {IslandTypographyControls} from './IslandTypographyControls';
 import {StudioInspectorGroups,type StudioGroup,type StudioInspectorSection} from './StudioSettingsGroups';
@@ -34,7 +35,7 @@ export default function StudioContextControls({context,scope,settings:s,setSetti
  if(context==='widget')return null;
  if(theme==='island-journal'){
   const props={settings:s,setSettings};
-  if(context==='page')return <IslandLayoutControls {...props}/>;
+  if(context==='page')return <><IslandLayoutControls {...props}/>{scope==='default'&&<IslandArchiveControls {...props}/>}</>;
   if(context==='theme')return <><StudioIslandInspector island={s.island} onChange={island=>setSettings(p=>({...p,island}))}/><IslandTypographyControls {...props} context='theme' options={o}/></>;
   if(scope==='home')return <><IslandFeedControls {...props}/><IslandTypographyControls {...props} context='article' scope='home'/><ArticleDefaultActions target="home" theme="island-journal"/></>;
   if(scope==='post')return <><IslandArticleWidthControl {...props}/><IslandTypographyControls {...props} context='article' scope='post'/><ArticleDefaultActions target="post" theme="island-journal"/></>;

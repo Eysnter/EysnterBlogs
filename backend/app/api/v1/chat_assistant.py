@@ -82,6 +82,10 @@ def room_allowed(row, room):
     return bool(row.enabled and room.is_active and room.is_public and room.id in row.room_ids)
 
 
+def role_allowed(row, identity):
+    return bool(identity and identity.source=="local" and (identity.role in ("admin","member") or (identity.role=="guest" and row.allow_guests)))
+
+
 def ledger(db):
     since=utcnow().replace(hour=0,minute=0,second=0,microsecond=0)
     return db.query(ChatAssistantTask).filter(ChatAssistantTask.created_at>=since)
@@ -110,7 +114,7 @@ async def execute(db, prompt, identity_id=None, room_id=None):
         identity=db.get(ChatIdentity,identity_id,populate_existing=True)
         if not identity:raise ChatError("assistant_disabled","聊天身份已失效",403)
         check_chat_access(db,identity,room,write=True)
-        if not room_allowed(synced,room) or (identity.role!="admin" and not synced.allow_guests):
+        if not room_allowed(synced,room) or not role_allowed(synced,identity):
             raise ChatError("assistant_disabled","本房间未开放 AI 助手",403)
     if not available_provider(synced):raise ChatError("assistant_unavailable","尚未配置可用的 AI 服务",503)
     if len(ledger(db).with_entities(ChatAssistantTask.id).with_for_update().all())>=synced.daily_limit:
@@ -144,7 +148,7 @@ async def execute(db, prompt, identity_id=None, room_id=None):
     if room_id is not None:
         try:
             current=config(db,True);identity=db.get(ChatIdentity,identity_id,populate_existing=True);room=get_room(db,room_id)
-            if not identity or not room_allowed(current,room) or (identity.role!="admin" and not current.allow_guests):
+            if not identity or not room_allowed(current,room) or not role_allowed(current,identity):
                 raise ChatError("assistant_disabled","权限已变更",403)
             check_chat_access(db,identity,room,write=False)
         except ChatError:
@@ -174,7 +178,7 @@ async def ask(payload:Ask,request:Request,response:Response,db:Session=Depends(g
     identity=actor(db,request);room=get_room(db,payload.room_id)
     check_chat_access(db,identity,room,write=True)
     row=config(db)
-    if not room_allowed(row,room) or (identity.role!="admin" and not row.allow_guests):
+    if not room_allowed(row,room) or not role_allowed(row,identity):
         raise ChatError("assistant_disabled","本房间未开放 AI 助手",403)
     rate_limit(f"chat-assistant:{identity.id}",4,60)
     return await execute(db,payload.prompt,identity.id,room.id)

@@ -52,7 +52,7 @@ const articleRows =
 const statusKind = state.kind === "demo" ? "local" : report ? "online" : "offline";
 const statusText =
 	state.kind === "demo"
-		? "设计示例 · 合成数据"
+		? "模拟数据 · 本地/设计预览"
 		: report
 			? "在线 · 公开汇总"
 			: state.kind === "disabled"
@@ -78,7 +78,7 @@ const statusText =
 					<span><WitchIcon name="mdi:lock-open-outline" class="w-4 h-4" />公开只读</span>
 					<span><WitchIcon name="mdi:calendar-today-outline" class="w-4 h-4" />按北京时间汇总</span>
 					{report && report.online !== null && (
-						<span><WitchIcon name="mdi:account-group-outline" class="w-4 h-4" />实时在线 {report.online} 人</span>
+						<span><WitchIcon name="mdi:account-group-outline" class="w-4 h-4" />{state.kind==="demo"?"模拟在线":"实时在线"} {report.online} 人</span>
 					)}
 				</div>
 			</div>

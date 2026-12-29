@@ -5,6 +5,9 @@ exact hostname allowlist are all configured. No login, join or room creation.
 """
 from __future__ import annotations
 import asyncio
+from collections import deque
+from weakref import WeakKeyDictionary
+from time import monotonic
 import hashlib
 import ipaddress
 import json
@@ -30,6 +33,10 @@ MAX_ROOMS = 8
 MAX_BYTES = 2_000_000
 MAX_BODY = 1000
 MAX_ATTEMPTS = 8
+MAX_ACTOR_EVENTS_PER_MINUTE = 10
+MAX_SITE_EVENTS_PER_MINUTE = 60
+MAX_DELIVERY_AGE = timedelta(minutes=2)
+_dispatch_windows = WeakKeyDictionary()
 ID_PATTERN = re.compile(r"^[!@][^\s:/?#\\\x00-\x1f]{1,160}:[A-Za-z0-9.\-:\[\]]{1,90}$")
 ROOM_PATTERN = re.compile(r"^![^\s:/?#\\\x00-\x1f]{1,160}(?::[A-Za-z0-9.\-:\[\]]{1,90})?$")
 EVENT_PATTERN = re.compile(r"^\$[^\s\x00-\x1f]{1,254}$")
@@ -40,6 +47,11 @@ class MatrixError(Exception):
     def __init__(self, code: str, status: int = 0, retry_after: int = 0):
         self.code, self.status, self.retry_after = code, status, retry_after
         super().__init__(code)
+
+
+def ensure_matrix_rate_indexes(engine):
+    for model,name in ((ChatMatrixOutbox,"ix_chat_matrix_outbox_rate"),(ChatMatrixAction,"ix_chat_matrix_actions_rate")):
+        next(index for index in model.__table__.indexes if index.name==name).create(engine,checkfirst=True)
 
 
 def ensure_chat_matrix_schema(engine):
@@ -62,6 +74,7 @@ def ensure_chat_matrix_schema(engine):
     if isinstance(engine,Connection):modify(engine)
     else:
         with engine.begin() as conn:modify(conn)
+    ensure_matrix_rate_indexes(engine)
 
 
 def env_token() -> str:
@@ -323,7 +336,7 @@ def configure(db: Session, *, enabled: bool, homeserver:str, bot_user_id:str, ro
     clean.sort(key=lambda r:r["room_id"])
     if enabled and (not host or not bot_user_id or not clean or not env_token() or not host_allowed(host) or not chat_enabled(db)):
         raise ValueError("enable_requires_credentials_allowed_host_and_public_room")
-    state=get_state(db)
+    state=db.query(ChatMatrixState).filter_by(id=1).populate_existing().with_for_update().first()
     if not state:
         state=ChatMatrixState(id=1); db.add(state);db.flush()
     invite=bool(state.allow_invite_rooms) if allow_invite_rooms is None else bool(allow_invite_rooms)
@@ -350,6 +363,60 @@ def configure(db: Session, *, enabled: bool, homeserver:str, bot_user_id:str, ro
     return state_summary(db)
 
 
+def set_paused(db: Session, paused: bool):
+    """Maintainer-only caller: rotate consent generation on pause/resume."""
+    state=get_state(db)
+    if not state:
+        if paused:return state_summary(db)
+        raise ValueError("enable_requires_credentials_allowed_host_and_public_room")
+    return configure(db,enabled=not paused,homeserver=state.homeserver,bot_user_id=state.bot_user_id,room_mappings=state.room_mappings)
+
+
+def reserve_outbound(db,state,identity_id:int,units:int=1):
+    """Durable sliding-window budget per original author and site, incl. media parts.
+
+    A locking read of the singleton serializes admission with other senders.
+    The outbox itself is the ledger; canceled/failed attempts still count.
+    """
+    generation=state.generation
+    current=db.query(ChatMatrixState).filter_by(id=1).populate_existing().with_for_update().first()
+    if not current or not current.enabled or current.generation!=generation:return False
+    db.flush()
+    since=datetime.utcnow()-timedelta(minutes=1)
+    # Lock only the Matrix queue ledger, never the core message rows: an
+    # ordinary local edit may already hold a message lock before entering here.
+    primary=db.query(ChatMatrixOutbox.local_message_id).filter(ChatMatrixOutbox.created_at>=since,ChatMatrixOutbox.kind=="send").limit(MAX_SITE_EVENTS_PER_MINUTE).with_for_update().all()
+    extras=db.query(ChatMatrixAction.identity_id).filter(ChatMatrixAction.created_at>=since,ChatMatrixAction.kind.in_(["media","edit","reaction","receipt"])).limit(MAX_SITE_EVENTS_PER_MINUTE).with_for_update().all()
+    message_ids=[r[0] for r in primary]
+    by_id=dict(db.query(ChatMessage.id,ChatMessage.identity_id).filter(ChatMessage.id.in_(message_ids)).all()) if message_ids else {}
+    # A concurrent transaction may have written a ledger row newer than the
+    # caller's repeatable-read snapshot. Conservatively reject rather than
+    # undercount it or block on a core message row.
+    if any(mid not in by_id for mid in message_ids):return False
+    authors=[by_id[mid] for mid in message_ids]+[r[0] for r in extras]
+    return len(authors)+units<=MAX_SITE_EVENTS_PER_MINUTE and authors.count(identity_id)+units<=MAX_ACTOR_EVENTS_PER_MINUTE
+
+
+def dispatch_allowed(db, identity_id):
+    """A second sliding window prevents a brief outage from creating a send burst.
+
+    Single worker; admission is durable, this in-process window covers actual
+    attempts including retries. No need to throttle protective redactions.
+    """
+    window=_dispatch_windows.setdefault(db.get_bind(),deque())
+    now=monotonic()
+    while window and now-window[0][0]>=60:window.popleft()
+    if len(window)>=MAX_SITE_EVENTS_PER_MINUTE or sum(actor==identity_id for _,actor in window)>=MAX_ACTOR_EVENTS_PER_MINUTE:return False
+    window.append((now,identity_id))
+    return True
+
+
+def expire_outbound(db):
+    cutoff=datetime.utcnow()-MAX_DELIVERY_AGE
+    for cls,kinds in ((ChatMatrixOutbox,["send"]),(ChatMatrixAction,["media","edit","reaction","receipt"])):
+        db.query(cls).filter(cls.state=="pending",cls.created_at<cutoff,cls.kind.in_(kinds)).update({"state":"cancelled","error":"delivery_expired"},synchronize_session=False)
+
+
 def event_mapping(db,state,room_id,remote_room,event_id):
     return db.query(ChatMatrixEventMap).filter_by(generation=state.generation,room_id=room_id,matrix_room_id=remote_room,matrix_event_id=event_id).first()
 
@@ -363,6 +430,7 @@ def queue_action(db,state,message,remote,kind):
     if old:return old.state in ("pending","sent")
     delivery=events.sender_details(db,state,message.identity_id)
     if not delivery:return False
+    if kind=="send" and (not outbound_actor_allowed(db,db.get(ChatIdentity,message.identity_id),message.room_id) or not reserve_outbound(db,state,message.identity_id,max(1,len(events.attachment_ids(db,message))))):return False
     if kind=="redact":
         mapping=message_mapping(db,state,message.id)
         if mapping and mapping.sender_user_id and mapping.sender_user_id!=delivery[0]:return False
@@ -432,6 +500,12 @@ def identity_blocked(db,identity,room_id):
     return bool(db.query(ChatModeration).filter(ChatModeration.identity_id==identity.id,ChatModeration.is_active.is_(True),
         or_(ChatModeration.room_id==room_id,ChatModeration.room_id.is_(None)),
         ChatModeration.kind.in_(["mute","ban"]),or_(ChatModeration.expires_at.is_(None),ChatModeration.expires_at>datetime.utcnow())).first())
+
+
+def outbound_actor_allowed(db,identity,room_id):
+    if not identity or identity.source != 'local' or identity.role not in ('guest','member','admin') or identity_blocked(db,identity,room_id):return False
+    cfg=db.query(ChatSettings).populate_existing().first()
+    return bool(cfg and cfg.enabled and cfg.allow_guest_read and (identity.role in ('member','admin') or cfg.allow_guest_write))
 
 
 def apply_events(db,state,ready:list[dict],result:dict) -> list[tuple[int,int,str]]:
@@ -518,6 +592,8 @@ async def drain_outbox(db:Session,state,client,ready:list[dict],client_factory=N
     for job in jobs:
         db.refresh(job)
         if job.state!="pending":continue
+        if job.kind=="send" and job.created_at<datetime.utcnow()-MAX_DELIVERY_AGE:
+            job.state="cancelled";job.error="delivery_expired";db.commit();continue
         msg=db.get(ChatMessage,job.local_message_id)
         eligible=msg and msg.room_id==job.room_id and msg.source=="local" and msg.bridge_opt_in and room_eligible(db,job.room_id) and chat_enabled(db)
         if not eligible:job.state="cancelled";job.error="message_or_room_unavailable";db.commit();continue
@@ -527,7 +603,7 @@ async def drain_outbox(db:Session,state,client,ready:list[dict],client_factory=N
             if existing:job.state="sent";job.error=None;db.commit();continue
             if msg.retracted_at:job.state="cancelled";job.error="delivery_unknown" if job.attempts else "withdrawn_before_delivery";db.commit();continue
             identity=db.get(ChatIdentity,msg.identity_id)
-            if not (clean_text(msg.text) or msg.attachment_id) or not identity or identity.source!="local":job.state="cancelled";job.error="unsupported_message";db.commit();continue
+            if not (clean_text(msg.text) or msg.attachment_id) or not outbound_actor_allowed(db,identity,job.room_id):job.state="cancelled";job.error="unsupported_message";db.commit();continue
         else:
             if existing and existing.redacted:job.state="sent";job.error=None;db.commit();continue
             if not existing:
@@ -535,12 +611,15 @@ async def drain_outbox(db:Session,state,client,ready:list[dict],client_factory=N
                 if send and send.state=="pending":job.next_attempt_at=datetime.utcnow()+timedelta(seconds=10)
                 else:job.state="failed";job.error="delivery_unknown"
                 db.commit();continue
+        if job.kind=="send" and not dispatch_allowed(db,msg.identity_id):
+            job.next_attempt_at=datetime.utcnow()+timedelta(seconds=5);job.error="delivery_rate_limited";db.commit();continue
         job.attempts+=1;db.commit()
         try:
             async with events.delivery_client(db,state,client,job,client_factory) as sender:
                 if not await sender.room_ready(job.matrix_room_id,bool(state.allow_invite_rooms)):raise MatrixError("room_not_public_joined_or_encrypted")
                 db.refresh(msg)
                 if not room_eligible(db,job.room_id) or not chat_enabled(db):raise MatrixError("message_or_room_unavailable",403)
+                if job.kind=="send" and not outbound_actor_allowed(db,db.get(ChatIdentity,msg.identity_id,populate_existing=True),job.room_id):job.state="cancelled";job.error="actor_not_permitted";db.commit();continue
                 if job.kind=="send" and msg.retracted_at:job.state="cancelled";job.error="delivery_unknown" if job.attempts>1 else "withdrawn_before_delivery";db.commit();continue
                 if job.kind=="send":
                     if job.content_payload:content=job.content_payload["content"];event_type=job.content_payload["event_type"]
@@ -626,6 +705,7 @@ async def poll_once(session_factory, *, client_factory=MatrixClient, notify=noti
     async with worker_lock:
         with session_factory() as db:
             state=get_state(db)
+            expire_outbound(db);db.commit()
             if not state or not state.enabled or not chat_enabled(db):return 5
             if not credentials_ready(state):
                 state.state="misconfigured";state.last_error="credentials_not_configured";state.ready_rooms=[];db.commit();return 15

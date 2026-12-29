@@ -15,9 +15,16 @@ export function StyleChoices<V extends string>({kind,label,options,value,onChang
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(k))return;
     const group=e.currentTarget.parentElement;if(!group)return;
     e.preventDefault();const buttons=Array.from(group.querySelectorAll<HTMLButtonElement>('button[data-style-value]'));
-    const cols=Math.max(1,getComputedStyle(group).gridTemplateColumns.split(' ').length),n=options.length;
-    const dest=k==='Home'?0:k==='End'?n-1:(i+(k==='ArrowLeft'?-1:k==='ArrowRight'?1:k==='ArrowUp'?-cols:cols)+n)%n;
-    buttons[dest]?.focus();onChange(options[dest].value);
+    const n=Math.min(buttons.length,options.length);if(n===0)return;
+    // auto-fit includes collapsed 0px tracks. Measure actual first-row buttons,
+    // not the serialized track count, and always wrap negative indices safely.
+    const firstTop=buttons[0].getBoundingClientRect().top;
+    const firstRow=buttons.filter(button=>Math.abs(button.getBoundingClientRect().top-firstTop)<1).length;
+    const cols=firstRow>0&&firstRow<n?firstRow:1;
+    const step=k==='ArrowLeft'?-1:k==='ArrowRight'?1:k==='ArrowUp'?-cols:cols;
+    const dest=k==='Home'?0:k==='End'?n-1:((i+step)%n+n)%n;
+    const option=options[dest];if(!option)return;
+    buttons[dest]?.focus();onChange(option.value);
   }
   return <div className={'style-choices'+(compact?' sc-compact':'')} role="group" aria-label={label}>
     {options.map((o,i)=>{const selected=o.value===value;return <button type="button" className={'sc-choice'+(selected?' active':'')} key={o.value}

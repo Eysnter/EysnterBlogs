@@ -4,21 +4,23 @@ from datetime import datetime,timedelta
 from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 from app.core.database import get_db
 from app.api.v1.chat_profile import router,admin_router
 from app.models.chat_profile import ChatProfile
+from app.models.chat_members import ChatRoomParticipant
 from app.models.chat import ChatIdentity,ChatRoom,ChatMessage,ChatReaction,ChatSettings,ChatModeration,ChatAttachment,ChatMessageAttachment
-from app.services.chat_service import _token
+from app.services.chat_service import _token, _RATE_BUCKETS
 from app.services.chat_extensions import NEW_MODELS
 from app.api.v1.chat_admin import require_chat_manager
 
 class ProfileTest(unittest.TestCase):
     def setUp(self):
+        _RATE_BUCKETS.clear()
         self.engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
-        for model in (ChatIdentity,ChatRoom,ChatMessage,ChatReaction,ChatProfile,ChatSettings,ChatModeration,ChatAttachment,*NEW_MODELS):
+        for model in (ChatIdentity,ChatRoom,ChatMessage,ChatReaction,ChatProfile,ChatRoomParticipant,ChatSettings,ChatModeration,ChatAttachment,*NEW_MODELS):
             model.__table__.create(self.engine)
         self.Session=sessionmaker(bind=self.engine)
         self.raw="eychat_"+"a"*43
@@ -72,3 +74,68 @@ class ProfileTest(unittest.TestCase):
         with self.Session.begin() as db:db.get(ChatSettings,1).allow_guest_read=False
         self.assertEqual(self.client.get(self.base+"/stats?room_id=1",headers=self.h).status_code,403)
 
+
+    def test_website_opt_in_public_room_scope_and_clear(self):
+        path=self.base+"/me?room_id=1"
+        self.assertIsNone(self.client.get(path,headers=self.h).json()["website_url"])
+        with self.Session.begin() as db:
+            db.get(ChatIdentity,2).token_hash=_token("eychat_"+"b"*43)
+        other={"Authorization":"Bearer eychat_"+"b"*43}
+        url="https://example.org/blog?from=chat#about"
+        r=self.client.patch(path,headers=self.h,json={"website_url":url})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["website_url"],url)
+        r=self.client.get(self.base+"/users/1?room_id=1",headers=other)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["website_url"],url)
+        self.assertEqual(self.client.get(self.base+"/users/1?room_id=2",headers=other).status_code,403)
+        self.assertEqual(self.client.get(self.base+"/users/1?room_id=1").status_code,401)
+        self.assertIsNone(self.client.get(self.base+"/me?room_id=1",headers=other).json()["website_url"])
+        self.assertEqual(self.client.patch(path,headers=self.h,json={"bio":"keep"}).json()["website_url"],url)
+        self.assertIsNone(self.client.patch(path,headers=self.h,json={"website_url":None}).json()["website_url"])
+        self.assertEqual(self.client.patch(path,headers=self.h,json={"website_url":"http://example.net/"}).status_code,200)
+        self.assertIsNone(self.client.patch(path,headers=self.h,json={"website_url":"  "}).json()["website_url"])
+        self.assertIsNone(self.client.get(self.base+"/users/1?room_id=1",headers=other).json()["website_url"])
+
+    def test_website_schemes_credentials_private_hosts_and_confusables(self):
+        path=self.base+"/me?room_id=1"
+        for url in ["javascript:alert(1)","data:text/html,<b>bad</b>","file:///C:/x","//example.org",
+                    "www.example.org","https://","https://a@example.org/","http://example.org:99999/",
+                    "https://example.org\\@example.net", "https://exam\nple.org", "https://example.org/%0A",
+                    "http://localhost", "http://127.0.0.1", "http://127.1", "http://2130706433",
+                    "http://[::1]","https://192.168.0.5", "http://224.0.0.1", "http://home.arpa", "http://test.local", "https://example.org/"+("x"*513)]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.patch(path,headers=self.h,json={"website_url":url}).status_code,422)
+        r=self.client.patch(path,headers=self.h,json={"website_url":"https://例子.中国/主页"})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertTrue(r.json()["website_url"].startswith("https://xn--"))
+        # Defensive reading of legacy/manual invalid data never exposes a dangerous href.
+        with self.Session.begin() as db:db.query(ChatProfile).filter_by(identity_id=1).one().website_url="javascript:bad"
+        self.assertIsNone(self.client.get(path,headers=self.h).json()["website_url"])
+
+    def test_additive_migration_preserves_existing_profile(self):
+        from app.models.chat_profile import ensure_chat_profile_schema
+        engine=create_engine("sqlite://")
+        try:
+            with engine.begin() as db:
+                db.execute(text("CREATE TABLE chat_profiles(id INTEGER PRIMARY KEY, identity_id INTEGER NOT NULL UNIQUE, status VARCHAR(80), bio VARCHAR(160), availability VARCHAR(12), badge VARCHAR(24), badge_color VARCHAR(12), created_at DATETIME, updated_at DATETIME)"))
+                db.execute(text("INSERT INTO chat_profiles(id,identity_id,status,bio,availability,badge,badge_color,created_at,updated_at) VALUES(1,77,'existing','original','away','badge','mint','2026-01-01','2026-01-01')"))
+            from alembic.config import Config
+            from alembic.script import ScriptDirectory
+            from alembic.runtime.migration import MigrationContext
+            from alembic.operations import Operations
+            config=Config()
+            config.set_main_option("script_location","alembic")
+            scripts=ScriptDirectory.from_config(config)
+            self.assertEqual(len(scripts.get_heads()),1)
+            migration=scripts.get_revision("f1026ab2c9e0").module
+            with engine.begin() as db:
+                with Operations.context(MigrationContext.configure(db)):
+                    migration.upgrade()
+                    migration.upgrade()
+                    migration.downgrade()
+            ensure_chat_profile_schema(engine)
+            self.assertIn("website_url",{c["name"] for c in inspect(engine).get_columns("chat_profiles")})
+            with engine.connect() as db:
+                self.assertEqual(tuple(db.execute(text("SELECT identity_id,status,bio,website_url FROM chat_profiles")).one()),(77,"existing","original",None))
+        finally:engine.dispose()

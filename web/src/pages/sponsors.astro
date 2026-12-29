@@ -1,12 +1,8 @@
 ---
 export const prerender = false;
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandSponsorsView } from "@components/island-journal/IslandShowcaseViews";
-import Card from "@components/atoms/display/Card.svelte";
-import PageHeader from "@components/molecules/PageHeader.svelte";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
 import { requestProfile } from "@utils/preview";
 import { section } from "@utils/sections";
 Astro.response.headers.set("Cache-Control","no-store");
@@ -16,21 +12,8 @@ const [items, profile] = await Promise.all([
 	requestProfile(Astro.request).catch(() => null),
 ]);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={title} description="感谢每一位温暖支持小岛的朋友">
 		<IslandSponsorsView client:load items={items} />
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={title}>
- <Card color="var(--card-bg)" radius="l" class="p-6 lg:p-8 w-full">
-  <PageHeader title={title} />
-  {!items.length && <p class="py-6 text-50">暂无公开鸣谢</p>}
-  {items.map(item=><section class="py-4">
-    <h2 class="font-bold text-lg">{item.name}</h2>
-    <p class="text-70">{item.message}</p>
-  </section>)}
- </Card>
-</MainGridLayout>
-)}
+

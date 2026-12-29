@@ -2,6 +2,7 @@ import io
 import os
 import re
 import uuid
+from collections import Counter
 from typing import Any, Dict, List
 
 import httpx
@@ -89,6 +90,12 @@ def read_public_site_config(request: Request, db: Session = Depends(get_db)):
     )
 
 
+def appearance_revision(config_id, data):
+    import hashlib, json
+    frontend={k:v for k,v in data.items() if k not in {"admin", "adminUi"}}
+    return hashlib.sha256(json.dumps([config_id,frontend],sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
+
 @router.get("/appearance", response_model=dict)
 def read_appearance_settings(
     db: Session = Depends(get_db),
@@ -101,16 +108,44 @@ def read_appearance_settings(
         "config_id": config.id if config else None,
         "settings": data,
         "appearance_settings": data,
+        "revision": appearance_revision(config.id if config else None, data),
     }
 
 
 _COPY_ID = re.compile(r"(?:tags|dash-rhythm)-copy-[0-9a-f]{16}")
-_ISLAND_SCOPES = frozenset(("default", "home", "post", "friends", "circle", "music", "skills", "dashboard"))
+_ISLAND_SCOPES = frozenset(("default", "home", "post", "friends", "circle", "music", "skills", "anime", "dashboard"))
 _COPY_CENTER_SCOPES = frozenset(("home", "dashboard"))
 
 
-def _validate_widget_copies(appearance: Dict[str, Any] | None) -> None:
+def _copy_conflict_groups(layout: Any) -> dict[tuple[str,str], Counter]:
+    """Count only reserved supported instances, preserving legacy distinct IDs."""
+    if not isinstance(layout, dict):
+        return {}
+    groups = {}
+    for base in ("tags", "dash-rhythm"):
+        copies, originals = Counter(), Counter()
+        for column in ("left", "center", "right"):
+            items = layout.get(column)
+            ids = Counter(
+                item["id"] for item in items
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+                and (item["id"] == base or (_COPY_ID.fullmatch(item["id"]) and item["id"].startswith(base+"-copy-")))
+            ) if isinstance(items, list) else Counter()
+            if sum(ids.values()) > 1:
+                groups[(base,column)] = ids
+            originals.update({id:n for id,n in ids.items() if id == base})
+            copies.update({id:n for id,n in ids.items() if id != base})
+        if sum(copies.values()) > 1:
+            groups[(base,"copies")] = copies
+        if sum(originals.values()) > 1:
+            groups[(base,"originals")] = originals
+    return groups
+
+
+def _validate_widget_copies(appearance: Dict[str, Any] | None, previous: Dict[str, Any] | None = None) -> None:
     """Only the reserved copy namespace is new. Keep older layouts and custom IDs intact."""
+    from app.services.island_navigation import validate_navigation
+    validate_navigation(appearance)
     for key in ("pageWidgets", "islandPageWidgets"):
         layouts = (appearance or {}).get(key)
         if not isinstance(layouts, dict):
@@ -119,6 +154,14 @@ def _validate_widget_copies(appearance: Dict[str, Any] | None) -> None:
             if not isinstance(layout, dict):
                 continue
             seen: set[str] = set()
+            if key == "islandPageWidgets" and scope in _ISLAND_SCOPES:
+                old_layouts = (previous or {}).get(key)
+                old = _copy_conflict_groups(old_layouts.get(scope) if isinstance(old_layouts, dict) else None)
+                for group, ids in _copy_conflict_groups(layout).items():
+                    # An old conflict may survive or be reduced, but the same
+                    # scope/region conflict cannot gain a member or new ID.
+                    if ids - old.get(group, Counter()):
+                        raise HTTPException(status_code=422, detail="每页同类组件最多一个副本，且每个栏位只能放一个同类组件；请移动或移除重复组件")
             for column in ("left", "right", "center"):
                 items = layout.get(column)
                 if not isinstance(items, list):
@@ -151,6 +194,7 @@ def _validate_copy_column(items: list, allowed: bool, seen: set[str]) -> None:
         seen.add(widget_id)
 
 
+@router.patch("/appearance", response_model=dict)
 @router.put("/appearance", response_model=dict)
 def save_appearance_settings(
     payload: Dict[str, Any] = Body(...),
@@ -162,30 +206,41 @@ def save_appearance_settings(
     from app.models.site_config import SiteConfig as SiteConfigModel
 
     config = site_config_service.get_active_site_config(db, lock=True)
+    previous=config.appearance_settings if config and isinstance(config.appearance_settings,dict) else {}
+    expected=payload.get("expected_revision")
+    if "patch" in payload and not isinstance(expected,str):
+        raise HTTPException(422, "分区保存需要版本")
+    if expected is not None and expected != appearance_revision(config.id if config else None, previous):
+        raise HTTPException(409, "外观配置已更新，请重新读取后保存")
     if not config:
         config = SiteConfigModel(site_name=DEFAULT_SITE_NAME, is_active=True)
         db.add(config)
         db.flush()
 
-    if isinstance(payload.get("settings"), dict):
+    if "patch" in payload:
+        patch=payload["patch"]
+        if not isinstance(patch,dict) or set(patch)-{"theme","island","banner","layout","sidebar","fonts","article","extras","customWidgets","pageWidgets","islandPageWidgets"}:
+            raise HTTPException(422,"无效的外观分区")
+        settings_data={**previous,**patch}
+    elif isinstance(payload.get("settings"), dict):
         settings_data = payload["settings"]
     elif isinstance(payload.get("appearance_settings"), dict):
         settings_data = payload["appearance_settings"]
     else:
-        settings_data = {k: v for k, v in payload.items() if k not in {"reset_visitor_cache", "preserve_admin_ui"}}
-    _validate_widget_copies(settings_data)
-    reset_visitor_cache = bool(payload.get("reset_visitor_cache", False))
+        settings_data = {k: v for k, v in payload.items() if k not in {"reset_visitor_cache", "preserve_admin_ui", "expected_revision"}}
     prev = config.appearance_settings if isinstance(config.appearance_settings, dict) else {}
+    _validate_widget_copies(settings_data, prev)
+    reset_visitor_cache = bool(payload.get("reset_visitor_cache", False))
     prev_ver = int(prev.get("version") or 1)
-    next_settings = dict(settings_data)
-    # Updated frontend saves explicitly leave the independent backend style
-    # untouched. Legacy clients can still explicitly supply adminUi as before.
-    if payload.get("preserve_admin_ui") is True or "adminUi" not in next_settings:
-        if isinstance(prev.get("adminUi"), dict):
-            next_settings["adminUi"] = prev["adminUi"]
-        elif payload.get("preserve_admin_ui") is True:
-            next_settings.pop("adminUi", None)
-    if "admin" not in next_settings and isinstance(prev.get("admin"), dict):
+    next_settings = {**prev, **settings_data}
+    # The frontend partition never owns already-confirmed admin settings.
+    # Old whole-payload clients can bootstrap a missing partition, but cannot
+    # overwrite the dedicated settings once present.
+    if isinstance(prev.get("adminUi"), dict):
+        next_settings["adminUi"] = prev["adminUi"]
+    elif payload.get("preserve_admin_ui") is True:
+        next_settings.pop("adminUi", None)
+    if isinstance(prev.get("admin"), dict):
         next_settings["admin"] = prev["admin"]
     next_settings["version"] = (prev_ver + 1) if reset_visitor_cache else max(1, int(next_settings.get("version") or prev_ver))
 
@@ -197,6 +252,7 @@ def save_appearance_settings(
         "config_id": config.id,
         "settings": config.appearance_settings,
         "appearance_settings": config.appearance_settings,
+        "revision": appearance_revision(config.id, config.appearance_settings),
     }
 
 
@@ -415,11 +471,11 @@ def update_site_config(
     current_user: User = Depends(get_current_active_superuser),
 ):
     """更新站点配置（需要认证）"""
-    config = site_config_service.get_site_config(db, config_id=config_id)
+    config = site_config_service.get_site_config(db, config_id=config_id, lock=True)
     if not config:
         raise HTTPException(status_code=404, detail="站点配置不存在")
 
-    _validate_widget_copies(config_in.appearance_settings)
+    _validate_widget_copies(config_in.appearance_settings, config.appearance_settings if isinstance(config.appearance_settings, dict) else {})
     config = site_config_service.update_site_config(db, db_obj=config, obj_in=config_in)
     return _rewrite_config_urls(config)
 

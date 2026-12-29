@@ -11,9 +11,10 @@ interface Props {
 	context: CommentContext;
 	config: WalineConfig;
 	lazy?: boolean;
+	managed?: boolean;
 }
 
-const { context, config, lazy = true } = Astro.props;
+const { context, config, lazy = true, managed=false } = Astro.props;
 const { scriptUrl, styleUrl, lang, ...clientOptions } = config;
 
 // Waline 使用 jp 表示日语；未内置的站点语言显式回退英语，避免落到中文默认值。
@@ -856,6 +857,7 @@ const walineStyles = await new Promise<string>((resolve, reject) => {
 	data-waline-editor-label={i18n(I18nKey.commentsEditor)}
 	data-waline-lazy={lazy ? "true" : "false"}
 	data-waline-state="loading"
+	data-waline-managed={managed?"true":undefined}
 >
 	<!-- SSR icon templates stay inert until the enabled SDK renders its controls. -->
 	<template data-waline-icon="emoji">

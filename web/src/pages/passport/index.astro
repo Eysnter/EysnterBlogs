@@ -1,0 +1,13 @@
+---
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import {PassportPage} from "@components/island-passport/IslandPassport";
+import {activeAppearancePreview} from "@utils/appearance-preview-context";
+export const prerender=false;
+Astro.response.headers.set("Cache-Control","private, no-store, max-age=0");
+Astro.response.headers.set("Referrer-Policy","no-referrer");
+Astro.response.headers.set("X-Robots-Tag","noindex, nofollow");
+const preview=Boolean(activeAppearancePreview());
+---
+<IslandJournalLayout title="岛民通行证" description="加入岛屿，管理自己的公开资料和交流身份。">
+ <PassportPage client:load preview={preview}/>
+</IslandJournalLayout>

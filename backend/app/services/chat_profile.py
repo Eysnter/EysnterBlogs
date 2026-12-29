@@ -1,9 +1,57 @@
 from datetime import timedelta, datetime
+import ipaddress, re, unicodedata
+from pydantic import HttpUrl
 from sqlalchemy import func, case, extract, or_
 from sqlalchemy.orm import aliased
 from app.models.chat import ChatIdentity, ChatMessage, ChatReaction, ChatAttachment, ChatMessageAttachment
 from app.models.chat_profile import ChatProfile
 from app.services.chat_service import ChatError, serialize_identity, serialize_message, utcnow
+
+def normalize_website_url(value: str | None) -> str | None:
+    """Explicit user-provided public HTTP(S) link, never fetched or discovered."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value)>512:
+        raise ValueError("invalid website URL")
+    if any(unicodedata.category(c).startswith("C") for c in value):
+        raise ValueError("invalid website URL")
+    value=value.strip(" ")
+    if not value:
+        return None
+    if (not re.match(r"^https?://",value,re.I) or any(c.isspace() for c in value)
+        or "\\" in value or re.search(r"%(?:0[0-9a-f]|1[0-9a-f]|7f)",value,re.I)):
+        raise ValueError("invalid website URL")
+    # Pydantic uses browser-compatible URL canonicalization, including IPv4
+    # hex/decimal abbreviations and IDNA; inspect only canonical host values.
+    raw_authority=re.split(r"[/#?]",value.split("://",1)[1],maxsplit=1)[0]
+    if not raw_authority or "@" in raw_authority or "%" in raw_authority:
+        raise ValueError("invalid website URL")
+    url=HttpUrl(value)
+    if url.username is not None or url.password is not None or not url.host:
+        raise ValueError("invalid website URL")
+    host=url.host.lower().strip("[]").rstrip(".")
+    try:
+        address=ipaddress.ip_address(host)
+    except ValueError:
+        labels=host.split(".")
+        if (len(labels)<2 or host=="home.arpa" or host.endswith((".localhost",".local",".internal",".home.arpa"))
+            or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",part) for part in labels)):
+            raise ValueError("invalid website URL")
+    else:
+        if not address.is_global or address.is_multicast or address.is_reserved:
+            raise ValueError("invalid website URL")
+    result=str(url)
+    if len(result)>512:
+        raise ValueError("invalid website URL")
+    return result
+
+
+def public_website_url(value):
+    try:
+        return normalize_website_url(value)
+    except ValueError:
+        return None
+
 
 def profile_row(db, identity_id, create=False):
     row=db.query(ChatProfile).filter_by(identity_id=identity_id).first()
@@ -17,7 +65,8 @@ def profile_data(db, identity):
     p=profile_row(db,identity.id)
     return {"identity":serialize_identity(identity), "status":p.status if p else "", "bio":p.bio if p else "",
             "availability":p.availability if p else "online", "badge":p.badge if p else "",
-            "badge_color":p.badge_color if p else "mint"}
+            "badge_color":p.badge_color if p else "mint",
+            "website_url":public_website_url(p.website_url) if p else None}
 
 def date_bounds(days):
     end=utcnow().date()+timedelta(days=1)

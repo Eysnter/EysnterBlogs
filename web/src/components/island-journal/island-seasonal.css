@@ -1,0 +1,32 @@
+/* Calendar's 34px cell is unchanged; second line shares the existing writing-marker space. */
+.ij-cal-cell.ij-cal-lunar-cell{gap:0;justify-content:flex-start;padding-top:2px;padding-bottom:1px}
+.ij-cal-lunar-cell .ij-cal-num{font-size:11.5px;line-height:12px}
+.ij-cal-observance{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ij-ink-soft);font-size:8.7px;font-weight:600;line-height:10px}
+.ij-cal-observance.is-special{color:var(--ij-mint);font-weight:800}
+.ij-cal-cell.is-selected .ij-cal-observance{color:white}
+.ij-cal-lunar-cell .ij-cal-dots{height:4px;line-height:4px}
+.ij-season-timezone{font-size:9px;white-space:nowrap;color:var(--ij-ink-soft);font-weight:650;flex:none}
+.ij-season-time-unavailable{min-height:110px;display:grid;place-items:center;color:var(--ij-ink-soft)}
+.ij-season-year-body{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:10px;min-height:171px}
+.ij-season-year-ring{position:relative;aspect-ratio:1;width:88px;flex:none}
+.ij-season-year-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:6}
+.ij-season-ring-track{stroke:color-mix(in srgb,var(--ij-mint) 17%,var(--ij-border))}
+.ij-season-ring-fill{stroke:var(--ij-mint);stroke-linecap:round;transition:stroke-dashoffset .25s ease}
+.ij-season-ring-value{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-variant-numeric:tabular-nums;color:var(--ij-ink-strong);line-height:1.25}
+.ij-season-ring-value b{font-size:13px;font-weight:850}.ij-season-ring-value small{font-size:10px;color:var(--ij-ink-soft)}
+.ij-season-ring-bars{display:grid;gap:14px;min-width:0}
+.ij-season-ring-row{display:grid;gap:3px;min-width:0}
+.ij-season-ring-row>span{display:flex;justify-content:space-between;gap:4px;color:var(--ij-ink-soft);font-size:10.5px;line-height:1.25;font-weight:700;min-width:0}
+.ij-season-ring-row>span>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ij-season-ring-row b{flex:none;color:var(--ij-ink-strong);font-variant-numeric:tabular-nums}
+.ij-postcard-date{font-size:10px;white-space:nowrap;font-weight:700;color:var(--ij-ink-soft)}
+.ij-postcard-content{display:grid;grid-template-columns:minmax(0,1fr) 31px;gap:7px;align-items:center}
+.ij-season-postcard-copy{margin:0;font-size:13px;line-height:1.65;color:var(--ij-ink)}
+.ij-season-postcard-signature{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font-size:10.5px;line-height:1.45;color:var(--ij-ink-soft)}
+.ij-season-stamp{display:grid;place-items:center;box-sizing:border-box;padding:1px;border:1px dashed var(--ij-mint);border-radius:8px;color:var(--ij-mint);background:color-mix(in srgb,var(--ij-paper) 80%,transparent)}
+.ij-season-stamp-art{width:18px;height:18px}.ij-season-stamp small{font-size:8.5px;line-height:1.1;color:var(--ij-ink-soft)}
+.ij-season-postcard[data-season=spring] .ij-season-stamp{color:#7ca773}
+.ij-season-postcard[data-season=summer] .ij-season-stamp{color:#4599b7}
+.ij-season-postcard[data-season=autumn] .ij-season-stamp{color:#c9824e}
+.ij-season-postcard[data-season=winter] .ij-season-stamp{color:#728eb9}
+@media(prefers-reduced-motion:reduce){.ij-season-ring-fill{transition:none}}

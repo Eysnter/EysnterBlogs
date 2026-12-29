@@ -15,9 +15,12 @@ function ModalFrame({ children, labelledBy, describedBy, onCancel, alert = false
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),[tabindex="0"]'));
-    (dialog.querySelector<HTMLElement>('[data-modal-initial-focus]') || focusable()[0] || dialog).focus({ preventScroll: true });
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button,input:not([type="hidden"]),select,textarea,a[href],summary,[tabindex],[contenteditable="true"]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden],[inert],[aria-hidden="true"]') && element.getClientRects().length > 0);
+    const firstControl = dialog.querySelector<HTMLElement>('[data-modal-initial-focus]') || focusable()[0] || dialog;
+    firstControl.focus();
     const keydown = (event: KeyboardEvent) => {
+      // A second dialog on top of this one owns Escape/Tab until it closes.
+      if (Array.from(document.querySelectorAll('.modal-dialog')).at(-1) !== dialog) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();

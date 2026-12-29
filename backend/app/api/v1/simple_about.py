@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.core.unified_logging import get_logger
 from app.core.uploads import ensure_upload_size
 from app.models.user import User
+from app.models.about_file import AboutFile
 from app.services.minio_service import minio_service
 
 logger = get_logger(__name__)
@@ -24,20 +25,7 @@ def _ensure_about_files_table(db: Session) -> None:
     global _about_files_table_ready
     if _about_files_table_ready:
         return
-    db.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS about_files (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                title VARCHAR(200) NOT NULL,
-                filename VARCHAR(255) NOT NULL,
-                object_name VARCHAR(500) NOT NULL,
-                file_url VARCHAR(1000),
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-    """
-        )
-    )
+    AboutFile.__table__.create(bind=db.get_bind(), checkfirst=True)
     db.commit()
     _about_files_table_ready = True
 
@@ -52,28 +40,31 @@ def upload_about_file(
     """上传md文件到about文件夹"""
     # 检查文件扩展名（UploadFile.filename 可能为 None，按不支持扩展名处理）
     filename = file.filename or ""
-    if not filename.endswith((".md", ".markdown", ".mdown", ".mkd")):
+    if not filename.lower().endswith((".md", ".markdown", ".mdown", ".mkd", ".txt")):
         raise HTTPException(
-            status_code=400, detail="只支持 .md, .markdown, .mdown, .mkd 格式的文件"
+            status_code=400, detail="只支持 .md, .markdown, .mdown, .mkd, .txt 格式的文件"
         )
 
+    title = title.strip()
+    if not title or len(title) > 200:
+        raise HTTPException(status_code=422, detail="文件标题必须为 1–200 个字符")
     ensure_upload_size(file)
     try:
-        content = file.file.read().decode("utf-8")
+        content = file.file.read().decode("utf-8-sig")
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="文件内容必须是 UTF-8 编码的 Markdown 文本")
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="文件内容不能为空")
     file.file.seek(0)
 
     # 上传到MinIO（复用全局单例）
-    minio_info = minio_service.upload_content(
-        content=content, filename=file.filename or "", folder="about", is_public=True
-    )
-
-    # 生成公开URL
-    file_url = minio_service.get_file_url(minio_info["object_name"], presigned=False)
-
-    # 保存到简单数据库表（使用原生的SQL）
+    object_name = None
     try:
+        minio_info = minio_service.upload_content(
+            content=content, filename=filename, folder="about", is_public=True
+        )
+        object_name = minio_info["object_name"]
+        file_url = minio_service.get_file_url(object_name, presigned=False)
         _ensure_about_files_table(db)
         # 插入记录
         result = db.execute(
@@ -86,7 +77,7 @@ def upload_about_file(
             {
                 "title": title,
                 "filename": file.filename,
-                "object_name": minio_info["object_name"],
+                "object_name": object_name,
                 "file_url": file_url,
             },
         )
@@ -99,9 +90,15 @@ def upload_about_file(
             "title": title,
             "filename": file.filename,
             "url": file_url,
+            "file_url": file_url,
         }
     except Exception as e:
         db.rollback()
+        if object_name:
+            try:
+                minio_service.delete_file(object_name)
+            except Exception:
+                logger.warning("Unable to clean failed about-file upload")
         logger.error(f"保存文件信息失败: {type(e).__name__}: {e}")
         raise HTTPException(status_code=500, detail="保存文件信息失败")
 
@@ -115,7 +112,7 @@ def get_about_files(db: Session = Depends(get_db)) -> Any:
         result = db.execute(
             text(
                 """
-            SELECT id, title, filename, file_url
+            SELECT id, title, filename, file_url, created_at
             FROM about_files
             ORDER BY created_at DESC
         """
@@ -125,7 +122,7 @@ def get_about_files(db: Session = Depends(get_db)) -> Any:
         files = []
         for row in result:
             files.append(
-                {"id": row[0], "title": row[1], "filename": row[2], "url": row[3]}
+                {"id": row[0], "title": row[1], "filename": row[2], "url": row[3], "file_url": row[3], "created_at": row[4]}
             )
 
         return files

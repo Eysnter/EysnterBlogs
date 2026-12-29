@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.image_proxy import router as image_proxy_router
-from app.api.v1.api import api_router
+from app.api.v1.shared_routes import install_shared_routes
 from app.api.v1.rss import router as rss_router
 from app.core.global_exceptions import register_exception_handlers
 from app.core.unified_logging import get_logger
@@ -109,11 +109,10 @@ register_exception_handlers(app)
 app.state.environment = getattr(settings, "ENVIRONMENT", "production")
 
 # 注册API路由
-app.include_router(api_router, prefix=settings.API_V1_STR)
-install_chat_routes(app)
+install_shared_routes(app)
 
 # 注册RSS路由（独立于API版本）
-app.include_router(rss_router, prefix="/rss", tags=["RSS订阅"])
+
 
 # 注册全局图片代理路由（独立于API版本，路径固定为 /api/proxy-image）
 app.include_router(image_proxy_router, prefix="/api", tags=["图片代理"])
@@ -144,6 +143,10 @@ async def health_check():
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
+
+if _is_production:
+    # Both production entrypoints share identical startup, routes and safeguards.
+    from production import app
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,4 +1,4 @@
-import {widgetType,normalizeIslandCenterItems,type IslandCenterItem} from './islandCenterLayout';
+import {widgetType,normalizeIslandCenterItems,resolveIslandCenterItems,canCopyWidget,type IslandCenterItem} from './islandCenterLayout';
 export type PageWidgetScope =
   | 'default'
   | 'home'
@@ -7,6 +7,7 @@ export type PageWidgetScope =
   | 'circle'
   | 'music'
   | 'skills'
+  | 'anime'
   | 'dashboard';
 
 export type PageWidgetId = `tags-copy-${string}` | `dash-rhythm-copy-${string}`
@@ -48,6 +49,9 @@ export type PageWidgetId = `tags-copy-${string}` | `dash-rhythm-copy-${string}`
   | 'skill-learning'
   | 'skill-categories'
   | 'skill-projects'
+  | 'anime-status'
+  | 'anime-watching'
+  | 'anime-genres'
   | 'dash-status'
   | 'dash-content'
   | 'dash-today'
@@ -324,6 +328,12 @@ export function sanitizeWidgetCardBg(raw: unknown): WidgetCardBg | undefined {
 }
 
 export type IslandWidgetClockStyle='digital'|'analog'|'flip'|'lcd';
+export type IslandWidgetWeatherStyle='simple'|'detailed';
+export type IslandWidgetWeatherLocationMode='current'|'region';
+export function sanitizeWeatherRegion(value:unknown):string{const s=typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,60):'';return /\p{L}/u.test(s)&&/^[\p{L}\p{M}0-9 ,，·'’-]+$/u.test(s)?s:''}
+export type IslandWidgetCalendarStyle='writing'|'lunar';
+export type IslandWidgetGreetingStyle='classic'|'postcard';
+export type IslandWidgetTimeProgressStyle='bars'|'year-ring';
 export interface PageWidgetItem {
   id: PageWidgetId;
   slot: 'top' | 'sticky';
@@ -335,15 +345,26 @@ export interface PageWidgetItem {
   surfaceStyle?: WidgetSurfaceStyle;
   chartTooltipMode?: ChartTooltipMode;
   clockStyle?: IslandWidgetClockStyle;
+  weatherStyle?: IslandWidgetWeatherStyle;
+  weatherLocationMode?: IslandWidgetWeatherLocationMode;
+  weatherRegion?: string;
+  calendarStyle?: IslandWidgetCalendarStyle;
+  greetingStyle?: IslandWidgetGreetingStyle;
+  timeProgressStyle?: IslandWidgetTimeProgressStyle;
   /** Optional minimum card height in px. Absent = natural height. */
   minHeight?: number;
   recentStyle?: "cards" | "timeline";
   recentMode?: "scroll" | "pagination";
 }
 
-export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"> {
- const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode">={};
+export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"|"weatherStyle"|"weatherLocationMode"|"weatherRegion"|"calendarStyle"|"greetingStyle"|"timeProgressStyle"> {
+ const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"|"weatherStyle"|"weatherLocationMode"|"weatherRegion"|"calendarStyle"|"greetingStyle"|"timeProgressStyle">={};
  if(typeof raw.minHeight==="number"&&Number.isFinite(raw.minHeight)&&raw.minHeight>0)result.minHeight=Math.max(80,Math.min(1200,Math.round(raw.minHeight)));
+ if(id==="weather"&&(raw.weatherStyle==="simple"||raw.weatherStyle==="detailed"))result.weatherStyle=raw.weatherStyle;
+ if(id==="weather"){if(raw.weatherLocationMode==="current"||raw.weatherLocationMode==="region")result.weatherLocationMode=raw.weatherLocationMode;const region=sanitizeWeatherRegion(raw.weatherRegion);if(region)result.weatherRegion=region;}
+ if(id==="calendar"&&(raw.calendarStyle==="writing"||raw.calendarStyle==="lunar"))result.calendarStyle=raw.calendarStyle;
+ if(id==="greeting-card"&&(raw.greetingStyle==="classic"||raw.greetingStyle==="postcard"))result.greetingStyle=raw.greetingStyle;
+ if(id==="time-progress"&&(raw.timeProgressStyle==="bars"||raw.timeProgressStyle==="year-ring"))result.timeProgressStyle=raw.timeProgressStyle;
  if(id==="friend-rss-mini"){
   if(raw.recentStyle==="cards"||raw.recentStyle==="timeline")result.recentStyle=raw.recentStyle;
   if(raw.recentMode==="scroll"||raw.recentMode==="pagination")result.recentMode=raw.recentMode;
@@ -356,6 +377,7 @@ export interface PageWidgetLayout {
   right: PageWidgetItem[];
   center?: IslandCenterItem[];
   clockPlacementVersion?:1;
+  discoveryPlacementVersion?:1;
 }
 
 export type PageWidgetsConfig = Record<PageWidgetScope, PageWidgetLayout>;
@@ -433,6 +455,9 @@ export const PAGE_SCOPE_LIST: PageScopeMeta[] = [
     hasDedicated: true,
   },
   {
+    key: 'anime',label: '追番手账',routeHint:'/anime/',desc:'追番状态、正在追与真实番剧标签',hasDedicated:true,
+  },
+  {
     key: 'dashboard',
     label: '站点仪表盘',
     routeHint: '/dashboard/',
@@ -442,6 +467,9 @@ export const PAGE_SCOPE_LIST: PageScopeMeta[] = [
 ];
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
+  {id:'anime-status',name:'追番进度总览',desc:'真实在追、已追完、想看等状态统计',category:'anime',categoryLabel:'追番手账',iconKey:'bar-chart',islandOnly:true},
+  {id:'anime-watching',name:'正在追',desc:'正在追的番剧与实际观看进度',category:'anime',categoryLabel:'追番手账',iconKey:'play',islandOnly:true,collapsible:true,defaultCollapseAfter:6},
+  {id:'anime-genres',name:'番剧标签索引',desc:'从公开番剧记录汇总的真实标签',category:'anime',categoryLabel:'追番手账',iconKey:'tag',islandOnly:true,collapsible:true,defaultCollapseAfter:6},
   // ==================== 全站通用组件 ====================
   {id:'chat-overview',name:'聊天室概览',desc:'显示开放的公开房间数量与入口，不读取私房间或聊天内容',category:'global',categoryLabel:'全站通用',iconKey:'chat'},
   {id:'island-clock',name:'岛屿时刻',desc:'实时时钟与日期，可选择四种样式',category:'global',categoryLabel:'海岛通用',iconKey:'clock',islandOnly:true},
@@ -877,6 +905,7 @@ export const DEFAULT_PAGE_WIDGETS: PageWidgetsConfig = {
       { id: 'skill-projects', slot: 'top' },
     ],
   },
+  anime:{left:[{id:"profile",slot:"top"},{id:"music",slot:"top"}],right:[{id:"tags",slot:"top"}]},
   dashboard: {
     left: [],
     right: [
@@ -901,6 +930,7 @@ export function clonePageWidgets(src: PageWidgetsConfig = DEFAULT_PAGE_WIDGETS):
       })),
       ...(src[scope]?.center?{center:src[scope].center.map(item=>({...item,...(item.cardBg?{cardBg:{...item.cardBg}}:{}),...(item.visibility?{visibility:{...item.visibility}}:{})}))}:{}),
       ...(src[scope]?.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+      ...(src[scope]?.discoveryPlacementVersion===1?{discoveryPlacementVersion:1 as const}:{}),
       right: (src[scope]?.right || []).map((item) => ({
         ...item,
         ...(item.cardBg ? { cardBg: { ...item.cardBg } } : {}),
@@ -928,7 +958,7 @@ export interface BuiltinLayoutPreset {
   id: string;
   name: string;
   desc: string;
-  build: () => PageWidgetsConfig;
+  build: (theme?: 'shirone' | 'island-journal') => PageWidgetsConfig;
 }
 
 export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
@@ -936,8 +966,8 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
     id: 'anime-full',
     name: '二次元星愿全装',
     desc: '双侧栏丰富组件，部分含插画背景',
-    build: () => {
-      const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
+    build: (theme = 'shirone') => {
+      const cfg = clonePageWidgets(theme === 'island-journal' ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS);
       cfg.home = {
         left: [
           { id: 'profile', slot: 'top', cardBg: { mode: 'image', imageUrl: '/images/analytics/summary/summary-pageviews.webp', imagePos: 'right', veilStrength: 68, opacity: 90 } },
@@ -961,8 +991,8 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
     id: 'focus-reading',
     name: '极简专注阅读',
     desc: '首页清爽；文章页仅目录与简介',
-    build: () => {
-      const cfg = clonePageWidgets(DEFAULT_PAGE_WIDGETS);
+    build: (theme = 'shirone') => {
+      const cfg = clonePageWidgets(theme === 'island-journal' ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS);
       cfg.home = {
         left: [
           { id: 'profile', slot: 'top' },
@@ -983,11 +1013,44 @@ export const BUILTIN_LAYOUT_PRESETS: BuiltinLayoutPreset[] = [
   {
     id: 'factory-balanced',
     name: '标准均衡双栏',
-    desc: '恢复均衡默认布局，无自定义背景',
-    build: () => clonePageWidgets(DEFAULT_PAGE_WIDGETS),
+    desc: '恢复当前主题的默认侧栏布局',
+    build: (theme = 'shirone') => clonePageWidgets(theme === 'island-journal' ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS),
   },
 ];
 
+/** Apply only compatible sidebar membership to one page. The center wins identity
+ * conflicts, and an explicit center prevents the implicit dashboard modules moving
+ * or reappearing when sidebars change. Existing invalid legacy data is not repaired
+ * automatically outside the changed sidebars. */
+export function copyCompatibleSidebarLayout(
+  current: PageWidgetLayout,
+  source: PageWidgetLayout,
+  scope: PageWidgetScope,
+  theme: 'shirone' | 'island-journal',
+  customWidgets: readonly CustomWidgetDef[] = [],
+  sections?: readonly {id:string;visible:boolean}[],
+  preserveExistingSettings = false,
+): PageWidgetLayout {
+  const allowed = new Set<string>(getAvailableWidgetsForScope(scope,customWidgets,theme).map(w=>w.id));
+  const center = theme==='island-journal' ? resolveIslandCenterItems(current,scope,sections) : [];
+  const seen = new Set(center.map(x=>x.id));
+  const copies = new Set(center.filter(x=>canCopyWidget(x.id)&&widgetType(x.id)!==x.id).map(x=>widgetType(x.id)));
+  const old = new Map([...current.left,...current.right].map(x=>[x.id,x]));
+  const copyList = (items:PageWidgetItem[]) => {
+    const localTypes=new Set<string>();
+    const result:PageWidgetItem[]=[];
+    for(const item of items){
+      const base=theme==='island-journal'?widgetType(item.id):item.id;
+      const isCopy=base!==item.id;
+      if(!allowed.has(base)||seen.has(item.id)||localTypes.has(base)||(isCopy&&copies.has(base)))continue;
+      seen.add(item.id);localTypes.add(base);if(isCopy)copies.add(base);
+      const previous=preserveExistingSettings?old.get(item.id):undefined;
+      result.push(structuredClone(previous?{...item,...previous,id:item.id,slot:item.slot}:item));
+    }
+    return result;
+  };
+  return {...current,left:copyList(source.left),right:copyList(source.right),...(theme==='island-journal'?{center,clockPlacementVersion:1 as const}:{})};
+}
 export function normalizeAdminPageWidgets(
   raw: unknown,
   legacyWidgets?: Array<{
@@ -1102,6 +1165,9 @@ export function normalizeAdminPageWidgets(
 }
 
 export const CENTER_CARD_CATALOG = [
+  {scope:"home",id:"center-home-random",label:"随机阅读卡片"},
+  {scope:"post",id:"center-post-related",label:"相关文章卡片"},
+  {scope:"post",id:"center-post-random",label:"随机阅读卡片"},
   {
     "scope": "dashboard",
     "id": "dashboard-hero",
@@ -1256,7 +1322,10 @@ export const CENTER_CARD_CATALOG = [
     "scope": "skills",
     "id": "skills-main",
     "label": "技能展示主卡片"
-  }
+  },
+  {"scope":"anime","id":"anime-main","label":"追番手账标题"},
+  {"scope":"anime","id":"anime-filters","label":"番剧筛选"},
+  {"scope":"anime","id":"anime-shelf","label":"番剧书架"}
 ] as const;
 
 export type CenterCardId = (typeof CENTER_CARD_CATALOG)[number]['id'];
@@ -1317,12 +1386,39 @@ export function sanitizeCenterCardBackgrounds(raw: unknown): CenterCardBackgroun
   }
   return result;
 }
-export function applyCenterCardBackgroundChange(current:CenterCardBackgrounds,key:CenterCardKey,bg?:WidgetCardBg,target?:'page'|'all'):CenterCardBackgrounds {
+export type CenterCardSelectionTarget = 'type' | readonly CenterCardSelectionId[];
+export type CenterCardBackgroundTarget = 'page' | 'all' | CenterCardSelectionTarget;
+function scopedCenterSelections(selected:readonly CenterCardSelectionId[],base:CenterCardId):CenterCardSelectionId[]{
+  const scope=CENTER_CARD_CATALOG.find(c=>c.id===base)?.scope;
+  return Array.from(new Set(selected)).filter(id=>isCenterCardSelection(id)&&CENTER_CARD_CATALOG.some(c=>c.id===centerCardBaseId(id)&&c.scope===scope));
+}
+export function applyCenterCardHeightChange(current:CenterCardMinHeights,id:CenterCardSelectionId,height?:number,target?:CenterCardSelectionTarget):CenterCardMinHeights {
+  const base=centerCardBaseId(id);if(!base)return current;
+  const next={...current};
+  const keys=target==='type'?[base,...Object.keys(current).filter(k=>INSTANCE_RE.test(k)&&centerCardBaseId(k)===base) as CenterCardInstanceId[]]:target?scopedCenterSelections(target,base):[id];
+  for(const key of keys){if(target==='type'&&key!==base)delete next[key];else if(height===undefined)delete next[key];else next[key]=height;}
+  return sanitizeCenterCardMinHeights(next);
+}
+export function applyCenterCardBackgroundChange(current:CenterCardBackgrounds,key:CenterCardKey,bg?:WidgetCardBg,target?:CenterCardBackgroundTarget):CenterCardBackgrounds {
   const base=centerCardBaseId(key);if(!base)return current;
   const dark=key.endsWith(':dark'),scope=CENTER_CARD_CATALOG.find(c=>c.id===base)?.scope;
-  const keys:CenterCardKey[]=target?CENTER_CARD_CATALOG.filter(c=>target==='all'||c.scope===scope).map(c=>(c.id+(dark?':dark':'')) as CenterCardKey):[key];
+  const themed=(id:CenterCardSelectionId)=>(id+(dark?':dark':'')) as CenterCardKey;
   const next={...current};
-  for(const k of keys){if(bg&&(bg.mode!=='default'||bg.enabled===false||k.endsWith(':dark')||k.includes('--')))next[k]={...bg};else delete next[k];}
+  const write=(k:CenterCardKey)=>{if(bg&&(bg.mode!=='default'||bg.enabled===false||k.endsWith(':dark')||k.includes('--')))next[k]={...bg};else delete next[k];};
+  if(target==='type'){
+    write(themed(base));
+    // A deliberate same-type edit reconciles overrides only for this palette.
+    // Dark instance fallbacks still outrank type-dark; set a dark-only override
+    // for those cards instead of deleting their individual light styles.
+    const instances=new Set(Object.keys(current).map(k=>k.replace(/:dark$/,'')).filter(k=>INSTANCE_RE.test(k)&&centerCardBaseId(k)===base)) as Set<CenterCardInstanceId>;
+    for(const id of instances){const k=themed(id);if(dark&&bg&&current[id])write(k);else delete next[k];}
+    return next;
+  }
+  const keys:CenterCardKey[]=target==='page'||target==='all'
+    ?CENTER_CARD_CATALOG.filter(c=>target==='all'||c.scope===scope).map(c=>themed(c.id))
+    :target?scopedCenterSelections(target,base).map(themed)
+    :[key];
+  for(const k of keys)write(k);
   return next;
 }
 /** Only suggest a repair when at least two sidebar cards match an existing main-card background byte-for-byte after normalization. Do not mutate saved settings. */
@@ -1418,6 +1514,7 @@ export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
       { id: 'skill-projects', slot: 'sticky' },
     ],
   },
+  anime:{left:[{id:"anime-status",slot:"top"},{id:"anime-watching",slot:"top"}],right:[{id:"anime-genres",slot:"top"}]},
   dashboard: {
     left: [
       { id: 'dash-status', slot: 'top' },
@@ -1437,9 +1534,9 @@ type LegacyIslandClock={showHudClock?:unknown;clockStyle?:unknown};
 function migrateIslandClock(layout:PageWidgetLayout,legacy:LegacyIslandClock={}):PageWidgetLayout{
  const fallback=layout.clockPlacementVersion===1?'digital' as const:normalizeIslandClockStyle(legacy.clockStyle)||'digital';
  const normalize=(items:PageWidgetItem[])=>items.map(item=>item.id==='island-clock'?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
- const left=normalize(layout.left),right=normalize(layout.right);
- if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right].some(x=>x.id==='island-clock'))right.unshift({id:'island-clock',slot:'top',clockStyle:fallback});
- return {...layout,left,right,clockPlacementVersion:1};
+ const left=normalize(layout.left),right=normalize(layout.right); const center=layout.center?.map(item=>item.id==="island-clock"?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
+ if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right,...(center??[])].some(x=>x.id==='island-clock'))right.unshift({id:'island-clock',slot:'top',clockStyle:fallback});
+ return {...layout,left,right,...(center?{center}:{}),clockPlacementVersion:1};
 }
 for(const {key} of PAGE_SCOPE_LIST)DEFAULT_ISLAND_PAGE_WIDGETS[key]=migrateIslandClock(DEFAULT_ISLAND_PAGE_WIDGETS[key]);
 export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={}): PageWidgetsConfig {
@@ -1489,7 +1586,8 @@ export function normalizeAdminIslandPageWidgets(raw: unknown,legacy:LegacyIsland
       left: cleanList(sObj.left),
       right: cleanList(sObj.right),
       ...(sObj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
-      ...(Array.isArray(sObj.center)?{center:normalizeIslandCenterItems(sObj.center,scope,seen,(entry,id)=>({id,slot:entry.slot==='sticky'?'sticky':'top',...widgetInstanceOptions(entry,id),...(typeof entry.customTitle==='string'?{customTitle:entry.customTitle.trim().slice(0,40)}:{}),...(sanitizeWidgetCardBg(entry.cardBg)?{cardBg:sanitizeWidgetCardBg(entry.cardBg)}:{}),...(sanitizeWidgetVisibility(entry.visibility)?{visibility:sanitizeWidgetVisibility(entry.visibility)}:{}),...(typeof entry.collapseAfter==='number'&&Number.isFinite(entry.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(entry.collapseAfter)))}:{}),...(entry.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(entry.surfaceStyle==='glass'||entry.surfaceStyle==='borderless'||entry.surfaceStyle==='flat'?{surfaceStyle:entry.surfaceStyle}:{}),...(entry.chartTooltipMode==='docked'||entry.chartTooltipMode==='floating'||entry.chartTooltipMode==='corner'||entry.chartTooltipMode==='smart'?{chartTooltipMode:entry.chartTooltipMode}:{})}))}:{}),
+      ...(sObj.discoveryPlacementVersion===1?{discoveryPlacementVersion:1 as const}:{}),
+      ...(Array.isArray(sObj.center)?{center:normalizeIslandCenterItems(sObj.center,scope,seen,(entry,id)=>({id,slot:entry.slot==='sticky'?'sticky':'top',...widgetInstanceOptions(entry,id),...(id==="island-clock"&&normalizeIslandClockStyle(entry.clockStyle)?{clockStyle:normalizeIslandClockStyle(entry.clockStyle)}:{}),...(typeof entry.customTitle==='string'?{customTitle:entry.customTitle.trim().slice(0,40)}:{}),...(sanitizeWidgetCardBg(entry.cardBg)?{cardBg:sanitizeWidgetCardBg(entry.cardBg)}:{}),...(sanitizeWidgetVisibility(entry.visibility)?{visibility:sanitizeWidgetVisibility(entry.visibility)}:{}),...(typeof entry.collapseAfter==='number'&&Number.isFinite(entry.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(entry.collapseAfter)))}:{}),...(entry.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(entry.surfaceStyle==='glass'||entry.surfaceStyle==='borderless'||entry.surfaceStyle==='flat'?{surfaceStyle:entry.surfaceStyle}:{}),...(entry.chartTooltipMode==='docked'||entry.chartTooltipMode==='floating'||entry.chartTooltipMode==='corner'||entry.chartTooltipMode==='smart'?{chartTooltipMode:entry.chartTooltipMode}:{})}))}:{}),
     },legacy);
   }
   return result;

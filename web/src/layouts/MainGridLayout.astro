@@ -1,11 +1,14 @@
 ---
 import "../styles/widget-min-height.css";
 import {requestProfile} from "@utils/preview";
+import {isLocalDemoData} from "@utils/local-demo-data";
+import LocalDemoNotice from "@components/molecules/LocalDemoNotice.astro";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
 import {centerCardBackgroundCss,centerCardMinHeightCss} from "@utils/widget-card-bg";
 import { visitEventKeys } from "@utils/visit-analytics-tracker";
 import { buildLiveSidebarConfig, mergeAppearance } from "@utils/appearance";
 const liveProfile = Astro.isPrerendered ? null : await requestProfile(Astro.request).catch(() => null);
+const localDemo=isLocalDemoData(liveProfile,Astro.request)&&!activeAppearancePreview();
 const appearance = mergeAppearance(liveProfile?.appearance_settings);
 const liveSidebar = buildLiveSidebarConfig(appearance);
 import TocList from "@components/atoms/blog/TocList.astro";
@@ -118,9 +121,9 @@ const hasTocWidget =
                 <CategoryBar currentPostCategory={postCategory}></CategoryBar>
                 <main
                     id="swup-container"
-                    data-visit-analytics={liveProfile?.visitAnalytics?.enabled === true && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
-                    data-visit-performance={liveProfile?.visitAnalytics?.enabled === true && liveProfile?.visitAnalytics?.performanceEnabled === true && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
-                    data-visit-event-keys={liveProfile?.visitAnalytics?.enabled === true && !activeAppearancePreview() && page !== "notFound" ? visitEventKeys(liveProfile.visitAnalytics.eventKeys).join(",") : undefined}
+                    data-visit-analytics={liveProfile?.visitAnalytics?.enabled === true && !localDemo && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
+                    data-visit-performance={liveProfile?.visitAnalytics?.enabled === true && liveProfile?.visitAnalytics?.performanceEnabled === true && !localDemo && !activeAppearancePreview() && page !== "notFound" ? "true" : undefined}
+                    data-visit-event-keys={liveProfile?.visitAnalytics?.enabled === true && !localDemo && !activeAppearancePreview() && page !== "notFound" ? visitEventKeys(liveProfile.visitAnalytics.eventKeys).join(",") : undefined}
                     data-current-post-category={postCategory || ""}
                     data-current-page={page}
                     data-article-entrance={page === "post" ? appearance.article.entranceMotion : undefined}
@@ -133,6 +136,7 @@ const hasTocWidget =
                     <div id="content-wrapper" class="onload-animation">
                         <!-- the overflow-hidden here prevent long text break the layout-->
                         <!-- make id different from windows.swup global property -->
+                        <LocalDemoNotice enabled={localDemo}/>
                         <slot></slot>
                         {(Object.keys(appearance.layout.centerCardBackgrounds).length>0||Object.keys(appearance.layout.centerCardMinHeights).length>0) && <style is:inline set:html={centerCardBackgroundCss(appearance.layout.centerCardBackgrounds,page || "default",Astro.props.centerCardInstances)+centerCardMinHeightCss(appearance.layout.centerCardMinHeights,page || "default",Astro.props.centerCardInstances)} />}
                         <div class="footer col-span-2 onload-animation hidden lg:block">

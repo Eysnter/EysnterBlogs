@@ -24,6 +24,7 @@ export default function AnimeWatchlistEdit() {
     is_favorite: false,
     is_active: true,
   });
+  const [originalOptions, setOriginalOptions] = useState({category:'',status:''});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +37,7 @@ export default function AnimeWatchlistEdit() {
     setLoading(true);
     try {
       const anime: AnimeWatchlist = await Service.getAnimeWatchlistItemApiV1AnimeWatchlistItemIdGet(Number(id));
+      setOriginalOptions({category:anime.category||'',status:anime.status||''});
       setFormData({
         title: anime.title || '',
         url: anime.url || '',
@@ -220,6 +222,7 @@ export default function AnimeWatchlistEdit() {
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             >
               <option value="">请选择</option>
+              {originalOptions.status && !['want_watch','watching','completed','dropped'].includes(originalOptions.status) && <option value={originalOptions.status}>现有状态：{originalOptions.status}</option>}
               <option value="want_watch">想看</option>
               <option value="watching">在看</option>
               <option value="completed">已看完</option>
@@ -236,6 +239,7 @@ export default function AnimeWatchlistEdit() {
               onChange={(e) => setFormData({ ...formData, category: e.target.value })}
             >
               <option value="">请选择</option>
+              {originalOptions.category && !['anime','drama','other'].includes(originalOptions.category) && <option value={originalOptions.category}>现有类别：{originalOptions.category}</option>}
               <option value="anime">动漫</option>
               <option value="drama">剧集</option>
               <option value="other">其他</option>

@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.storage_paths import DIARY_MEDIA_PREFIXES
+from app.services.oss_access_service import check_oss_object_access
 from app.models.about_file import AboutFile
 from app.api.v1.proxy import proxy_oss_object
 from app.services.minio_service import to_proxy_url
@@ -41,6 +43,7 @@ from app.services.comment_service import (
     resolve_avatar,
     sanitize_website,
     serialize_public_comment,
+    verified_comment_member, comment_member_public,
 )
 from app.services.minio_service import minio_service
 
@@ -87,7 +90,7 @@ def picture(value):
     url = to_proxy_url(value) or ""
     if "/api/v1/proxy/oss/" in url:
         key = url.split("/api/v1/proxy/oss/", 1)[1]
-        if key.startswith(("site_images/", "link-images/", "anime-covers/", "diaries/")):
+        if key.startswith(("site_images/", "link-images/", "anime-covers/", *DIARY_MEDIA_PREFIXES)):
             return "/media/assets/" + key + "/"
         return ""
     return link(url)
@@ -95,23 +98,11 @@ def picture(value):
 
 @router.get("/assets/{key:path}")
 async def assets(key: str, db: Session = Depends(get_db)):
-    if not key.startswith(("site_images/", "link-images/", "anime-covers/", "diaries/")) or ".." in key:
+    if not key.startswith(("site_images/", "link-images/", "anime-covers/", *DIARY_MEDIA_PREFIXES)) or ".." in key:
         raise HTTPException(404)
-    if key.startswith("diaries/"):
+    if key.startswith(DIARY_MEDIA_PREFIXES):
         import mimetypes
-        from sqlalchemy import String, cast, or_
-        # 仅允许已被公开动态/日记引用的图片公开访问，私密日记图片继续隔离
-        linked_img = db.query(DiaryImage).join(Diary).filter(
-            Diary.is_public.is_(True), DiaryImage.minio_object_name == key
-        ).first()
-        referenced = linked_img is not None or db.query(Diary).filter(
-            Diary.is_public.is_(True),
-            or_(
-                Diary.content.contains(key),
-                cast(Diary.gallery_images, String).contains(key),
-            ),
-        ).first() is not None
-        if not referenced:
+        if not check_oss_object_access(db, key, None):
             raise HTTPException(404)
         mime = mimetypes.guess_type(key)[0] or "application/octet-stream"
         if mime not in {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"}:
@@ -357,6 +348,12 @@ def public_list_comments(page_key: str = Query(..., min_length=1, max_length=120
     }
 
 
+@router.get("/comments/identity")
+def public_comment_identity(request: Request, response: Response, db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return comment_member_public(verified_comment_member(db,request,required=True))
+
+
 @router.post("/comments")
 async def public_create_comment(request: Request, db: Session = Depends(get_db)):
     cfg = read_comment_settings(db)
@@ -372,6 +369,7 @@ async def public_create_comment(request: Request, db: Session = Depends(get_db))
     if str(body.get("hp") or "").strip():
         raise HTTPException(status_code=400, detail="检测到异常提交")
 
+    member = verified_comment_member(db, request)
     page_key = str(body.get("page_key") or "").strip()[:120]
     page_title = str(body.get("page_title") or "").strip()[:160]
     nickname = str(body.get("nickname") or "").strip()[:60]
@@ -379,6 +377,15 @@ async def public_create_comment(request: Request, db: Session = Depends(get_db))
     website = sanitize_website(str(body.get("website") or ""))
     content = str(body.get("content") or "").strip()
     mood_req = str(body.get("mood_tag") or "").strip()
+    if member is not None:
+        profile = comment_member_public(member)
+        nickname = profile["nickname"][:60]
+        email = ""
+        from app.services.island_passport import passport_data
+        author=passport_data(db,member)
+        website=author.get("website_url") or ""
+        if len(website)>255:website=""
+        profile["avatar_url"]=author["identity"]["avatar_url"]
 
     if not page_key or not nickname:
         raise HTTPException(status_code=422, detail="请填写你的昵称哦～")
@@ -417,7 +424,8 @@ async def public_create_comment(request: Request, db: Session = Depends(get_db))
         nickname=nickname,
         email=email or None,
         website=website or None,
-        avatar_url=resolve_avatar(email),
+        avatar_url=profile["avatar_url"] if member is not None else resolve_avatar(email),
+        chat_identity_id=member.id if member is not None else None,
         content=content,
         mood_tag=detect_mood_tag(content, mood_req),
         is_owner=False,
@@ -480,23 +488,31 @@ def section(page: str, db: Session = Depends(get_db)):
                 return v
             return MOOD_PRESET_ICONS.get(v, "material-symbols:mood-rounded")
 
-        def rewrite_diary_assets(text_val: str) -> str:
-            return re.sub(
-                r"/api/v1/proxy/oss/(diaries/[A-Za-z0-9_./-]+)",
-                r"/media/assets/\1/",
-                text_val or "",
-            )
-
         def normalize_gallery_src(raw_src: str) -> str:
             s = (raw_src or "").strip()
             if not s:
                 return ""
-            if "/api/v1/proxy/oss/diaries/" in s:
-                key = s.split("/api/v1/proxy/oss/", 1)[1].strip("/")
-                return f"/media/assets/{key}/"
             if s.startswith("/images/"):
                 return s
+            if s.startswith("/media/assets/"):
+                key = s.removeprefix("/media/assets/").strip("/")
+                return f"/media/assets/{key}/" if key.startswith(DIARY_MEDIA_PREFIXES) else ""
+            proxied = to_proxy_url(s) or ""
+            if "/api/v1/proxy/oss/" in proxied:
+                key = proxied.split("/api/v1/proxy/oss/", 1)[1].strip("/")
+                if key.startswith(DIARY_MEDIA_PREFIXES):
+                    return f"/media/assets/{key}/"
             return link(s)
+
+        def rewrite_diary_assets(text_val: str) -> str:
+            # Keep public legacy proxy/known MinIO image links functional
+            # after bucket-level public access is removed.
+            pattern = r"(?:https?://[^\s<>)\"']+|/api/v1/proxy/oss/[^\s<>)\"']+)"
+            def replace_diary_url(match):
+                url = match.group()
+                rewritten = normalize_gallery_src(url)
+                return rewritten if rewritten.startswith("/media/assets/") else url
+            return re.sub(pattern, replace_diary_url, text_val or "")
 
         out_moments = []
         for d in db.query(Diary).options(selectinload(Diary.images)).filter(
@@ -604,7 +620,8 @@ def section(page: str, db: Session = Depends(get_db)):
                 .order_by(Timeline.start_date.desc())]
     if page == "anime":
         return [dict(title=r.title, cover=picture(r.cover_image_url), link=link(r.url),
-                     status=r.status if r.status in ("watching","completed","dropped") else "planned",
+                     status=r.status if r.status in ("watching","completed","dropped","onHold") else ("onHold" if r.status in ("on_hold","paused") else "planned"),
+                     id=r.id, category=r.category or "", isFavorite=bool(r.is_favorite), progressPercent=r.progress, episodeProgressKnown=r.current_episode is not None,
                      rating=r.rating or 0, year="", genres=tags(r.tags), description=r.description or "",
                      progress=dict(watched=r.current_episode or 0, total=r.total_episodes or 0))
                 for r in active(AnimeWatchlist)]

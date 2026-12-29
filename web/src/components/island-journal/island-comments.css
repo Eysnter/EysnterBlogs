@@ -1,0 +1,15 @@
+/* Community comment layout: contain remote text without altering the parent article width. */
+#island-comments,.ij-comment-form,.ij-comment-list,.ij-comment-node,.ij-comment-replies{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+#island-comments>.ij-article-sheet{min-width:0;grid-template-columns:minmax(0,1fr)}
+#island-comments :is(.ij-comment-member,.ij-comment-author,.ij-comment-author>div,.ij-comment-field){min-width:0;max-width:100%;overflow-wrap:anywhere}
+#island-comments :is(.ij-comment-form,.ij-comment-list,.ij-comment-node,.ij-comment-replies)>*{min-width:0;overflow-wrap:anywhere}
+.ij-comment-author>:first-child{flex:none}
+.ij-comment-node{padding:16px 18px}
+.ij-comment-node.is-reply{margin-left:22px;padding:12px 14px}
+#island-comments textarea{display:block;width:100%;max-width:100%;min-width:0}
+@media(max-width:520px){
+ .ij-comment-node{padding:12px}
+ .ij-comment-node.is-reply{margin-left:5px;padding:8px}
+ #island-comments>.ij-article-sheet{padding-inline:12px}
+ #island-comments .ij-comment-form>div:last-child{flex-wrap:wrap}
+}

@@ -11,6 +11,7 @@ export type NavBarLink = {
 	pageKey?: string;
 	external?: boolean;
 	children?: NavBarLink[];
+	id?:string;newTab?:boolean;separator?:boolean;badge?:string;badgeColor?:string;visibility?:string;device?:string;
 };
 
 export type NavBarConfig = {

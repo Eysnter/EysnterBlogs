@@ -26,6 +26,19 @@ class MDFileCreate(MDFileBase):
 
     content: str = Field(..., description="MD文件内容")
     filename: str = Field(..., description="文件名，需要包含.md扩展名")
+    @field_validator("title")
+    @classmethod
+    def validate_create_title(cls, value: str) -> str:
+        if not value or not value.strip() or len(value) > 200:
+            raise ValueError("文章标题必须为 1 至 200 个字符")
+        return value
+
+    @field_validator("is_public")
+    @classmethod
+    def validate_create_visibility(cls, value: Optional[bool]) -> bool:
+        if value is None:
+            raise ValueError("公开状态不能为空")
+        return value
 
 
 class MDFileUpdate(BaseModel):

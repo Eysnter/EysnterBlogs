@@ -1,4 +1,6 @@
 import { activeAppearancePreview } from "./appearance-preview-context";
+import { isLocalDemoData,localDemoRequestAllowed } from "./local-demo-data";
+import { requestProfile } from "./preview";
 
 export type DashboardDays = 7 | 30 | 90;
 export type Rank = {name:string; count:number;href?:string};
@@ -73,23 +75,27 @@ export function localDemoDashboard(days:DashboardDays):DashboardState{
    browsers:[{name:"Chrome",count:186},{name:"Edge",count:84},{name:"Safari",count:68},{name:"Firefox",count:32}],
    countries:[{name:"广东",count:124},{name:"北京",count:88},{name:"浙江",count:76},{name:"江苏",count:64},{name:"上海",count:52},{name:"四川",count:38}],
    articles:[
-    {id:1,title:"海岛手账主题与 Astro SSR 实践记录",path:"/posts/article-1/",pageviews:192,visitors:88},
-    {id:2,title:"用 animal-island-ui 打造治愈系数据可视化",path:"/posts/article-2/",pageviews:146,visitors:69},
-    {id:3,title:"双主题架构隔离与后台可视画布设计",path:"/posts/article-3/",pageviews:118,visitors:54},
-    {id:4,title:"从零部署 FastAPI + MySQL 个人博客",path:"/posts/article-4/",pageviews:95,visitors:42},
+    {id:1,title:"模拟 · 海岛手账主题与 Astro SSR 实践记录",path:"#local-demo-data",pageviews:192,visitors:88},
+    {id:2,title:"模拟 · 用 animal-island-ui 打造治愈系数据可视化",path:"#local-demo-data",pageviews:146,visitors:69},
+    {id:3,title:"模拟 · 双主题架构隔离与后台可视画布设计",path:"#local-demo-data",pageviews:118,visitors:54},
+    {id:4,title:"模拟 · 从零部署 FastAPI + MySQL 个人博客",path:"#local-demo-data",pageviews:95,visitors:42},
    ],
   },
  };
 }
 const requestCache=new WeakMap<Request,Map<string,Promise<DashboardState>>>();
-export function readPublicDashboard(days:DashboardDays,request?:Request,options?:{useLocalDemo?:boolean}):Promise<DashboardState>{
- const host=request?new URL(request.url).hostname:"";
- const local=(!process.env.BLOG_PUBLIC_ORIGIN)&&["localhost","127.0.0.1","[::1]"].includes(host);
- const useLocalDemo=options?.useLocalDemo===true&&Boolean(activeAppearancePreview()||local);
- if(!request)return fetchDashboard(days,useLocalDemo);
+export function readPublicDashboard(days:DashboardDays,request?:Request,_options?:{useLocalDemo?:boolean}):Promise<DashboardState>{
+ // Old appearance-only flag is no longer authoritative; design previews remain isolated.
+ if(!request)return fetchDashboard(days,false);
  let cache=requestCache.get(request);if(!cache){cache=new Map();requestCache.set(request,cache)}
- const key=`${days}:${useLocalDemo?1:0}`;
- let result=cache.get(key);if(!result){result=fetchDashboard(days,useLocalDemo);cache.set(key,result)}
+ const key=String(days);
+ let result=cache.get(key);
+ if(!result){
+  result=(async()=>{const preview=activeAppearancePreview();if(preview)return fetchDashboard(days,false);
+   const profile=localDemoRequestAllowed(request)?await requestProfile(request).catch(()=>null):null;
+   return fetchDashboard(days,isLocalDemoData(profile,request));})();
+  cache.set(key,result);
+ }
  return result;
 }
 async function fetchDashboard(days:DashboardDays,useLocalDemo=false):Promise<DashboardState>{

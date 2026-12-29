@@ -64,17 +64,17 @@ html[data-site-theme="island-journal"].dark[data-ij-has-hero="true"][data-ij-nav
 }
 @media(max-width:767px){html[data-site-theme="island-journal"] .ij-header-shell{padding-inline:10px;}}
 /* A real compact dock: shrink the whole bar, not its menu contents. */
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-bar {
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-header-bar {
  width:max-content; max-width:100%; min-height:48px; padding:4px 9px;
  margin-inline:auto; gap:7px; display:flex; border-radius:999px;
 }
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-brand{padding:2px;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-brand>span:last-child {display:none;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-nav-desktop{margin:0;gap:2px;min-width:0;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-nav-pill{height:33px;padding:0 8px;gap:4px;font-size:12px;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-actions{margin:0;gap:4px;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-icon-pill{height:32px;min-width:32px;padding:0 7px;}
-html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-icon-pill--label{display:none;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-brand{padding:2px;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-brand>span:last-child {display:none;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-nav-desktop{margin:0;gap:2px;min-width:0;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-nav-pill{height:33px;padding:0 8px;gap:4px;font-size:12px;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-header-actions{margin:0;gap:4px;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-icon-pill{height:32px;min-width:32px;padding:0 7px;}
+html[data-site-theme="island-journal"][data-ij-navbar-behavior="auto"]:not([data-ij-nav-position="floating"]).ij-nav-collapsed .ij-header-shell:not([data-nav-behavior]) .ij-icon-pill--label{display:none;}
 /* This hybrid mode keeps the article-top paper header in the document. Only
    its bar floats over the wallpaper, then rejoins that slot and scrolls away. */
 html[data-site-theme="island-journal"][data-ij-nav-position="floating"][data-ij-has-hero] .ij-header-shell{
@@ -101,23 +101,23 @@ html[data-site-theme="island-journal"][data-ij-nav-position="floating"][data-ij-
  html[data-site-theme="island-journal"][data-ij-nav-position="floating"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-header-bar{gap:6px;}
  html[data-site-theme="island-journal"][data-ij-nav-position="floating"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-brand{padding:2px;min-width:0;}
 }
-html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-grid:has(> [data-center-card="home-post-card"]) {
+html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-grid:has(> [data-center-card="home-post-card"]) {
  grid-template-columns:minmax(0,1fr);container-type:inline-size;
 }
 @container (min-width:460px){
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover{
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(136px,36%);
   grid-template-rows:auto auto 1fr auto;column-gap:16px;align-items:start;
  }
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-cover-wrap{
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-cover-wrap{
   grid-column:2;grid-row:1/5;margin:0;align-self:stretch;aspect-ratio:auto;min-height:136px;position:relative;
  }
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-cover-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>:is(.ij-post-meta-top,.ij-post-title-link,.ij-post-excerpt,.ij-post-footer){grid-column:1;min-width:0;}
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-meta-top{grid-row:1;}
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-title-link{grid-row:2;}
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-excerpt{grid-row:3;}
- html[data-site-theme="island-journal"][data-ij-list="list-right"] .ij-post-card--has-cover>.ij-post-footer{grid-row:4;align-self:end;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-cover-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>:is(.ij-post-meta-top,.ij-post-title-link,.ij-post-excerpt,.ij-post-footer){grid-column:1;min-width:0;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-meta-top{grid-row:1;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-title-link{grid-row:2;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-excerpt{grid-row:3;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-post-card--has-cover>.ij-post-footer{grid-row:4;align-self:end;}
 }
 
 /* Keep the document flow height stable while the sticky dock compacts. */
@@ -141,3 +141,34 @@ html[data-site-theme="island-journal"][data-ij-nav-position="floating"]:is(.ij-h
 html[data-site-theme="island-journal"][data-ij-nav-position="floating"]:is(.ij-hero-scrolled,[data-ij-has-hero="false"]) .ij-prose :is(h1,h2,h3,h4,h5,h6) {
  scroll-margin-top:12px;
 }
+/* Soften content passing through the 12px gap above the sticky paper dock.
+   Keep the actual wallpaper and the non-sticky hybrid navigation unobscured. */
+html[data-site-theme="island-journal"]:not([data-ij-nav-position="floating"]):is(.ij-hero-scrolled,[data-ij-has-hero="false"]) .ij-header-shell::before {
+ content:"";
+ position:absolute;top:-12px;left:50%;width:100vw;height:26px;transform:translateX(-50%);
+ z-index:-1;pointer-events:none;
+ background:color-mix(in srgb,var(--ij-page-bg) 28%,transparent);
+ -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+ -webkit-mask-image:linear-gradient(to bottom,#000 0 50%,transparent 100%);
+ mask-image:linear-gradient(to bottom,#000 0 50%,transparent 100%);
+}
+
+/* Explicit owner-selected full width; default page-width geometry is unchanged. */
+html[data-site-theme="island-journal"][data-ij-nav-width="full"] body.ij-body .ij-header-shell {
+ width:100%;max-width:none;padding-inline:0;
+}
+html[data-site-theme="island-journal"][data-ij-nav-width="full"] body.ij-body .ij-header-bar {
+ width:100%;max-width:none;border-radius:0;
+}
+html[data-site-theme="island-journal"][data-ij-nav-width="full"][data-ij-nav-position="floating"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-header-bar{
+ width:100%;max-width:none;border-radius:0;
+}
+@media(min-width:1024px){
+ .ij-header-shell[data-ij-nav-overflow="true"] .ij-nav-desktop{position:absolute;width:max-content;visibility:hidden;pointer-events:none;max-width:none}
+}
+.ij-nook-custom{display:grid;gap:12px;min-width:0}
+.ij-nook-custom>.ij-nook-app{justify-self:stretch}
+.ij-nook-group{display:grid;gap:9px;padding:9px 0;border-top:1px dashed var(--ij-border)}
+.ij-nook-group>strong{font-size:13px;color:var(--ij-ink-strong)}
+.ij-nook-custom-icon{width:40px;height:40px;border-radius:14px;background:var(--ij-mint-soft);display:inline-flex;align-items:center;justify-content:center}
+.ij-nook-custom .ij-nook-app>span:last-child{overflow-wrap:anywhere;max-width:100%}

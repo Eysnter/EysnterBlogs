@@ -2,6 +2,7 @@ import node from "@astrojs/node";
 import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
 import shirones from "./src/integration/index.ts";
+import { releaseAssets } from "./scripts/release-assets.mjs";
 
 // The integration drives every mode, this repository included: integrations,
 // fonts, markdown, vite aliases/plugins, trailingSlash and the image endpoint
@@ -11,5 +12,5 @@ import shirones from "./src/integration/index.ts";
 export default defineConfig({
 	adapter: node({mode:"standalone"}),
 	security: { checkOrigin: false },
-	integrations: [shirones(), react()],
+	integrations: [shirones(), react(), releaseAssets()],
 });

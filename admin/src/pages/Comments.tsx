@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { getAuthToken } from '../config/api';
 import { useToast } from '../components/useToast';
+import WalineAIAdmin from '../components/WalineAIAdmin';
+import './Comments.css';
 
 interface AdminCommentItem {
   id: number;
@@ -186,14 +188,14 @@ export default function Comments() {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div className="comments-page" style={{ display: 'grid', gap: 16 }}>
       <header className="wc-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, padding: '16px 20px' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
             <MessageSquare size={20} /> 评论与留言管理
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-            审核、回复与管理评论。
+            原生评论数据与 Waline 独立管理入口。
           </p>
         </div>
         <a href={publicBlogHref('/guestbook/')} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary" style={{ textDecoration: 'none' }}>
@@ -201,9 +203,13 @@ export default function Comments() {
         </a>
       </header>
 
+      <section className="wc-card" style={{padding:'16px 20px',display:'grid',gap:8}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><div><strong>Waline 评论管理</strong><p style={{margin:'4px 0 0',fontSize:13,color:'var(--text-secondary)'}}>由 Waline 独立账号管理游客、评论审核及回复；原生数据保留在下方。</p></div><a href={publicBlogHref('/waline/ui/')} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-secondary"><ExternalLink size={14}/> 打开 Waline 后台</a></div>
+      </section>
+      <WalineAIAdmin/>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         {[
-          { label: '全站评论总数', value: counts.total },
+          { label: '原生评论总数', value: counts.total },
           { label: '待审核', value: counts.pending, accent: counts.pending > 0 ? '#d97706' : undefined },
           { label: '留言板留言', value: counts.guestbook },
           { label: '文章评论', value: counts.posts },
@@ -320,7 +326,7 @@ export default function Comments() {
                   </div>
                 )}
 
-                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{item.content}</p>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.content}</p>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingTop: 4 }}>
                   {item.status !== 'approved' && (
@@ -355,7 +361,7 @@ export default function Comments() {
                   <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
                     <input
                       className="appearance-input"
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0 }}
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') void handleReply(item.id); }}

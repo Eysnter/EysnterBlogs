@@ -12,7 +12,7 @@ import {
 // handler. A dynamic CSS import can make Astro emit a prefetch URL for a
 // below-inlining chunk that is not published, causing a first-open 404.
 import "../styles/fancybox-custom.css";
-import type { CarouselSlide } from "@fancyapps/ui";
+import type { CarouselSlide, FancyboxInstance } from "@fancyapps/ui";
 
 // Fancybox 模块类型
 // biome-ignore lint/suspicious/noExplicitAny: Fancybox 模块动态加载，无精确类型
@@ -96,15 +96,31 @@ export class FancyboxHandler {
 		items: Partial<CarouselSlide>[],
 		startIndex = 0,
 		triggerEl?: HTMLElement,
+		context?: "diary",
 	): Promise<void> {
+		if (!items.length) return;
 		if (!this.Fancybox) {
 			await this.loadFancybox();
 		}
 		const config = getDefaultFancyboxConfig();
+		const selected = Math.max(0, Math.min(items.length - 1, Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0));
+		const origin = triggerEl ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
+		const diary = context === "diary" && document.documentElement.dataset.siteTheme === "island-journal";
+		if (origin && !origin.isConnected) return;
 		this.Fancybox.show(items, {
 			...config,
-			...(triggerEl ? { triggerEl } : {}),
-			Carousel: { ...config.Carousel, startIndex },
+			// Fancybox 6 startIndex belongs to FancyboxOptions, not CarouselOptions.
+			startIndex: selected,
+			...(origin ? { triggerEl: origin } : {}),
+			...(diary ? { mainClass: "ij-photo-viewer ij-diary-photo-viewer" } : {}),
+			on: { ...config.on, keydown: (instance: FancyboxInstance, event: KeyboardEvent) => {
+				config.on?.keydown?.(instance,event);
+				if (event.key !== "Home" && event.key !== "End") return;
+				const carousel = instance.getCarousel();
+				if (!carousel) return;
+				event.preventDefault();
+				carousel.goTo(event.key === "Home" ? 0 : Math.max(0, carousel.getPages().length - 1));
+			} },
 		});
 	}
 
@@ -239,6 +255,7 @@ export async function openFancyboxGallery(
 	items: Partial<CarouselSlide>[],
 	startIndex = 0,
 		triggerEl?: HTMLElement,
+	context?: "diary",
 ): Promise<void> {
-	await getFancyboxHandler().showGallery(items, startIndex, triggerEl);
+	await getFancyboxHandler().showGallery(items, startIndex, triggerEl, context);
 }

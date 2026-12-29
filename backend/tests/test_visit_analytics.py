@@ -56,7 +56,30 @@ class VisitAnalyticsTest(unittest.TestCase):
         with Session(self.engine) as db:return db.query(View).count()
     def enable(self):
         self.admin=True
-        self.assertEqual(self.client.patch(self.path("settings"),json={"enabled":True,"publicEnabled":True,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False}).json(),{"enabled":True,"publicEnabled":True,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False})
+        self.assertEqual(self.client.patch(self.path("settings"),json={"enabled":True,"publicEnabled":True,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False}).json(),{"enabled":True,"publicEnabled":True,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False,"demoDataAllowed":False,"demoDataEnabled":False})
+    def test_demo_data_switch_is_opt_in_and_production_blocked(self):
+        self.admin=True
+        with patch.dict("os.environ",{"BLOG_LOCAL_DEMO_ALLOWED":"true","BLOG_PUBLIC_ORIGIN":self.origin}):
+            initial=self.client.get(self.path("settings")).json()
+            self.assertTrue(initial["demoDataAllowed"])
+            self.assertFalse(initial["demoDataEnabled"])
+            enabled=self.client.patch(self.path("settings"),json={"enabled":False,"publicEnabled":False,"demoDataEnabled":True})
+            self.assertEqual(enabled.status_code,200)
+            self.assertTrue(enabled.json()["demoDataEnabled"])
+            self.assertTrue(self.client.get(self.path("public/config"),headers=self.headers).json()["demoDataEnabled"])
+            self.assertEqual(self.count(),0)
+            self.assertEqual(self.client.get(self.path("summary")).json()["pageviews"],0)
+            with patch.object(svc.settings,"ENVIRONMENT","production"):
+                denied=self.client.patch(self.path("settings"),json={"enabled":False,"publicEnabled":False,"demoDataEnabled":True})
+                self.assertEqual(denied.status_code,422)
+                self.assertFalse(self.client.get(self.path("settings")).json()["demoDataEnabled"])
+                self.assertFalse(self.client.get(self.path("settings")).json()["demoDataAllowed"])
+            with patch.dict("os.environ",{"BLOG_PUBLIC_ORIGIN":"https://blog.example.test"}):
+                self.assertFalse(self.client.get(self.path("settings")).json()["demoDataEnabled"])
+            disabled=self.client.patch(self.path("settings"),json={"enabled":False,"publicEnabled":False,"demoDataEnabled":False})
+            self.assertFalse(disabled.json()["demoDataEnabled"])
+            self.assertEqual(self.count(),0)
+
     def test_public_dashboard_requires_separate_opt_in(self):
         self.enable()
         self.post(self.event())
@@ -136,7 +159,7 @@ class VisitAnalyticsTest(unittest.TestCase):
             self.assertNotEqual(row.visitor,"127.0.0.1");self.assertEqual(len(row.visitor),64)
             self.assertEqual(set(View.__table__.columns.keys()),{"site_id","id","visitor","session","created_at","updated_at","last_active_at","path","source","device","browser","seconds","country","province"})
         public=self.client.get(self.path("public")).json();self.assertEqual(public["pageviews"],4);self.assertNotIn("pages",public);self.assertNotIn("sources",public)
-        self.assertEqual(self.client.patch(self.path("settings"),json={"enabled":False,"publicEnabled":True}).json(),{"enabled":False,"publicEnabled":False,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False})
+        self.assertEqual(self.client.patch(self.path("settings"),json={"enabled":False,"publicEnabled":True}).json(),{"enabled":False,"publicEnabled":False,"performanceEnabled":False,"articlePublicEnabled":False,"dashboardEnabled":False,"demoDataAllowed":False,"demoDataEnabled":False})
         self.assertEqual(self.client.get(self.path("public")).json()["pageviews"],0);self.assertEqual(self.count(),4)
     def test_daily_rotation_and_retention(self):
         self.enable();self.post(self.event());self.when=self.start+timedelta(days=1);self.post(self.event())

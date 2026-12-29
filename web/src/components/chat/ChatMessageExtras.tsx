@@ -1,7 +1,10 @@
+import {ChatThreadSurface} from "./ChatPreferencesPanel";
+import type {ChatThreadMode} from "./chat-preferences";
 import React,{useEffect,useState} from "react";
 import type {ChatMessage,ChatPoll,ChatPollInput,ChatIdentity,ChatApi} from "./chat-api";
 import {errorText,mergeMessages} from "./chat-api";
-import {Modal,MessageText,Avatar,MessageAttachment} from "./chat-ui";
+import {messageAttachments} from "./chat-media";
+import {Modal,MessageText,Avatar,MessageAttachment,MessageQuote} from "./chat-ui";
 export function PollCard({poll,disabled,onVote,onClose}:{poll:ChatPoll;disabled:boolean;onVote:(ids:number[])=>Promise<void>;onClose?:()=>Promise<void>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState("");
  const selected=poll.options.filter(x=>x.active).map(x=>x.id);
@@ -11,13 +14,13 @@ export function PollCreator({onClose,onCreate}:{onClose:()=>void;onCreate:(poll:
  const [question,setQuestion]=useState(""),[options,setOptions]=useState(["",""]),[multiple,setMultiple]=useState(false);
  const clean=options.map(x=>x.trim());return <Modal title="创建投票" onClose={onClose}><form onSubmit={e=>{e.preventDefault();if(question.trim()&&clean.every(Boolean)&&new Set(clean).size===clean.length)onCreate({question:question.trim(),options:clean,multiple})}}><label className="ec-field">问题<input required maxLength={160} value={question} onChange={e=>setQuestion(e.target.value)} autoFocus/></label>{options.map((x,i)=><label className="ec-field" key={i}>选项 {i+1}<input maxLength={100} value={x} required onChange={e=>setOptions(old=>old.map((v,j)=>i===j?e.target.value:v))}/></label>)}<button className="ec-outline" type="button" disabled={options.length>=6} onClick={()=>setOptions(v=>[...v,""])}>添加选项</button> {options.length>2&&<button type="button" className="ec-outline" onClick={()=>setOptions(v=>v.slice(0,-1))}>删除末项</button>}<label className="ec-field"><span><input type="checkbox" checked={multiple} onChange={e=>setMultiple(e.target.checked)}/> 允许多选</span></label><button className="ec-primary ec-full" disabled={!question.trim()||clean.some(x=>!x)||new Set(clean).size!==clean.length}>发送投票</button></form></Modal>
 }
-export function ThreadPanel({api,root,token,onClose,onSend,messages,onImage}:{api:ChatApi;root:ChatMessage;token?:string;onClose:()=>void;onSend:(root:ChatMessage)=>void;messages:ChatMessage[];onImage:(src:string)=>void}){
+export function ThreadPanel({api,root,token,onClose,onSend,messages,onImage,onQuote,mode="modal"}:{mode?:ChatThreadMode;api:ChatApi;root:ChatMessage;token?:string;onClose:()=>void;onSend:(root:ChatMessage)=>void;messages:ChatMessage[];onImage:(message:ChatMessage,attachmentId:number,trigger:HTMLElement)=>void;onQuote:(source:ChatMessage)=>void}){
  const [items,setItems]=useState<ChatMessage[]>([]),[before,setBefore]=useState<number|null>(null),[more,setMore]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState("");
  const load=async(cursor?:number,signal?:AbortSignal)=>{setBusy(true);setError("");try{const data=await api.thread(root.room_id,root.id,token,cursor,signal);if(signal?.aborted)return;setItems(prev=>mergeMessages(cursor?prev:[],data.items));setBefore(data.next_before);setMore(data.has_more)}catch(e){if(!signal?.aborted)setError(errorText(e))}finally{if(!signal?.aborted)setBusy(false)}};
  useEffect(()=>{const abort=new AbortController();void load(undefined,abort.signal);return()=>abort.abort()},[root.id,token]);
  const rows=mergeMessages(items,messages.filter(x=>x.thread_root_id===root.id));
- const show=(m:ChatMessage)=><article className="ec-thread-row" key={m.id}><Avatar identity={m.author} size={28}/><div><b>{m.author.nickname}</b>{m.retracted_at?<p>消息已撤回</p>:<><MessageText value={m.text||""} format={m.format}/>{(m.attachments||[m.attachment]).filter(Boolean).map(a=><MessageAttachment key={a!.id} attachment={a!} token={token} onImage={onImage}/>)}</>}</div></article>;
- return <Modal title="消息讨论串" onClose={onClose}>{show(root)}<hr/>{more&&<button className="ec-outline" disabled={busy} onClick={()=>before&&load(before)}>加载更早回复</button>}{error&&<p className="ec-error">{error}</p>}{busy&&<small>正在加载讨论…</small>}{rows.length?rows.map(show):!busy&&!error&&<p>还没有讨论回复</p>}{token&&<button className="ec-primary ec-full" onClick={()=>onSend(root)}>回复讨论串</button>}</Modal>
+ const show=(m:ChatMessage)=><article className="ec-thread-row" key={m.id}><Avatar identity={m.author} size={28}/><div><b>{m.author.nickname}</b>{m.retracted_at?<p>消息已撤回</p>:<><MessageQuote message={m} replyTarget={messages.find(x=>x.id===m.reply_to_id)} onQuote={onQuote}/><MessageText value={m.text||""} format={m.format}/>{messageAttachments(m).map(a=><MessageAttachment key={a.id} attachment={a} token={token} onImage={(attachment,trigger)=>onImage(m,attachment.id,trigger)}/>)}</>}</div></article>;
+ return <ChatThreadSurface title="消息讨论串" mode={mode} onClose={onClose}>{show(root)}<hr/>{more&&<button className="ec-outline" disabled={busy} onClick={()=>before&&load(before)}>加载更早回复</button>}{error&&<p className="ec-error">{error}</p>}{busy&&<small>正在加载讨论…</small>}{rows.length?rows.map(show):!busy&&!error&&<p>还没有讨论回复</p>}{token&&<button className="ec-primary ec-full" onClick={()=>onSend(root)}>回复讨论串</button>}</ChatThreadSurface>
 }
 export function MessageCollection({api,roomId,token,type,onClose,onSelect}:{api:ChatApi;roomId:number;token?:string;type:"pinned"|"favorites"|"mentions";onClose:()=>void;onSelect:(m:ChatMessage)=>void}){
  const [items,setItems]=useState<ChatMessage[]>([]),[before,setBefore]=useState<number|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState("");

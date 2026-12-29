@@ -120,7 +120,7 @@ export const IslandCircleView: React.FC<IslandCircleViewProps> = ({stats,sources
    <div className="ij-postoffice-folders" aria-label="按好友筛选">
     <button className="ij-source-filter" type="button" aria-pressed={selectedSource==="all"} onClick={()=>changeSource("all")}>全部 <b>{articles.length}</b></button>
     {own>0&&<button className="ij-source-filter" type="button" aria-pressed={selectedSource==="own"} onClick={()=>changeSource(selectedSource==="own"?"all":"own")}>本站主理人 <b>{own}</b></button>}
-    {sources.map(s=><button key={s.friend_id} className="ij-source-filter" type="button" aria-pressed={selectedSource===String(s.friend_id)} onClick={()=>changeSource(selectedSource===String(s.friend_id)?"all":String(s.friend_id))}>{s.avatar&&<Avatar size={17} src={s.avatar} alt=""/>}{s.name} <b>{s.article_count}</b></button>)}
+    {sources.map(s=><button key={s.friend_id} className="ij-source-filter" type="button" aria-pressed={selectedSource===String(s.friend_id)} onClick={()=>changeSource(selectedSource===String(s.friend_id)?"all":String(s.friend_id))}>{s.avatar&&<Avatar size={17} src={s.avatar} alt=""/>}<span className="ij-postoffice-folder-name" title={s.name}>{s.name}</span> <b>{s.article_count}</b></button>)}
    </div>
   </div>,
   "center-circle-list":<><div className="ij-postoffice-section-head"><span className="ij-postoffice-label"><IslandIcon name="notebook" size={20}/>友圈来信 <b>{filtered.length}</b></span><small>{query?"搜索结果":"按发布时间收录"}</small></div>

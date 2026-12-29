@@ -69,3 +69,13 @@
   grid-template-columns: 2fr 1fr;
   gap: 12px;
 }
+
+/* Controls must remain reachable on devices without hover. */
+.wc-page:has(.albums-photo-grid) .wc-page-heading,
+.wc-page:has(.albums-photo-grid) .wc-page-heading>div,
+.albums-photo-edit .wc-card-header>div,
+.albums-photo-title {min-width:0}
+.wc-page:has(.albums-photo-grid) .wc-page-title,
+.albums-photo-edit .wc-card-subtitle{overflow-wrap:anywhere}
+@media(hover:none),(pointer:coarse){.albums-photo-actions{opacity:1;position:static;padding:6px;justify-content:flex-end;flex-wrap:wrap}.albums-photo-actions .wc-icon-btn{min-width:36px;min-height:36px}}
+@media(max-width:600px){.albums-photo-actions{opacity:1;position:static;padding:6px;justify-content:flex-end;flex-wrap:wrap}.albums-photo-actions .wc-icon-btn{min-width:36px;min-height:36px}.albums-photo-edit-row{grid-template-columns:minmax(0,1fr)}}

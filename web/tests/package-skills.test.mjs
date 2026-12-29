@@ -28,6 +28,14 @@ function tempDirectory(t) {
 
 test("directory packaging refuses a symlink even with --force", (t) => {
 	const directory = tempDirectory(t);
+	const scripts = join(directory, "scripts");
+	const skill = join(directory, ".agents", "skills", "example");
+	mkdirSync(scripts);
+	mkdirSync(skill, { recursive: true });
+	const localScript = join(scripts, "package-skills.mjs");
+	copyFileSync(script, localScript);
+	writeFileSync(join(directory, "package.json"), '{"version":"1.0.0"}');
+	writeFileSync(join(skill, "SKILL.md"), "fixture skill");
 	const target = join(directory, "original");
 	const output = join(directory, "plugin");
 	mkdirSync(target);
@@ -36,7 +44,7 @@ test("directory packaging refuses a symlink even with --force", (t) => {
 
 	const result = spawnSync(
 		process.execPath,
-		[script, "--output", output, "--force"],
+		[localScript, "--output", output, "--force"],
 		{ encoding: "utf8" },
 	);
 

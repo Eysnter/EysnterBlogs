@@ -31,7 +31,13 @@ export default function MediaUploadModal({
   const [previewState, setPreviewState] = useState<'idle' | 'ok' | 'error'>('idle');
   const [submittingUrl, setSubmittingUrl] = useState(false);
   const [urlError, setUrlError] = useState('');
+  const [fileError, setFileError] = useState('');
+  const [submittingFiles, setSubmittingFiles] = useState(false);
+  const submitLock = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose); onCloseRef.current = onClose;
+  const busyRef = useRef(false); busyRef.current = uploading || submittingUrl || submittingFiles || submitLock.current;
 
   useEffect(() => {
     if (!open) return;
@@ -39,12 +45,24 @@ export default function MediaUploadModal({
     setExternalTitle('');
     setPreviewState('idle');
     setUrlError('');
+    setFileError('');
+    setTab('file');
+    setDragOver(false);
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    const controls = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button,input:not([type="file"]),select,textarea,a[href],[tabindex]') ?? []).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
+    (dialog?.querySelector<HTMLElement>('.wc-media-tab.active') || controls()[0] || dialog)?.focus({preventScroll:true});
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !uploading && !submittingUrl) onClose();
+      if(e.key === 'Escape' && !busyRef.current){e.preventDefault();e.stopPropagation();onCloseRef.current();}
+      if(e.key !== 'Tab' || !dialog)return;
+      const list=controls(), first=list[0], last=list.at(-1), focused=document.activeElement;
+      if(!first||!last){e.preventDefault();return;}
+      if(e.shiftKey&&(focused===first||!dialog.contains(focused))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(focused===last||!dialog.contains(focused))){e.preventDefault();first.focus();}
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, uploading, submittingUrl]);
+    document.addEventListener('keydown', onKey, true);
+    return () => {document.removeEventListener('keydown', onKey, true);if(previous?.isConnected)previous.focus({preventScroll:true});};
+  }, [open]);
 
   if (!open) return null;
 
@@ -52,20 +70,40 @@ export default function MediaUploadModal({
   const isValidHttpUrl = /^https?:\/\/\S+$/i.test(trimmedUrl);
 
   const handleFiles = async (list: FileList | null) => {
-    if (!list?.length) return;
-    const files = Array.from(list).filter((f) => f.type.startsWith('image/'));
-    if (!files.length) return;
-    await onUploadFiles(multiple ? files : [files[0]]);
+    if (!list?.length || busyRef.current) return;
+    setFileError('');
+    const matching = Array.from(list).filter(f => /^image\/(jpeg|png|gif|webp|bmp|avif)$/i.test(f.type));
+    const seen = new Set<string>();
+    const files = matching.filter(f => {
+      const key = JSON.stringify([f.name, f.size, f.type, f.lastModified]);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    });
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!files.length) { setFileError('请选择 JPG、PNG、GIF、WebP、BMP 或 AVIF 图片'); return; }
+    submitLock.current = true;
+    busyRef.current = true;
+    setSubmittingFiles(true);
+    try {
+      await onUploadFiles(multiple ? files : [files[0]]);
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : '上传失败，请重试');
+    } finally {
+      submitLock.current = false;
+      setSubmittingFiles(false);
+    }
   };
 
   const handleSubmitUrl = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
     setUrlError('');
     if (!isValidHttpUrl) {
       setUrlError('请输入有效的 http:// 或 https:// 图片直链地址');
       return;
     }
+    submitLock.current = true;
+    busyRef.current = true;
     setSubmittingUrl(true);
     try {
       await onAddExternalUrl(trimmedUrl, externalTitle.trim() || undefined);
@@ -75,23 +113,23 @@ export default function MediaUploadModal({
     } catch (err) {
       setUrlError(err instanceof Error ? err.message : '添加外链失败');
     } finally {
+      submitLock.current = false;
       setSubmittingUrl(false);
     }
   };
 
-  const busy = uploading || submittingUrl;
+  const busy = uploading || submittingUrl || submittingFiles;
 
   return createPortal(
     <div
       className="wc-media-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+      role="presentation"
+
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="wc-media-modal">
+      <div ref={dialogRef} className="wc-media-modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <div className="wc-media-modal-header">
           <div className="wc-media-modal-title-wrap">
             <span className="wc-media-modal-icon">
@@ -116,7 +154,7 @@ export default function MediaUploadModal({
         <div className="wc-media-modal-tabs">
           <button
             type="button"
-            className={`wc-media-tab ${tab === 'file' ? 'active' : ''}`}
+            className={`wc-media-tab ${tab === 'file' ? 'active' : ''}`} aria-pressed={tab === 'file'}
             onClick={() => setTab('file')}
             disabled={busy}
           >
@@ -124,7 +162,7 @@ export default function MediaUploadModal({
           </button>
           <button
             type="button"
-            className={`wc-media-tab ${tab === 'url' ? 'active' : ''}`}
+            className={`wc-media-tab ${tab === 'url' ? 'active' : ''}`} aria-pressed={tab === 'url'}
             onClick={() => setTab('url')}
             disabled={busy}
           >
@@ -134,8 +172,14 @@ export default function MediaUploadModal({
 
         <div className="wc-media-modal-body">
           {tab === 'file' ? (
+            <>
             <div
               className={`wc-media-dropzone ${dragOver ? 'drag-over' : ''}`}
+              role="button"
+              aria-label="选择本地图片"
+              aria-disabled={busy}
+              tabIndex={busy?-1:0}
+              onKeyDown={event=>{if(!busy&&(event.key==='Enter'||event.key===' ')){event.preventDefault();fileInputRef.current?.click();}}}
               onClick={() => !busy && fileInputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -156,7 +200,7 @@ export default function MediaUploadModal({
                 style={{ display: 'none' }}
                 onChange={(e) => handleFiles(e.target.files)}
               />
-              {uploading ? (
+              {uploading || submittingFiles ? (
                 <div className="wc-media-uploading">
                   <Loader2 size={28} className="wc-spinner" />
                   <span>{uploadProgress || '正在上传图片...'}</span>
@@ -173,6 +217,8 @@ export default function MediaUploadModal({
                 </>
               )}
             </div>
+            {fileError && <div className="wc-media-error" role="alert">{fileError}</div>}
+            </>
           ) : (
             <form className="wc-media-url-form" onSubmit={handleSubmitUrl}>
               <div className="wc-field">
@@ -239,7 +285,7 @@ export default function MediaUploadModal({
                 </div>
               )}
 
-              {urlError && <div className="wc-media-error">{urlError}</div>}
+              {urlError && <div className="wc-media-error" role="alert">{urlError}</div>}
 
               <div className="wc-media-modal-actions">
                 <button type="button" className="wc-btn wc-btn-ghost" onClick={onClose} disabled={busy}>

@@ -158,6 +158,8 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 			setSiteUrl("");
 			setAvatarUrl("");
 			setRssUrl("");
+			setEmail("");
+			setTagsInput("");
 			setDesc("");
 			setNote("");
 		} catch {
@@ -172,6 +174,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 		if (!u) return;
 		try {
 			const resp = await fetch(`/api/friends/apply-status/?url=${encodeURIComponent(u)}`);
+			if(!resp.ok)throw new Error("Application lookup failed");
 			const data = await resp.json();
 			if (!data.found) {
 				setStatusMsg(data.message || "未查询到该站点的申请记录");
@@ -264,7 +267,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
                     {categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(category===c?"":c)}>{c==="friend"?"博客":c}</button>)}
                 </div>}
 				{allTags.length > 0 && (
-					<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+					<div className="ij-friend-tag-list" style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
 						<Tag
 							size="small"
 							variant={activeTag === "" ? "solid" : "outlined"}
@@ -281,7 +284,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 								color={TAG_COLORS[i % TAG_COLORS.length]}
 								onClick={() => setActiveTag(activeTag === t ? "" : t)}
 							>
-								#{t}
+								<span className="ij-friend-tag-label" title={t}>#{t}</span>
 							</Tag>
 						))}
 					</div>
@@ -351,7 +354,7 @@ export const IslandFriendsView: React.FC<IslandFriendsViewProps> = ({
 					</span>
 				</div>
 				<div className="ij-comment-inputs" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-					<div style={{ flex: 1, minWidth: 220 }}>
+					<div style={{ flex: "1 1 220px", minWidth: 0, maxWidth: "100%" }}>
 						<Input
 							value={statusUrl}
 							onChange={(e) => setStatusUrl(e.target.value)}

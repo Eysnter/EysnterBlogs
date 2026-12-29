@@ -22,7 +22,8 @@ if config.config_file_name is not None:
 
 # add your model's MetaData object here
 # for 'autogenerate' support
-target_metadata = Base.metadata
+from app.services.schema_prepare import model_metadata
+target_metadata = model_metadata()
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -66,6 +67,12 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        context.configure(connection=connection,target_metadata=target_metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+        return
     configuration = config.get_section(config.config_ini_section)
     configuration["sqlalchemy.url"] = get_url()
     

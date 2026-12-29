@@ -16,6 +16,7 @@ export default function SkillEdit() {
     category: '',
     description: '',
   });
+  const [originalCategory, setOriginalCategory] = useState('');
   const [periods, setPeriods] = useState<SkillPeriod[]>([]);
   const [projects, setProjects] = useState<RelatedProject[]>([]);
   const [showPeriodForm, setShowPeriodForm] = useState(false);
@@ -36,6 +37,7 @@ export default function SkillEdit() {
     setLoading(true);
     try {
       const skill = await Service.readSkillApiV1SkillsSkillIdGet(Number(id), true);
+      setOriginalCategory(skill.category || '');
       setFormData({
         name: skill.name || '',
         category: skill.category || '',
@@ -280,9 +282,10 @@ export default function SkillEdit() {
                 className="wc-select"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                required={!isEdit}
+                required
               >
                 <option value="">请选择技能类别</option>
+                {originalCategory && !['前端开发','后端开发','开发工具','数据库','其他技能'].includes(originalCategory) && <option value={originalCategory}>现有类别：{originalCategory}</option>}
                 <option value="前端开发">前端开发</option>
                 <option value="后端开发">后端开发</option>
                 <option value="开发工具">开发工具</option>

@@ -1,11 +1,40 @@
-/* A requested minimum stretches only a card's own visible shell; no width,
-   global spacing, font, fixed height or overflow policy is changed. */
-[data-widget-min-height="true"] {
- min-height:var(--widget-min-height);
-}
-[data-widget-min-height="true"] > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
+/* Height belongs to the visible card, never a transparent host. */
+:is([data-widget-min-height="true"] > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
 [data-widget-min-height="true"] > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
-[data-widget-min-height="true"] > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base) {
+[data-widget-min-height="true"] > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(astro-island,widget-layout,friend-site-copy,div,section) > :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base),
+[data-widget-min-height="true"]:is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.m3-profile,.card-base,[data-center-card])):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *) {
  min-height:var(--widget-min-height);
  box-sizing:border-box;
 }
+:is([data-widget-min-height="true"] .ij-widget-card,.ij-widget-card[data-widget-min-height="true"]):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *):is(.ij-height-list-card,.ij-discovery-card) {
+ display:flex;flex-direction:column;
+ height:max(var(--widget-min-height),132px);min-height:max(var(--widget-min-height),132px);
+}
+:is([data-widget-min-height="true"] .ij-widget-card,.ij-widget-card[data-widget-min-height="true"]):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *):is(.ij-height-list-card,.ij-discovery-card) > :is(.ij-widget-height-body,.ij-cat-list,.ij-tag-pack-root,.ij-discovery-list) {
+ flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:start;
+}
+:is([data-widget-min-height="true"] .ij-widget-card,.ij-widget-card[data-widget-min-height="true"]):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *):is(.ij-weather-widget,.ij-compact-calendar,.ij-journal-stats,:has(>.ij-profile-card)) {
+ display:flex;flex-direction:column;
+}
+:is([data-widget-min-height="true"] .ij-weather-widget,.ij-weather-widget[data-widget-min-height="true"]) > .ij-weather-current {flex:1 0 auto;align-items:center}
+:is([data-widget-min-height="true"] .ij-compact-calendar,.ij-compact-calendar[data-widget-min-height="true"]) > .ij-cal-sheet {flex:1 0 auto;display:flex;flex-direction:column}
+:is([data-widget-min-height="true"] .ij-compact-calendar,.ij-compact-calendar[data-widget-min-height="true"]) .ij-cal-grid {flex:1 0 auto;grid-auto-rows:minmax(34px,1fr)}
+:is([data-widget-min-height="true"] .ij-compact-calendar,.ij-compact-calendar[data-widget-min-height="true"]) .ij-cal-cell {height:auto;min-height:34px}
+:is([data-widget-min-height="true"] .ij-journal-stats,.ij-journal-stats[data-widget-min-height="true"]) > .ij-journal-stats-grid {flex:1 0 auto;grid-auto-rows:minmax(min-content,1fr);align-content:stretch}
+:is([data-widget-min-height="true"] .ij-widget-card,.ij-widget-card[data-widget-min-height="true"]) > .ij-profile-card {flex:1 0 auto;justify-content:space-evenly;align-content:space-evenly}
+:is([data-widget-min-height="true"] .m3-card,.m3-card[data-widget-min-height="true"]):has(>.collapse-wrapper):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *,:has(>.collapse-wrapper.collapsed)) {
+ display:flex;flex-direction:column;height:max(var(--widget-min-height),132px);min-height:max(var(--widget-min-height),132px);
+}
+:is([data-widget-min-height="true"] .m3-card,.m3-card[data-widget-min-height="true"]):not([data-widget-collapsed="true"],[data-widget-collapsed="true"] *) > .collapse-wrapper:not(.collapsed) {flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ij-post-card[data-widget-min-height="true"] {height:auto;align-self:start}
+/* A taller selected card moves following rows, not other cards' surfaces. */
+@media(min-width:720px){
+html:is([data-ij-list="grid"],[data-ij-list="grid-wide-3"],[data-ij-list="grid-3"]) .ij-post-grid > .ij-post-card:nth-child(2n+1):has(+ .ij-post-card[data-widget-min-height="true"]),
+html:is([data-ij-list="grid"],[data-ij-list="grid-wide-3"],[data-ij-list="grid-3"]) .ij-post-grid > .ij-post-card[data-widget-min-height="true"]:nth-child(2n+1) + .ij-post-card {height:auto;align-self:start}
+}
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card:not([data-widget-min-height="true"]) {height:100%;align-self:stretch}
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card:nth-child(3n+1):has(+ .ij-post-card[data-widget-min-height="true"],+ .ij-post-card + .ij-post-card[data-widget-min-height="true"]),
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card[data-widget-min-height="true"]:nth-child(3n+1) + .ij-post-card,
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card[data-widget-min-height="true"]:nth-child(3n+1) + .ij-post-card + .ij-post-card,
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card:nth-child(3n+2):has(+ .ij-post-card[data-widget-min-height="true"]),
+.ij-post-grid[data-widget-height-grid-columns="3"]:has(>.ij-post-card[data-widget-min-height="true"]) > .ij-post-card[data-widget-min-height="true"]:nth-child(3n+2) + .ij-post-card {height:auto;align-self:start}

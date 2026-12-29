@@ -2,13 +2,11 @@
 export const prerender = false;
 Astro.response.headers.set("Cache-Control","no-store");
 import { section } from "@utils/sections";
-import CompassSection from "@components/organisms/CompassSection.svelte";
 import I18nKey from "@i18n/i18nKey";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
-import { IslandCompassView } from "@components/island-journal/IslandShowcaseViews";
+import { IslandCompassView } from "@components/island-journal/IslandCompassView";
+import type {CompassShelf} from "@/data/compass";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
 import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { compassConfig } from "@/config/compassConfig";
@@ -22,20 +20,15 @@ const pageDescription = resolveI18nText(
 	compassConfig.description,
 	I18nKey.compassBanner,
 );
-const [shelves, profile] = await Promise.all([
-	section("compass"),
+const [loaded, profile] = await Promise.all([
+	section("compass").then(data=>({shelves:data,unavailable:false})).catch(()=>({shelves:[] as CompassShelf[],unavailable:true})),
 	requestProfile(Astro.request).catch(() => null),
 ]);
+const shelves=Array.isArray(loaded.shelves)?loaded.shelves:[];
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={pageTitle} description={pageDescription}>
-		<IslandCompassView client:load title={pageTitle} description={pageDescription} shelves={shelves} />
+		<IslandCompassView client:load title={pageTitle} description={pageDescription} shelves={shelves} unavailable={loaded.unavailable} initialQuery={Astro.url.searchParams.get("q")||""} initialGroup={Astro.url.searchParams.get("group")||""} initialMode={Astro.url.searchParams.get("view")||"all"} />
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={pageTitle} description={pageDescription} page="compass">
-    <CompassSection shelves={shelves} title={pageTitle} subtitle={pageDescription} client:visible></CompassSection>
-</MainGridLayout>
-)}
+

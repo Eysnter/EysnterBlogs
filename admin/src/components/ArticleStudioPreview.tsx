@@ -109,7 +109,8 @@ function receiver(nonce:string,channel:string,origin:string,tocCfg:Record<string
 
 export default function ArticleStudioPreview({title,body,description='',category='',tags=[],date='',cover='',showCover=true,device='desktop',theme,followAdminTheme=true,zoom='fit',previewWidth=0,approvedImageOrigins,appearance,active=true,onSaveShortcut,onEscapeShortcut,syncEnabled=false,syncTarget,onSyncLocation,tocOpen,onTocOpenChange,onTocNavigate}:ArticleStudioPreviewProps){
  const [started,setStarted]=useState(active);useEffect(()=>{if(active)setStarted(true)},[active]);
- const wantsTrusted=usePreferTrustedWorkbenchFrame();
+ // Chromium blocks local CSS in opaque frames; use the existing isolated public broker when supported.
+ const wantsTrusted=usePreferTrustedWorkbenchFrame(true);
  const publicConfig=usePublicAppearance(appearance,started);
  const adminPalette=useArticleStudioAdminPalette();
  const configuredTheme=record(record(publicConfig.value).theme).defaultMode;
@@ -145,7 +146,7 @@ export default function ArticleStudioPreview({title,body,description='',category
  const sendSync=()=>{if(doc&&loaded.current){const {syncEnabled:enabled,syncTarget:target}=syncRef.current;mounted.current?.post({type:"article-studio:sync-target",channel:doc.channel,enabled,line:target?.line,sequence:target?.sequence})}};
  useLayoutEffect(()=>{
   const node=frame.current;if(!node||!doc)return;loaded.current=false;setAcknowledged(0);node.setAttribute('credentialless','');
-  const mount=mountWorkbenchFrame(node,{html:doc.html,nonce:doc.nonce,channel:doc.channel,preferTrusted,fallback:'srcdoc'});
+  const mount=mountWorkbenchFrame(node,{html:doc.html,nonce:doc.nonce,channel:doc.channel,preferTrusted,requireLocalStyles:true,fallback:'srcdoc'});
   mounted.current=mount;
   const receive=(e:MessageEvent)=>{const m=e.data;if(mounted.current!==mount||!mount.matches(e)||!m||m.channel!==doc.channel)return;
    if(m.type==='article-studio:ready'){loaded.current=true;send();sendSync();sendToc()}

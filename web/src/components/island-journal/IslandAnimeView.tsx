@@ -1,202 +1,48 @@
-import React, { useMemo, useState } from "react";
-import { Card, Input, NoData, Pagination, Progress, Rate, Tag, Title, type CardProps, type TagColor } from "animal-island-ui";
-import { IslandIcon } from "./IslandIcon";
-import type { AnimeItem, AnimeStatus } from "@/data/anime";
-
-const STATUS_META: Record<AnimeStatus, { label: string; color: TagColor }> = {
-	watching: { label: "在看", color: "app-teal" },
-	completed: { label: "已看完", color: "app-green" },
-	planned: { label: "想看", color: "app-yellow" },
-	onHold: { label: "搁置", color: "app-orange" },
-	dropped: { label: "弃番", color: "app-pink" },
-};
-
-const PATTERNS: NonNullable<CardProps["pattern"]>[] = ["default", "app-teal", "app-pink", "app-yellow", "app-green", "purple"];
-
-export const IslandAnimeView: React.FC<{
-	title: string;
-	description: string;
-	animes: AnimeItem[];
-	pageSize?: number;
-}> = ({ title, description, animes, pageSize = 12 }) => {
-	const [status, setStatus] = useState<string>("all");
-	const [query, setQuery] = useState("");
-	const [page, setPage] = useState(1);
-
-	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		return animes.filter((a) => {
-			if (status !== "all" && a.status !== status) return false;
-			if (!q) return true;
-			return (
-				a.title.toLowerCase().includes(q) ||
-				(a.description || "").toLowerCase().includes(q) ||
-				(a.studio || "").toLowerCase().includes(q) ||
-				(a.genres || []).some((g) => g.toLowerCase().includes(q))
-			);
-		});
-	}, [animes, status, query]);
-
-	const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			<div className="ij-tape-wrap">
-				<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
-					<div className="ij-welcome-row">
-						<div>
-							<h1 className="ij-welcome-title">
-								<IslandIcon name="anime" size={24} />
-								<span>{title}</span>
-							</h1>
-							<p className="ij-welcome-sub">{description || `共收藏 ${animes.length} 部动画番剧手账。`}</p>
-						</div>
-						<Tag size="medium" variant="soft" color="purple">
-							共 {animes.length} 部
-						</Tag>
-					</div>
-				</div>
-				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			<div style={{ display: "grid", gap: 10 }}>
-				<div className="ij-comment-inputs">
-					<Input
-						value={query}
-						onChange={(e) => {
-							setQuery(e.target.value);
-							setPage(1);
-						}}
-						placeholder="搜索番剧名称、制作公司或题材..."
-						allowClear
-						onClear={() => {
-							setQuery("");
-							setPage(1);
-						}}
-						prefix={<IslandIcon name="search" size={16} />}
-					/>
-				</div>
-				<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-					<Tag
-						size="small"
-						variant={status === "all" ? "solid" : "outlined"}
-						color="app-teal"
-						onClick={() => {
-							setStatus("all");
-							setPage(1);
-						}}
-					>
-						全部 ({animes.length})
-					</Tag>
-					{(Object.keys(STATUS_META) as AnimeStatus[]).map((st) => {
-						const count = animes.filter((a) => a.status === st).length;
-						if (count === 0) return null;
-						return (
-							<Tag
-								key={st}
-								size="small"
-								variant={status === st ? "solid" : "soft"}
-								color={STATUS_META[st].color}
-								onClick={() => {
-									setStatus(status === st ? "all" : st);
-									setPage(1);
-								}}
-							>
-								{STATUS_META[st].label} ({count})
-							</Tag>
-						);
-					})}
-				</div>
-			</div>
-
-			<Title variant="ribbon" size="small" color="purple">
-				番剧陈列架 ({filtered.length})
-			</Title>
-
-			{paged.length === 0 ? (
-				<Card type="dashed" className="ij-widget-card">
-					<NoData variant="search" size="small" title="没有找到符合条件的番剧" />
-				</Card>
-			) : (
-				<div className="ij-post-grid">
-					{paged.map((item, idx) => {
-						const stMeta = STATUS_META[item.status] || STATUS_META.completed;
-						const epPct =
-							item.progress && item.progress.total > 0
-								? Math.min(100, Math.round((item.progress.watched / item.progress.total) * 100))
-								: item.status === "completed"
-									? 100
-									: 0;
-						const stars = Math.round((item.rating || 0) / 2);
-						return (
-							<Card key={item.title + idx} pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
-								<div style={{ display: "grid", gridTemplateColumns: item.cover ? "94px minmax(0, 1fr)" : "minmax(0, 1fr)", gap: 14 }}>
-									{item.cover && (
-										<a
-											href={item.link || "#"}
-											target={item.link ? "_blank" : undefined}
-											rel={item.link ? "noopener noreferrer" : undefined}
-											className="ij-polaroid"
-											style={{ padding: 4, alignSelf: "start" }}
-										>
-											<img
-												src={item.cover}
-												alt={item.title}
-												loading="lazy"
-												referrerPolicy="no-referrer"
-												style={{ width: "100%", height: 124, objectFit: "cover", borderRadius: 10, display: "block" }}
-											/>
-										</a>
-									)}
-									<div style={{ display: "grid", gap: 6, minWidth: 0 }}>
-										<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-											<Tag size="small" variant="solid" color={stMeta.color}>
-												{stMeta.label}
-											</Tag>
-											{item.year && <span style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>{item.year}</span>}
-										</div>
-										<h3 className="ij-post-title" style={{ margin: 0, fontSize: 15.5 }}>
-											{item.link ? (
-												<a href={item.link} target="_blank" rel="noopener noreferrer" className="ij-marker-link">
-													{item.title}
-												</a>
-											) : (
-												item.title
-											)}
-										</h3>
-										{item.rating > 0 && (
-											<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-												<Rate value={stars} count={5} size="small" readonly />
-												<span style={{ fontSize: 12, fontWeight: 800, color: "var(--ij-ink-soft)" }}>{item.rating}/10</span>
-											</div>
-										)}
-										{item.description && (
-											<p style={{ margin: 0, fontSize: 12.5, color: "var(--ij-ink-soft)", lineHeight: 1.55 }}>
-												{item.description.slice(0, 80)}
-											</p>
-										)}
-										{item.progress && item.progress.total > 0 && (
-											<div style={{ display: "grid", gap: 3, marginTop: 2 }}>
-												<div style={{ fontSize: 11.5, color: "var(--ij-ink-soft)" }}>
-													进度：{item.progress.watched} / {item.progress.total} 话
-												</div>
-												<Progress percent={epPct} size="small" tone="mint" showInfo={false} />
-											</div>
-										)}
-									</div>
-								</div>
-							</Card>
-						);
-					})}
-				</div>
-			)}
-
-			{filtered.length > pageSize && (
-				<div style={{ display: "flex", justifyContent: "center" }}>
-					<Pagination total={filtered.length} current={page} pageSize={pageSize} variant="teal" showTotal onChange={setPage} />
-				</div>
-			)}
-		</div>
-	);
-};
+import React,{useMemo,useState} from "react";
+import {IslandIcon} from "./IslandIcon";
+import type {AnimeItem} from "../../data/anime";
+import {ANIME_STATUS,animeCategoryLabel,animeFacets,animeProgress,animeStatus,filterAnime,type AnimeStatusFilter} from "./island-anime-data";
+import "./island-anime.css";
+type Props={title:string;description:string;animes:AnimeItem[];pageSize?:number;initialStatus?:string;initialGenre?:string;initialCategory?:string;unavailable?:boolean};
+const StatusMark=({status}:{status:string})=><span className="ij-anime-status" data-status={status}>{ANIME_STATUS.find(s=>s.id===status)?.label||"未分类"}</span>;
+function Cover({item}:{item:AnimeItem}){
+ const [broken,setBroken]=useState(false);
+ return <div className="ij-anime-cover">{item.cover&&!broken?<img src={item.cover} alt={item.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setBroken(true)}/>:<div className="ij-anime-placeholder"><IslandIcon name="anime" size={31}/><span>暂无封面</span></div>}</div>;
+}
+export function IslandAnimeView({title,description,animes,pageSize=12,initialStatus,initialGenre="",initialCategory="",unavailable=false}:Props){
+ const [status,setStatus]=useState<AnimeStatusFilter>(animeStatus(initialStatus));const [genre,setGenre]=useState(initialGenre);const [category,setCategory]=useState(initialCategory);const [query,setQuery]=useState("");const [page,setPage]=useState(1);
+ const facets=useMemo(()=>animeFacets(animes),[animes]);const filtered=useMemo(()=>filterAnime(animes,status,genre,category,query),[animes,status,genre,category,query]);
+ const size=Math.max(1,Math.min(50,pageSize));const pages=Math.max(1,Math.ceil(filtered.length/size));const activePage=Math.min(page,pages); const paged=filtered.slice((activePage-1)*size,activePage*size);
+ const chooseStatus=(value:AnimeStatusFilter)=>{setStatus(value);setPage(1);};const chooseGenre=(value:string)=>{setGenre(value);setPage(1);};const chooseCategory=(value:string)=>{setCategory(value);setPage(1);};
+ const reset=()=>{setStatus("all");setGenre("");setCategory("");setQuery("");setPage(1);};
+ return <div className="ij-anime-page">
+  <section className="ij-anime-sheet ij-anime-intro" data-center-card="anime-main">
+   <div><span className="ij-anime-eyebrow"><IslandIcon name="anime" size={18}/> WATCH LOG · 追番手账</span><h1>{title||"追番手账"}</h1><p>{description||"收藏喜欢的故事，把追过的每一部记下来。"}</p></div>
+   <div className="ij-anime-intro-count"><strong>{animes.length}</strong><span>部收藏</span></div>
+  </section>
+  <section className="ij-anime-sheet ij-anime-controls" data-center-card="anime-filters" aria-label="番剧筛选">
+   <div className="ij-anime-search"><IslandIcon name="search" size={19}/><input aria-label="搜索番剧" placeholder="搜索名称、简介或标签" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>{query&&<button type="button" onClick={()=>{setQuery("");setPage(1);}} aria-label="清除搜索">清除</button>}</div>
+   <div className="ij-anime-status-tabs" role="group" aria-label="观看状态">
+    <button type="button" data-anime-filter="status" aria-pressed={status==="all"} onClick={()=>chooseStatus("all")}>全部 <b>{animes.length}</b></button>
+    {ANIME_STATUS.map(s=><button type="button" key={s.id} data-anime-filter="status" data-status={s.id} aria-pressed={status===s.id} onClick={()=>chooseStatus(s.id)}>{s.label} <b>{facets.counts[s.id]}</b></button>)}
+   </div>
+   {facets.categories.length>0&&<div className="ij-anime-facets"><span>类别</span><button type="button" aria-pressed={!category} onClick={()=>chooseCategory("")}>不限</button>{facets.categories.map(f=><button type="button" key={f.name} data-anime-filter="category" aria-pressed={category===f.name} onClick={()=>chooseCategory(f.name)}>{animeCategoryLabel(f.name)} · {f.count}</button>)}</div>}
+   {facets.genres.length>0&&<div className="ij-anime-facets"><span>标签</span><button type="button" aria-pressed={!genre} onClick={()=>chooseGenre("")}>不限</button>{facets.genres.map(f=><button type="button" key={f.name} data-anime-filter="genre" aria-pressed={genre===f.name} onClick={()=>chooseGenre(genre===f.name?"":f.name)}>#{f.name} <small>{f.count}</small></button>)}</div>}
+  </section>
+  <div className="ij-anime-results"><h2>收藏书架 <span aria-live="polite">{filtered.length} 部</span></h2>{(status!=="all"||query||genre||category)&&<button type="button" onClick={reset}>清空筛选</button>}</div>
+  {paged.length===0?<section className="ij-anime-sheet ij-anime-empty"><IslandIcon name="anime" size={34}/><h3>{unavailable?"暂时无法读取番剧":animes.length?"没有符合条件的番剧":"追番书架还是空的"}</h3><p>{unavailable?"请稍后刷新再试。":animes.length?"可以换个状态或清空筛选。":"站主记录番剧后，这里会自动展示。"}</p>{animes.length>0&&<button type="button" onClick={reset}>查看全部</button>}</section>:
+  <div className="ij-anime-shelf" data-center-card="anime-shelf">
+   {paged.map((item,i)=>{const progress=animeProgress(item);return <article className="ij-anime-sheet ij-anime-entry" data-anime-entry key={item.id||item.title+i}>
+     <Cover item={item}/><div className="ij-anime-entry-content">
+      <div className="ij-anime-entry-kicker"><StatusMark status={item.status}/>{item.category&&<span>{animeCategoryLabel(item.category)}</span>}{item.year&&<span>{item.year}</span>}{item.isFavorite&&<span className="ij-anime-favorite" title="站主收藏">♥ 收藏</span>}</div>
+      <h3>{item.link?<a href={item.link} target="_blank" rel="noopener noreferrer">{item.title}</a>:item.title}</h3>
+      {item.rating>0&&<span className="ij-anime-rating"><span aria-hidden="true">★</span> {item.rating.toFixed(1)} / 10</span>}
+      {item.description&&<p className="ij-anime-description">{item.description}</p>}
+      {!!item.genres?.length&&<div className="ij-anime-entry-tags">{[...new Set(item.genres)].map(g=><button key={g} type="button" aria-pressed={genre===g.trim()} onClick={()=>chooseGenre(genre===g.trim()?"":g.trim())}>#{g}</button>)}</div>}
+      {progress&&<div className="ij-anime-progress"><span>观看进度 <b>{progress.label}</b></span>{progress.percent!==null&&<progress max={100} value={progress.percent} aria-label="观看进度百分比"/>}</div>}
+     </div>
+    </article>;})}
+  </div>}
+  {pages>1&&<nav className="ij-anime-pagination" aria-label="番剧分页"><button type="button" disabled={activePage<=1} onClick={()=>setPage(activePage-1)}>上一页</button><span>{activePage} / {pages}</span><button type="button" disabled={activePage>=pages} onClick={()=>setPage(activePage+1)}>下一页</button></nav>}
+ </div>;
+}

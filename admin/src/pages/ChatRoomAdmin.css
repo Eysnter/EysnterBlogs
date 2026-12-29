@@ -27,3 +27,11 @@
 
 .cha-card-body > .cha-field{margin-top:12px}.cha-card-body > .cha-form-grid{margin-block:10px}.cha-card-body > .cha-form-grid+.wc-btn{margin-block:0 10px}.cha-switch{position:relative}.cha-switch::after{content:"";position:absolute;inset:-10px -3px}.cha-tabs{scroll-snap-type:x proximity}.cha-tabs button{scroll-snap-align:start}
 @media(max-width:500px){.chat-admin-page .wc-btn,.cha-tabs button{min-height:44px}}
+
+/* Keep every administration tab visible on touch layouts instead of hiding later modes in a clipped strip. */
+@media(max-width:540px){
+ .cha-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;scroll-snap-type:none}
+ .cha-tabs button{justify-content:center;text-align:center;white-space:normal;min-width:0;min-height:44px;padding:6px 3px;gap:4px;font-size:12px;line-height:1.35}
+ .cha-tabs button svg{flex:none;width:15px;height:15px}
+}
+@media(max-width:350px){.cha-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}

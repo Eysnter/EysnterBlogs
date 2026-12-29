@@ -198,7 +198,8 @@ async def proxy_md_file(
             content=content_bytes,
             media_type="text/markdown; charset=utf-8",
             headers={
-                "Cache-Control": "public, max-age=3600",  # 缓存1小时
+                "Cache-Control": ("public, max-age=3600" if md_file.is_public else "private, no-store"),
+                "Vary": "Authorization, Cookie",
                 "Access-Control-Allow-Origin": "*",  # 允许跨域访问
                 "Access-Control-Allow-Methods": "GET",
                 "Access-Control-Allow-Headers": "*",
@@ -337,7 +338,8 @@ async def proxy_oss_object(
             content=data,
             media_type=content_type,
             headers={
-                "Cache-Control": "public, max-age=86400",  # 浏览器/CDN 缓存 1 天
+                "Cache-Control": ("private, no-store" if current_user is not None else "public, max-age=86400"),
+                "Vary": "Authorization, Cookie",
                 "Access-Control-Allow-Origin": "*",
                 "Access-Control-Allow-Methods": "GET",
                 "Access-Control-Allow-Headers": "*",

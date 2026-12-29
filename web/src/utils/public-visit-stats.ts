@@ -1,5 +1,6 @@
 import { activeAppearancePreview } from "./appearance-preview-context";
 import { requestProfile } from "./preview";
+import { isLocalDemoData } from "./local-demo-data";
 
 export interface VisitTotals {
  days:number;timezone:string;pageviews:number;visitors:number;sessions:number;averageDuration:number;through:string|null;
@@ -22,7 +23,8 @@ export function readVisitStats(request:Request):Promise<VisitStatsState>{
  const cached=cache.get(request);if(cached)return cached;
  const value=(async():Promise<VisitStatsState>=>{
   try{
-   const profile=await requestProfile(request) as {visitAnalytics?:{enabled?:boolean;publicEnabled?:boolean}};
+   const profile=await requestProfile(request) as {visitAnalytics?:{enabled?:boolean;publicEnabled?:boolean;demoDataEnabled?:boolean;demoDataAllowed?:boolean}};
+   if(isLocalDemoData(profile,request))return demo;
    if(profile.visitAnalytics?.enabled!==true||profile.visitAnalytics?.publicEnabled!==true)return {kind:"disabled"};
    const origin=process.env.BLOG_API_ORIGIN||"http://127.0.0.1:18001";
    const res=await fetch(origin+"/api/v1/visit-analytics/public",{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(2500),...(process.env.BLOG_PUBLIC_ORIGIN?{headers:{Origin:process.env.BLOG_PUBLIC_ORIGIN}}:{})});

@@ -10,13 +10,20 @@ export function canCopyWidget(id:string):boolean {
  return type==="tags" || type==="dash-rhythm";
 }
 type SectionPref={id:string;visible:boolean};
-type Entry={id:string;name:string;scopes:readonly PageWidgetScope[];portable:boolean};
+type Entry={id:string;name:string;scopes:readonly PageWidgetScope[];portable:boolean;optional?:boolean};
 const module=(scope:PageWidgetScope,id:string,name:string):Entry=>({id,name,scopes:[scope],portable:false});
+export const ISLAND_WIDE_NATIVE_IDS=["announcement","quote","time-progress","greeting-card","island-clock","categories","stats","weather","calendar"] as const;
+export function isIslandWideNativeId(id:string):boolean{return (ISLAND_WIDE_NATIVE_IDS as readonly string[]).includes(id)}
+const wideNames=["公告","今日一言","时间进度","问候卡","岛屿时刻","分类","站点统计","天气","创作日历"];
 export const ISLAND_CENTER_REGISTRY:readonly Entry[]=[
+ ...ISLAND_WIDE_NATIVE_IDS.map((id,i):Entry=>({id,name:wideNames[i],scopes:["home","dashboard"],portable:true,optional:true})),
  module("home","center-home-welcome","欢迎登岛"),
  module("home","center-home-featured","精选轮播"),
  module("home","center-home-posts","文章列表"),
+ {id:"center-home-random",name:"随机阅读",scopes:["home"],portable:false,optional:true},
  module("post","center-post-body","文章正文"),
+ {id:"center-post-related",name:"相关文章",scopes:["post"],portable:false,optional:true},
+ {id:"center-post-random",name:"随机阅读",scopes:["post"],portable:false,optional:true},
  module("post","center-post-nav","上一篇 / 下一篇"),
  module("post","center-post-comments","文章评论"),
  module("dashboard","center-dashboard-hero","海岛观测站"),
@@ -43,7 +50,7 @@ export const ISLAND_CENTER_REGISTRY:readonly Entry[]=[
  module("music","center-music-playlists","歌单"),
  module("music","center-music-tracks","歌曲列表"),
  module("skills","center-skills-hero","技能概览"),
- module("skills","center-skills-radar","技能雷达"),
+ module("skills","center-skills-radar","技术领域导航"),
  module("skills","center-skills-filter","技能筛选"),
  module("skills","center-skills-list","技能列表"),
 ];
@@ -67,13 +74,13 @@ export function normalizeIslandCenterItems(raw:unknown,scope:PageWidgetScope,see
 export function resolveIslandCenterItems(layout:PageWidgetLayout,scope:PageWidgetScope,sections?:readonly SectionPref[]):IslandCenterItem[]{
  const side=new Set([...layout.left,...layout.right].map(x=>x.id as string));
  if(Array.isArray(layout.center)){const explicit=layout.center.filter(item=>islandCenterCatalog(scope).some(x=>x.id===widgetType(item.id))&&!side.has(item.id));return scope==='post'&&!explicit.some(x=>x.id==='center-post-body')?[fresh('center-post-body'),...explicit]:explicit;}
- const ids=scope==="dashboard"?["center-dashboard-hero",...(sections??defaults).filter(x=>x.visible&&dashboardModule[x.id]).map(x=>dashboardModule[x.id]),"center-dashboard-popular","center-dashboard-footer"]:islandCenterCatalog(scope).filter(x=>!x.portable).map(x=>x.id);
+ const ids=scope==="dashboard"?["center-dashboard-hero",...(sections??defaults).filter(x=>x.visible&&dashboardModule[x.id]).map(x=>dashboardModule[x.id]),"center-dashboard-popular","center-dashboard-footer"]:islandCenterCatalog(scope).filter(x=>!x.portable&&!x.optional).map(x=>x.id);
  return [...new Set(ids)].filter(id=>!side.has(id)).map(fresh);
 }
 export function moveIslandCenterItem(layout:PageWidgetLayout,scope:PageWidgetScope,id:string,dest:"left"|"center"|"right",index:number,sections?:readonly SectionPref[]):PageWidgetLayout{
  const entry=islandCenterCatalog(scope).find(x=>x.id===widgetType(id));
  if(!entry||(dest!=="center"&&!entry.portable))return layout;
- const next={...layout,left:[...layout.left],right:[...layout.right],center:resolveIslandCenterItems(layout,scope,sections)};
+ const next={...layout,...(scope==="post"&&["center-post-related","center-post-random"].includes(id)?{discoveryPlacementVersion:1 as const}:{}),left:[...layout.left],right:[...layout.right],center:resolveIslandCenterItems(layout,scope,sections)};
  const from=(["left","center","right"] as const).find(c=>next[c].some(x=>x.id===id));
  if(!from&&widgetType(id)!==id)return layout;
  const at=from?next[from].findIndex(x=>x.id===id):-1;
@@ -85,5 +92,5 @@ export function moveIslandCenterItem(layout:PageWidgetLayout,scope:PageWidgetSco
 }
 export function removeIslandCenterItem(layout:PageWidgetLayout,scope:PageWidgetScope,id:string,sections?:readonly SectionPref[]):PageWidgetLayout{
  if(id==='center-post-body')return layout;
- return {...layout,center:resolveIslandCenterItems(layout,scope,sections).filter(x=>x.id!==id)};
+ return {...layout,...(scope==="post"&&["center-post-related","center-post-random"].includes(id)?{discoveryPlacementVersion:1 as const}:{}),center:resolveIslandCenterItems(layout,scope,sections).filter(x=>x.id!==id)};
 }

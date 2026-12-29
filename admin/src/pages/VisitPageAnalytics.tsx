@@ -4,6 +4,7 @@ import {Activity,BarChart3,Eye,Globe2,History,MousePointer2,RefreshCw,Settings2,
 import {CartesianGrid,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import {readVisitSettings,readVisitSummary,writeVisitSettings,readVisitSites,readVisitOnline,type VisitSite} from '../services/visitAnalyticsApi';
 import {formatVisitDuration,type VisitAnalyticsDays,type VisitBreakdown,type VisitSettings,type VisitSummary} from '../utils/visitAnalyticsData';
+import {demoVisitSummary} from '../utils/visitDemoFixture';
 import {AnalyticsEventsPanel,AnalyticsPerformancePanel,AnalyticsSiteManager} from './VisitAnalyticsAdvanced';
 import {ConfirmModal} from '../components/Modal';
 import './VisitPageAnalytics.css';
@@ -38,7 +39,7 @@ export default function VisitPageAnalytics(){
  const [nextSite,setNextSite]=useState<number|null>(null);
  const [onlineLive,setOnlineLive]=useState<{online:number;asOf:string}|null>(null);
  const [onlineError,setOnlineError]=useState(false);
- const [summary,setSummary]=useState<VisitSummary|null>(null);
+ const [realSummary,setSummary]=useState<VisitSummary|null>(null);
  const [summaryLoading,setSummaryLoading]=useState(true);
  const [summaryError,setSummaryError]=useState(false);
  const [reload,setReload]=useState(0);
@@ -50,7 +51,9 @@ export default function VisitPageAnalytics(){
  const [confirm,setConfirm]=useState(false);
  const saveLock=useRef(false);
  const [savedNotice,setSavedNotice]=useState('');
- const pending=!!saved&&!!draft&&(saved.enabled!==draft.enabled||saved.publicEnabled!==draft.publicEnabled||saved.performanceEnabled!==draft.performanceEnabled||saved.articlePublicEnabled!==draft.articlePublicEnabled||saved.dashboardEnabled!==draft.dashboardEnabled);
+ const simulationActive=saved?.demoDataAllowed===true&&saved.demoDataEnabled===true;
+ const summary=simulationActive&&saved?demoVisitSummary(days,saved):realSummary;
+ const pending=!!saved&&!!draft&&(saved.enabled!==draft.enabled||saved.publicEnabled!==draft.publicEnabled||saved.performanceEnabled!==draft.performanceEnabled||saved.articlePublicEnabled!==draft.articlePublicEnabled||saved.dashboardEnabled!==draft.dashboardEnabled||saved.demoDataEnabled!==draft.demoDataEnabled);
  useEffect(()=>{const c=new AbortController();setSiteError(false);readVisitSites(c.signal).then(value=>{if(!c.signal.aborted)setSites(value)}).catch(()=>{if(!c.signal.aborted)setSiteError(true)});return()=>c.abort()},[siteVersion]);
  function switchSite(id:number){setNextSite(null);setSummary(null);setSaved(null);setDraft(null);setSavedNotice('');setSiteId(id)}
  function requestSite(id:number){if(id===siteId)return;if(pending)setNextSite(id);else switchSite(id)}
@@ -79,7 +82,7 @@ export default function VisitPageAnalytics(){
  const effectiveEnabled=!!saved?.enabled;
  useEffect(()=>{
   setOnlineLive(null);setOnlineError(false);
-  if(tab!=='overview'||!effectiveEnabled)return;
+  if(tab!=='overview'||!effectiveEnabled||simulationActive)return;
   let timer:ReturnType<typeof setTimeout>|undefined,controller:AbortController|undefined,closed=false;
   const stop=()=>{clearTimeout(timer);controller?.abort()};
   const check=async()=>{
@@ -92,7 +95,7 @@ export default function VisitPageAnalytics(){
   const visibility=()=>{stop();if(document.visibilityState==='visible')void check()};
   document.addEventListener('visibilitychange',visibility);void check();
   return()=>{closed=true;stop();document.removeEventListener('visibilitychange',visibility)};
- },[siteId,tab,effectiveEnabled]);
+ },[siteId,tab,effectiveEnabled,simulationActive]);
  const metrics=[
   {name:'浏览量 PV',icon:Eye,value:showMetrics&&summary?num(summary.pageviews):'—',note:'页面被浏览的次数'},
   {name:'访客 UV',icon:Users,value:showMetrics&&summary?num(summary.visitors):'—',note:'每日去重访客数之和（估算）'},
@@ -103,7 +106,7 @@ export default function VisitPageAnalytics(){
  ];
  return <div className="wc-page vp-page">
   <header className="wc-page-header vp-header">
-   <div className="wc-page-heading"><span className="wc-accent-bar"/><div><h1 className="wc-page-title">访客分析</h1><p className="wc-page-subtitle">真实访问统计 · 北京时间</p></div></div>
+   <div className="wc-page-heading"><span className="wc-accent-bar"/><div><h1 className="wc-page-title">访客分析</h1><p className="wc-page-subtitle">{simulationActive?"模拟数据 · 本地开发":"真实访问统计 · 北京时间"}</p></div></div>
    <div className="vp-header-actions"><Link to="/live-logs" className="wc-btn wc-btn-secondary"><History size={15}/> 运维日志</Link><button className="wc-btn wc-btn-secondary" type="button" disabled={summaryLoading} onClick={()=>setReload(x=>x+1)}><RefreshCw size={15}/> 刷新</button></div>
   </header>
   <div className="vp-scope-controls">
@@ -124,6 +127,7 @@ export default function VisitPageAnalytics(){
     {siteId===1&&draft?.dashboardEnabled!==undefined&&<label className="vp-switch"><input type="checkbox" role="switch" checked={draft.dashboardEnabled} disabled={!draft.enabled||!draft.publicEnabled||saving} onChange={e=>setDraft(v=>v?{...v,dashboardEnabled:e.target.checked}:v)}/><span><strong>公开详细统计仪表盘</strong><small>公开聚合趋势与匿名分布，排除低样本（默认关闭）。</small></span></label>}
     {siteId===1&&draft?.articlePublicEnabled!==undefined&&<label className="vp-switch"><input type="checkbox" role="switch" checked={draft.articlePublicEnabled} disabled={!draft.enabled||!draft.publicEnabled||saving} onChange={e=>{const articlePublicEnabled=e.target.checked;setDraft(v=>v?{...v,articlePublicEnabled}:v)}}/><span><strong>公开文章阅读统计</strong><small>需开启站点公开统计，仅展示公开文章阅读量。</small></span></label>}
    </div>
+   <label className="vp-switch" style={{marginTop:12}}><input type="checkbox" role="switch" checked={draft?.demoDataEnabled??false} disabled={!draft?.demoDataAllowed||saving} onChange={e=>setDraft(v=>v?{...v,demoDataEnabled:e.target.checked}:v)}/><span><strong>使用模拟数据</strong><small>{draft?.demoDataAllowed?"用于本地开发预览统计、友链检测与天气组件；不写入真实数据，保存后刷新前台即可切换。":"仅明确启用的本地开发环境可用，公网和生产环境不生效。"}</small></span></label>
    {siteId!==1&&<p className="vp-note">仅主博客支持文章阅读量；其他站点统计固定公开路径。</p>}
    <div className="vp-settings-footer">
     <span className="vp-settings-note" role="status">{pending?'尚未保存设置':savedNotice||'未保存的修改不会生效。'}</span>
@@ -135,9 +139,10 @@ export default function VisitPageAnalytics(){
   </section>
    <AnalyticsSiteManager key={siteId} sites={sites} current={siteId} disabled={pending||saving} onRefresh={()=>{setSiteVersion(x=>x+1);setSettingsReload(x=>x+1);setReload(x=>x+1)}}/>
   </>}
+  {simulationActive&&<div className="vp-state-banner" role="status" data-demo-data-banner><ShieldCheck size={19}/><div><strong>模拟数据 · 本地开发</strong><p>下方统计示例不会写入真实记录；事件、漏斗和性能标签仍显示真实数据。</p></div></div>}
   {tab!=='sites'&&<>
-  {summaryLoading&&<div className="vp-state-banner" role="status">正在读取近 {days} 天的数据…</div>}
-  {summaryError&&<div className="vp-state-banner vp-error-text" role="alert">无法读取访问统计，不显示估算数据。 <button type="button" className="wc-btn wc-btn-secondary" onClick={()=>setReload(x=>x+1)}>重试</button></div>}
+  {!simulationActive&&summaryLoading&&<div className="vp-state-banner" role="status">正在读取近 {days} 天的数据…</div>}
+  {!simulationActive&&summaryError&&<div className="vp-state-banner vp-error-text" role="alert">无法读取访问统计，不显示估算数据。 <button type="button" className="wc-btn wc-btn-secondary" onClick={()=>setReload(x=>x+1)}>重试</button></div>}
   {summary&&!summary.enabled&&<div className="vp-state-banner"><ShieldCheck size={19}/><div><strong>页面统计未启用</strong><p>当前不会采集新增页面访问。{hasActivity?'下方显示已有历史记录。':'关闭状态下不展示统计；历史记录不会因此被删除。'}</p></div></div>}
   {summary&&summary.enabled&&!hasActivity&&<div className="vp-state-banner"><BarChart3 size={19}/><div><strong>暂无页面访问记录</strong><p>采集已开启，等待真实访问。</p></div></div>}
   {tab==='overview'&&<><div className="vp-metrics" aria-label="访问指标">{metrics.map(({name,icon:Icon,value,note})=><section key={name} className="vp-card vp-metric"><div><span>{name}</span><Icon size={18}/></div><strong>{value}</strong><small>{note}</small></section>)}</div>
@@ -160,6 +165,6 @@ export default function VisitPageAnalytics(){
   {tab==='performance'&&<AnalyticsPerformancePanel key={siteId} siteId={siteId} days={days} enabled={!!saved?.performanceEnabled&&effectiveEnabled}/>}
   </>}
   <ConfirmModal isOpen={nextSite!==null} title="切换统计站点" message="当前站点有尚未保存的统计设置。确认丢弃这些修改，切换到其他站点？" confirmText="确认切换" onCancel={()=>setNextSite(null)} onConfirm={()=>nextSite!==null&&switchSite(nextSite)}/>
-  <ConfirmModal isOpen={confirm} title="确认保存统计设置" message={`确认保存：页面采集 ${draft?.enabled?'启用':'关闭'}，公开统计 ${draft?.publicEnabled?'启用':'关闭'}，性能采样 ${draft?.performanceEnabled?'启用':'关闭'}。只有保存后设置才会生效。`} confirmText="确认保存" variant="warning" onConfirm={()=>void save()} onCancel={()=>setConfirm(false)}/>
+  <ConfirmModal isOpen={confirm} title="确认保存统计设置" message={`确认保存：页面采集 ${draft?.enabled?'启用':'关闭'}，公开统计 ${draft?.publicEnabled?'启用':'关闭'}，性能采样 ${draft?.performanceEnabled?'启用':'关闭'}，模拟数据 ${draft?.demoDataEnabled?'启用':'关闭'}。只有保存后设置才会生效。`} confirmText="确认保存" variant="warning" onConfirm={()=>void save()} onCancel={()=>setConfirm(false)}/>
  </div>
 }

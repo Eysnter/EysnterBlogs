@@ -1,246 +1,35 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Button, Card, Chart, CountUp, Input, NoData, Progress, Tag, Title, type CardProps, type ChartSeries, type TagColor } from "animal-island-ui";
-import { IslandIcon } from "./IslandIcon";
-import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
-import type { SkillDetailItem } from "@utils/sections";
-
-export interface IslandSkillRow {
-	id: number;
-	name: string;
-	category: string;
-	description?: string;
-	level?: string;
-	learning_days?: number;
-	project_ids: number[];
+import React,{useMemo,useState} from "react";
+import {IslandIcon} from "./IslandIcon";
+import {orderIslandCenterModules,type IslandCenterModuleItem} from "./island-center-modules";
+import {resolveLocalSkillBrand} from "../../utils/skill-brands";
+import type {SkillDetailItem} from "@utils/sections";
+import {SKILL_LEVELS,skillCategory,skillCategoryColor,skillDate,skillDays,skillGroups,skillLevel,skillLevelLabel,skillProjectIds,filterSkills,type IslandSkillRow,type SkillSort} from "./island-skill-data";
+import "./island-skill-redesign.css";
+export type {IslandSkillRow} from "./island-skill-data";
+function Brand({skill}:{skill:IslandSkillRow}){const brand=resolveLocalSkillBrand(skill.name,skillCategoryColor(skillCategory(skill)));const [broken,setBroken]=useState(false);return <span className="ij-skill-brand" style={{"--skill-brand":brand.color} as React.CSSProperties} aria-hidden="true">{brand.src&&!broken?<img src={brand.src} alt="" width="30" height="30" loading="lazy" onError={()=>setBroken(true)}/>:<strong>{brand.monogram}</strong>}</span>}
+function Level({level}:{level?:string}){return <span className="ij-skill-level" data-skill-level={skillLevel(level)}>{skillLevelLabel(level)}</span>}
+function SkillCard({skill,tree=false,designPreview}:{skill:IslandSkillRow;tree?:boolean;designPreview?:boolean}){
+ const days=skillDays(skill),projects=skillProjectIds(skill).length,updated=skillDate(skill.updated_at);
+ const content=<><Brand skill={skill}/><div className="ij-skill-card-info"><div className="ij-skill-card-head"><h3>{skill.name}</h3><Level level={skill.level}/></div>{!tree&&<p>{skill.description||"暂无技能笔记"}</p>}<div className="ij-skill-card-meta"><span>{days===null?"学习天数未记录":`学习 ${days} 天`}</span>{projects>0&&<span>{projects} 个项目</span>}{updated&&<time dateTime={skill.updated_at}>更新 {updated}</time>}</div></div></>;
+ return designPreview?<div className="ij-skill-entry" data-skill-entry={skill.id}>{content}</div>:<a className="ij-skill-entry" data-skill-entry={skill.id} href={`/skills/${skill.id}/`}>{content}</a>;
 }
-
-const LEVEL_INFO: Record<string, { label: string; pct: number; color: TagColor; tone: "mint" | "yellow" | "green" | "brown" | "pink" }> = {
-	expert: { label: "专家", pct: 96, color: "app-red", tone: "pink" },
-	advanced: { label: "熟练", pct: 82, color: "app-orange", tone: "yellow" },
-	intermediate: { label: "掌握", pct: 65, color: "app-teal", tone: "mint" },
-	junior: { label: "入门", pct: 45, color: "app-green", tone: "green" },
-	beginner: { label: "初识", pct: 35, color: "app-green", tone: "green" },
-};
-
-const PATTERNS: NonNullable<CardProps["pattern"]>[] = ["default", "app-teal", "app-yellow", "app-pink", "app-green", "app-blue"];
-
-export const IslandSkillsView: React.FC<{
-	title: string;
-	description: string;
-	skills: IslandSkillRow[];
-	centerItems?: readonly IslandCenterModuleItem[];
-	designPreview?: boolean;
-}> = ({ title, description, skills, centerItems, designPreview=false }) => {
-	const [mounted, setMounted] = useState(false);
-	const [category, setCategory] = useState("all");
-	const [query, setQuery] = useState("");
-
-	useEffect(() => {
-		setMounted(true);
-	}, []);
-
-	const categories = useMemo(() => {
-		const m = new Map<string, number>();
-		for (const s of skills) {
-			const c = s.category || "其他";
-			m.set(c, (m.get(c) || 0) + 1);
-		}
-		return Array.from(m, ([name, count]) => ({ name, count }));
-	}, [skills]);
-
-	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		return skills.filter((s) => {
-			if (category !== "all" && (s.category || "其他") !== category) return false;
-			if (!q) return true;
-			return s.name.toLowerCase().includes(q) || (s.description || "").toLowerCase().includes(q);
-		});
-	}, [skills, category, query]);
-
-	const totalDays = skills.reduce((sum, s) => sum + (s.learning_days || 0), 0);
-	const chartSeries: ChartSeries[] = [
-		{
-			name: "技能数量",
-			data: categories.map((c) => ({ name: c.name, value: c.count })),
-			color: "#19c8b9",
-		},
-	];
-
-	const orderedModules: Record<string, React.ReactNode> = {
-		"center-skills-hero": (<><div className="ij-tape-wrap">
-				<span className="ij-washi-tape" aria-hidden="true" />
-				<div className="ij-torn-card" data-center-card="skills-main" style={{ padding: "22px 24px" }}>
-					<div className="ij-welcome-row">
-						<div>
-							<h1 className="ij-welcome-title">
-								<IslandIcon name="skills" size={24} />
-								<span>{title}</span>
-							</h1>
-							<p className="ij-welcome-sub">{description || "探索技术树与持续成长的技能手账。"}</p>
-						</div>
-						<div style={{ display: "flex", gap: 10 }}>
-							<CountUp end={skills.length} isCounting duration={1} variant="island" size="small" suffix="项" />
-							<CountUp end={totalDays} isCounting duration={1.1} variant="island" size="small" suffix="天" />
-						</div>
-					</div>
-				</div>
-				<div className="ij-torn-edge" aria-hidden="true" />
-			</div></>),
-		"center-skills-radar": (<>{(mounted || designPreview) && categories.length >= 3 && (
-				<Card pattern="app-yellow" className="ij-widget-card">
-					<div style={{ marginBottom: 10 }}>
-						<Title variant="tab" size="small" color="app-yellow">
-							技能领域雷达图
-						</Title>
-					</div>
-					<Chart type="radar" height={220} categories={categories.map((c) => c.name)} series={chartSeries} legend={false} />
-				</Card>
-			)}</>),
-		"center-skills-filter": (<><div style={{ display: "grid", gap: 10 }}>
-				<div className="ij-comment-inputs">
-					<Input
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-						placeholder="搜索技能名称或简介..."
-						allowClear
-						onClear={() => setQuery("")}
-						prefix={<IslandIcon name="search" size={16} />}
-					/>
-				</div>
-				<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-					<Tag size="small" variant={category === "all" ? "solid" : "outlined"} color="app-teal" onClick={() => setCategory("all")}>
-						全部 ({skills.length})
-					</Tag>
-					{categories.map((c) => (
-						<Tag
-							key={c.name}
-							size="small"
-							variant={category === c.name ? "solid" : "soft"}
-							color="app-green"
-							onClick={() => setCategory(category === c.name ? "all" : c.name)}
-						>
-							{c.name} ({c.count})
-						</Tag>
-					))}
-				</div>
-			</div></>),
-		"center-skills-list": (<><Title variant="ribbon" size="small" color="app-teal">
-				全部技能卡片 ({filtered.length})
-			</Title>
-
-			{filtered.length === 0 ? (
-				<Card type="dashed" className="ij-widget-card">
-					<NoData variant="search" size="small" title="没有找到匹配的技能" />
-				</Card>
-			) : (
-				<div className="ij-post-grid">
-					{filtered.map((skill, idx) => {
-						const lv = LEVEL_INFO[(skill.level || "beginner").toLowerCase()] || LEVEL_INFO.beginner;
-						return (
-							<a key={skill.id} href={`/skills/${skill.id}/`} style={{ display: "block" }}>
-								<Card pattern={PATTERNS[idx % PATTERNS.length]} hoverable className="ij-post-card">
-									<div className="ij-post-meta-top">
-										<Tag size="small" variant="solid" color={lv.color}>
-											{lv.label}
-										</Tag>
-										<Tag size="small" variant="soft" color="brown">
-											{skill.category || "综合"}
-										</Tag>
-									</div>
-									<h3 className="ij-post-title">
-										<span className="ij-marker-link">{skill.name}</span>
-									</h3>
-									<p className="ij-post-excerpt">{skill.description || "点击查看学习历程与关联项目。"}</p>
-									<div style={{ display: "grid", gap: 6 }}>
-										<Progress percent={lv.pct} size="small" tone={lv.tone} showInfo={false} />
-										<div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ij-ink-soft)" }}>
-											<span>累计学习 {skill.learning_days || 0} 天</span>
-											<span>关联项目 {skill.project_ids?.length || 0} 个</span>
-										</div>
-									</div>
-								</Card>
-							</a>
-						);
-					})}
-				</div>
-			)}</>),
-	};
-	return (
-		<div className="ij-skills-root" style={{ display: "grid", gap: 20 }}>
-			{orderIslandCenterModules(centerItems, Object.keys(orderedModules)).map(id=>(
-				<div key={id} data-island-center-module={id} style={{display:"contents"}}>{orderedModules[id]}</div>
-			))}
-		</div>
-	);
-};
-
-export const IslandSkillDetailView: React.FC<{ skill: SkillDetailItem }> = ({ skill }) => {
-	const lv = LEVEL_INFO[(skill.level || "beginner").toLowerCase()] || LEVEL_INFO.beginner;
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			<div className="ij-tape-wrap">
-				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
-					<div className="ij-welcome-row">
-						<div>
-							<div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-								<Tag size="small" variant="solid" color={lv.color}>{lv.label}</Tag>
-								<Tag size="small" variant="soft" color="app-teal">{skill.category}</Tag>
-							</div>
-							<h1 className="ij-welcome-title">{skill.name}</h1>
-							<p className="ij-welcome-sub">{skill.description || "持续精进的技能笔记。"}</p>
-						</div>
-						<a href="/skills/">
-							<Button type="default" size="small" icon={<IslandIcon name="arrow-left" size={15} />}>
-								返回技能树
-							</Button>
-						</a>
-					</div>
-					<div style={{ marginTop: 14 }}>
-						<Progress percent={lv.pct} size="middle" tone={lv.tone} />
-					</div>
-				</div>
-				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			{skill.periods && skill.periods.length > 0 && (
-				<Card pattern="default" className="ij-widget-card" style={{ display: "grid", gap: 12 }}>
-					<Title variant="ribbon" size="small" color="app-green">
-						学习历程 ({skill.periods.length})
-					</Title>
-					{skill.periods.map((p) => (
-						<div key={p.id} style={{ padding: "12px 14px", borderRadius: 16, border: "1.5px solid var(--ij-border)", background: "var(--ij-paper)" }}>
-							<div style={{ fontSize: 12.5, fontWeight: 800, color: "var(--ij-mint)", marginBottom: 4 }}>
-								{p.start_date} ~ {p.end_date || "至今"}
-							</div>
-							<div style={{ fontSize: 13.5, color: "var(--ij-ink)" }}>{p.description || "阶段性实践与总结"}</div>
-						</div>
-					))}
-				</Card>
-			)}
-
-			{skill.related_projects && skill.related_projects.length > 0 && (
-				<Card pattern="app-yellow" className="ij-widget-card" style={{ display: "grid", gap: 12 }}>
-					<Title variant="ribbon" size="small" color="app-orange">
-						关联实战项目 ({skill.related_projects.length})
-					</Title>
-					<div className="ij-post-grid">
-						{skill.related_projects.map((proj) => (
-							<a key={proj.id} href={proj.url || "/projects/"} target={proj.url?.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
-								<Card pattern="default" hoverable className="ij-widget-card">
-									<strong style={{ fontSize: 15, color: "var(--ij-ink-strong)" }}>{proj.title}</strong>
-									<p style={{ margin: "6px 0 8px", fontSize: 12.5, color: "var(--ij-ink-soft)" }}>{proj.summary}</p>
-									<div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
-										{(proj.technologies || []).slice(0, 4).map((t) => (
-											<Tag key={t} size="small" variant="outlined" color="brown">{t}</Tag>
-										))}
-									</div>
-								</Card>
-							</a>
-						))}
-					</div>
-				</Card>
-			)}
-		</div>
-	);
-};
+type Props={title:string;description:string;skills:IslandSkillRow[];centerItems?:readonly IslandCenterModuleItem[];designPreview?:boolean;initialCategory?:string;unavailable?:boolean};
+export function IslandSkillsView({title,description,skills,centerItems,designPreview=false,initialCategory="all",unavailable=false}:Props){
+ const [view,setView]=useState<"atlas"|"tree">("atlas"),[category,setCategory]=useState(initialCategory||"all"),[level,setLevel]=useState("all"),[query,setQuery]=useState(""),[sort,setSort]=useState<SkillSort>("name"),[collapsed,setCollapsed]=useState<Set<string>>(new Set());
+ const allGroups=useMemo(()=>skillGroups(skills),[skills]);const filtered=useMemo(()=>filterSkills(skills,category,level,query,sort),[skills,category,level,query,sort]);const groups=useMemo(()=>skillGroups(filtered),[filtered]);
+ const chooseCategory=(name:string,jump=false)=>{setCategory(name);setCollapsed(s=>{const n=new Set(s);n.delete(name);return n});if(jump&&!designPreview)requestAnimationFrame(()=>document.getElementById("skill-collection")?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}));};
+ const reset=()=>{setCategory("all");setLevel("all");setQuery("");setCollapsed(new Set());};
+ const toggle=(name:string)=>setCollapsed(s=>{const n=new Set(s);n.has(name)?n.delete(name):n.add(name);return n;});
+ const moduleNodes:Record<string,React.ReactNode>={
+ "center-skills-hero":<header className="ij-skill-sheet ij-skill-intro" data-center-card="skills-main"><div><span className="ij-skill-eyebrow"><IslandIcon name="skills" size={18}/> GROWTH JOURNAL · 成长手账</span><h1>{title||"技能图鉴"}</h1><p>{description||"整理每一步学习与实践，记录真正的成长。"}</p></div><div className="ij-skill-intro-count"><strong>{skills.length}</strong><span>项技能</span></div></header>,
+ "center-skills-radar":<section className="ij-skill-sheet ij-skill-domain" aria-label="技术领域导航"><div className="ij-skill-domain-head"><strong>技术领域</strong><span>{allGroups.length} 类 · 点击查看</span></div><div className="ij-skill-domain-grid">{allGroups.map(g=><button key={g.name} type="button" style={{"--domain":skillCategoryColor(g.name)} as React.CSSProperties} onClick={()=>chooseCategory(g.name,true)} data-skill-domain={g.name}><span>{g.name}</span><strong>{g.count}</strong><i aria-hidden="true"/></button>)}</div></section>,
+ "center-skills-filter":<section className="ij-skill-sheet ij-skill-filters" aria-label="技能筛选"><div className="ij-skill-filter-top"><div className="ij-skill-views" role="group" aria-label="技能展示方式"><button data-skill-view="atlas" aria-pressed={view==="atlas"} type="button" onClick={()=>setView("atlas")}>成长图鉴</button><button data-skill-view="tree" aria-pressed={view==="tree"} type="button" onClick={()=>setView("tree")}>技术树</button></div><label className="ij-skill-sort">排序 <select aria-label="技能排序" value={sort} onChange={e=>setSort(e.target.value as SkillSort)}><option value="name">名称</option><option value="learning">学习天数</option><option value="updated">最近更新</option></select></label></div><div className="ij-skill-search"><IslandIcon name="search" size={17}/><input aria-label="搜索技能" placeholder="搜索技能、笔记或类别" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" onClick={()=>setQuery("")}>清除</button>}</div><div className="ij-skill-filter-row" role="group" aria-label="类别"><span>类别</span><button type="button" aria-pressed={category==="all"} onClick={()=>chooseCategory("all")}>全部</button>{allGroups.map(g=><button type="button" key={g.name} aria-pressed={category===g.name} data-skill-category={g.name} onClick={()=>chooseCategory(g.name)}>{g.name}</button>)}</div><div className="ij-skill-filter-row" role="group" aria-label="等级"><span>等级</span><button type="button" aria-pressed={level==="all"} onClick={()=>setLevel("all")}>不限</button>{SKILL_LEVELS.map(l=><button type="button" key={l.id} aria-pressed={level===l.id} data-skill-filter-level={l.id} onClick={()=>setLevel(l.id)}>{l.label}</button>)}</div></section>,
+ "center-skills-list":<section id="skill-collection" className="ij-skill-collection" data-skill-layout={view}><div className="ij-skill-collection-head"><h2>{view==="atlas"?"成长图鉴":"技术树"} <small>{filtered.length} 项</small></h2>{(category!=="all"||level!=="all"||query)&&<button type="button" onClick={reset}>重置筛选</button>}</div>{view==="tree"&&groups.length>0&&<div className="ij-skill-tree-root"><IslandIcon name="skills" size={20}/><strong>我的技术树</strong><span>按真实领域分支，不代表掌握百分比</span></div>}{groups.length?groups.map(g=><section key={g.name} className="ij-skill-group" style={{"--domain":skillCategoryColor(g.name)} as React.CSSProperties} data-skill-group={g.name}><button type="button" className="ij-skill-group-header" aria-expanded={!collapsed.has(g.name)} onClick={()=>toggle(g.name)}><span className="ij-skill-domain-dot"/><strong>{g.name}</strong><span>{g.count} 项</span><span aria-hidden="true">{collapsed.has(g.name)?"＋":"−"}</span></button>{!collapsed.has(g.name)&&<div className={view==="tree"?"ij-skill-branches":"ij-skill-grid"}>{g.items.map(s=><SkillCard key={s.id} skill={s} tree={view==="tree"} designPreview={designPreview}/>)}</div>}</section>):<div className="ij-skill-sheet ij-skill-empty"><IslandIcon name="skills" size={32}/><h3>{unavailable?"暂时无法读取技能记录":skills.length?"未找到匹配技能":"暂无公开技能记录"}</h3><p>{skills.length?"试试其他类别、等级或关键词。":"站主添加公开技能后将自动显示。"}</p>{skills.length>0&&<button type="button" onClick={reset}>查看全部</button>}</div>}</section>};
+ return <div className="ij-skills-root ij-skill-page">{orderIslandCenterModules(centerItems,Object.keys(moduleNodes)).map(id=><div key={id} data-island-center-module={id} style={{display:"contents"}}>{moduleNodes[id]}</div>)}</div>;
+}
+export function IslandSkillDetailView({skill}:{skill:SkillDetailItem}){
+ const row={...skill,project_ids:skill.related_projects?.map(p=>p.id)||[]};
+ return <div className="ij-skill-page"><section className="ij-skill-sheet ij-skill-detail"><div className="ij-skill-detail-head"><Brand skill={row}/><div><span className="ij-skill-eyebrow">{skill.category}</span><h1>{skill.name}</h1><Level level={skill.level}/></div><a href="/skills/">返回技能树 ›</a></div>{skill.description&&<p>{skill.description}</p>}<div className="ij-skill-detail-meta"><span>学习 {skillDays(row)??"—"} 天</span>{skillDate(skill.updated_at)&&<span>更新 {skillDate(skill.updated_at)}</span>}<span>{skill.related_projects?.length||0} 个关联项目</span></div></section>
+ <section className="ij-skill-sheet ij-skill-detail"><h2>成长时间轴</h2>{skill.periods?.length?<ol className="ij-skill-timeline">{skill.periods.map(p=><li key={p.id}><time>{p.start_date} — {p.end_date||"持续中"}</time>{p.description&&<p>{p.description}</p>}</li>)}</ol>:<p>暂无学习历程记录。</p>}</section>
+ <section className="ij-skill-sheet ij-skill-detail"><h2>关联实践项目</h2>{skill.related_projects?.length?<div className="ij-skill-detail-projects">{skill.related_projects.map(p=><article key={p.id}><h3>{p.url?<a href={p.url} rel="noopener noreferrer">{p.title}</a>:p.title}</h3>{p.summary&&<p>{p.summary}</p>}{p.technologies?.length>0&&<span>{p.technologies.join(" · ")}</span>}</article>)}</div>:<p>暂无关联的公开项目。</p>}</section></div>;
+}

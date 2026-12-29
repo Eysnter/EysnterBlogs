@@ -63,3 +63,13 @@ web/public/assets/shirone-examples/
 /web/scripts/mobile-workshop-article-dpr-probe-temp.mjs
 /web/scripts/widget-studio-captures.mjs
 /web/scripts/admin-style-screenshot.mjs
+
+# Local candidate and diagnostic artifacts; never publish.
+**/.local-*/
+**/.local/
+**/test-results/
+**/playwright-report/
+**/coverage/
+**/dist_*/
+/backend/chat-uploads/
+/uploads/

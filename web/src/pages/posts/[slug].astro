@@ -2,15 +2,18 @@
 export const prerender = false;
 import { renderRevision } from "../../utils/preview-markdown";
 import "katex/dist/katex.min.css";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
-import ChatPublicShareLink from "@components/chat/ChatPublicShareLink";
+import {chooseIslandDiscoveries} from "@components/island-journal/island-discovery";
+import {IslandDiscoveryCard} from "@components/island-journal/IslandDiscoveryWidgets";
 import { IslandArticleHeaderActions, IslandArticleNav } from "@components/island-journal/IslandArticleActions";
-import { IslandComments } from "@components/island-journal/IslandComments";
-import { resolveSiteTheme } from "@utils/site-theme";
+import ManagedComments from "@components/organisms/comment/ManagedComments.astro";
 import { legacyPost } from "../../utils/legacy-post";
+import IslandSeriesReading from "@components/island-journal/IslandSeriesReading.astro";
+import {getSeriesCatalog} from "@utils/content-utils";
+import {buildSeriesContexts,publicSeriesMembers} from "@utils/series-utils";
+import {seriesConfig} from "@/config/seriesConfig";
+import {articleConfig} from "@/config/articleConfig";
 import Markdown from "@components/content/Markdown.astro";
-import Card from "@components/atoms/display/Card.svelte";
 import { mergeAppearance, resolveIslandPageWidgets } from "@utils/appearance";
 import { resolveIslandCenterItems } from "@utils/island-center-layout";
 import { formatInstantDateInSiteTimeZone } from "@utils/content-date";
@@ -19,26 +22,30 @@ import { buildPostNavigation, emptyNavigation } from "@utils/post-visibility";
 import { readArticles, requestArticles, requestProfile, unavailable, type Article } from "../../utils/preview";
 import { profileConfig } from "@/config";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-import { designArticle, DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
+import { designArticle, designFeed, DESIGN_ARTICLE_SLUG } from "@utils/design-preview-fixtures";
 import {readPublicArticleVisits} from "@utils/public-article-visits";
-import ArticleVisitLabel from "@components/atoms/blog/ArticleVisitLabel.astro";
-import NativeComments from "@components/organisms/comment/NativeComments.astro";
+// The persisted comment provider is shared across both themes.
 
 const match = /^article-([1-9]\d{0,9})$/.exec(Astro.params.slug || "");
 const design = activeAppearancePreview()?.purpose === "design" && Astro.params.slug === DESIGN_ARTICLE_SLUG;
-if (!match && !design) return legacyPost(Astro.params.slug || "");
+if (!match && !design) {
+ const legacy = await legacyPost(Astro.params.slug || "");
+ return legacy.status === 404 ? Astro.rewrite("/404/") : legacy;
+}
 const [article, profile, allPosts] = await Promise.all([
 	(design ? Promise.resolve(designArticle) : readArticles("/" + match![1]).catch(() => undefined)) as Promise<Article | null | undefined>,
 	requestProfile(Astro.request).catch(() => null),
 	design ? Promise.resolve([] as Article[]) : requestArticles(Astro.request).catch(() => [] as Article[]),
 ]);
 if (article === undefined) return unavailable(503);
-if (!article) return unavailable(404);
+if (!article) return Astro.rewrite("/404/");
 Astro.response.headers.set("Cache-Control", "no-store");
 
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
-const islandPostModules=resolveIslandCenterItems(resolveIslandPageWidgets(appearance,"post"),"post");
+const seriesContext=!design&&seriesConfig.enable&&article.series?buildSeriesContexts({catalog:await getSeriesCatalog().catch(()=>new Map()),posts:publicSeriesMembers(allPosts)}).get(article.slug):undefined;
+const islandPostLayout=resolveIslandPageWidgets(appearance,"post");
+const islandPostModules=resolveIslandCenterItems(islandPostLayout,"post");
+const independentDiscovery=islandPostLayout.discoveryPlacementVersion===1||islandPostModules.some(item=>["center-post-related","center-post-random"].includes(item.id));
 const { html, css, packs, scripts, headings } = await renderRevision(article.revision, article.body, {
 	lightTheme: appearance.article.codeLightTheme,
 	darkTheme: appearance.article.codeDarkTheme,
@@ -47,7 +54,7 @@ const words = article.words ?? [...article.body.replace(/[\t\n\r\f\v \u0085\u00A
 const readMinutes = Math.max(1, Math.ceil(words / 250));
 const visitMetrics=(await readPublicArticleVisits([article.id],profile)).get(article.id);
 
-const coverPolicy = siteTheme === "island-journal" ? appearance.island.globalCoverDisplay : appearance.layout.globalCoverDisplay;
+const coverPolicy = appearance.island.globalCoverDisplay;
 const displayCover =
 	coverPolicy === "hide"
 		? ""
@@ -88,6 +95,10 @@ const randomPosts = appearance.article.discoveryEnable && appearance.article.ran
 			.slice(0, appearance.article.randomCount)
 			.map((x) => x.p)
 	: [];
+const relatedModule=islandPostModules.find(item=>item.id==="center-post-related");
+const randomModule=islandPostModules.find(item=>item.id==="center-post-random");
+const discoverySource=design?designFeed([]).map((p,i)=>({...p,id:1000+i,category:i<2?article.category:p.category,tags:i<2?article.tags:p.tags})):allPosts;
+const moduleDiscovery=chooseIslandDiscoveries(discoverySource,article,relatedModule?(relatedModule.collapseAfter||appearance.article.relatedCount||4):0,randomModule?50:0);
 const authorName = profile?.site_name || profileConfig.name;
 // Reuse the public index's actual reading order (pinned/manual/date).
 // Do not manufacture neighbours when the list is unavailable or missing this post.
@@ -103,7 +114,6 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
  && updatedDay > article.published;
 
 ---
-{siteTheme === "island-journal" ? (
  <IslandJournalLayout
   title={article.title}
   description={article.description}
@@ -135,6 +145,7 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      client:load
      showCommentsAnchor={appearance.extras.comments.enable}
      showShare={appearance.article.shareEnable}
+     poster={appearance.article.shareEnable&&articleConfig.share.enable&&!activeAppearancePreview()?{title:article.title,description:article.description,author:authorName,published:article.published,siteTitle:profile?.site_name||authorName,postPath:`/posts/${article.slug}/`,coverUrl:displayCover,avatarUrl:profile?.profile_image,includeCover:articleConfig.share.includeCover}:undefined}
      chatShare={appearance.article.shareEnable&&!activeAppearancePreview()?{kind:"article",title:article.title,url:Astro.url.pathname}:undefined}
     />
    </div>
@@ -144,7 +155,8 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      {article.category && (
       <a
        href={getCategoryUrl(article.category)}
-       style="padding:3px 11px;border-radius:999px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-size:12px;font-weight:800;text-decoration:none;"
+       title={article.category}
+       style="min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:3px 11px;border-radius:999px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-size:12px;font-weight:800;text-decoration:none;"
       >
        {article.category}
       </a>
@@ -152,7 +164,8 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
      {article.tags.map((tag) => (
       <a
        href={getTagUrl(tag)}
-       style="padding:3px 10px;border-radius:999px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);color:var(--ij-ink-soft);font-size:12px;font-weight:700;text-decoration:none;"
+       title={tag}
+       style="min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:3px 10px;border-radius:999px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);color:var(--ij-ink-soft);font-size:12px;font-weight:700;text-decoration:none;"
       >
        #{tag}
       </a>
@@ -178,10 +191,12 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
     </div>
    )}
 
+   {seriesContext&&seriesConfig.cardPosition==="top"&&<IslandSeriesReading context={seriesContext}/>}
    <Markdown class="ij-prose" indexable={false}><div set:html={html} /></Markdown>
+   {seriesContext&&seriesConfig.cardPosition==="bottom"&&<IslandSeriesReading context={seriesContext}/>}
 
    {appearance.article.licenseEnable && (
-    <div style="margin-top:28px;padding:14px 18px;border-radius:18px;border:1.5px dashed var(--ij-border-strong);background:var(--ij-paper-warm);font-size:12.5px;color:var(--ij-ink-soft);display:grid;gap:4px;">
+    <div style="margin-top:28px;min-width:0;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr);padding:14px 18px;border-radius:18px;border:1.5px dashed var(--ij-border-strong);background:var(--ij-paper-warm);font-size:12.5px;color:var(--ij-ink-soft);display:grid;gap:4px;">
      <strong style="color:var(--ij-ink-strong);font-size:13.5px;">{article.title}</strong>
      <div style="display:flex;flex-wrap:wrap;gap:14px;">
       <span>作者：{authorName}</span>
@@ -196,8 +211,8 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
     </div>
    )}
 
-   {appearance.article.discoveryEnable && (relatedPosts.length > 0 || randomPosts.length > 0) && (
-    <div style="margin-top:24px;padding-top:20px;border-top:1.5px dashed var(--ij-border);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+   {!independentDiscovery && appearance.article.discoveryEnable && (relatedPosts.length > 0 || randomPosts.length > 0) && (
+    <div style="margin-top:24px;padding-top:20px;border-top:1.5px dashed var(--ij-border);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;">
      {relatedPosts.length > 0 && (
       <div style="padding:14px 16px;border-radius:18px;border:1.5px solid var(--ij-border);background:var(--ij-paper-warm);">
        <div style="font-size:13.5px;font-weight:800;color:var(--ij-ink-strong);margin-bottom:10px;">相关手账推荐</div>
@@ -230,6 +245,8 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
    )}
   </article>}
 
+  {item.id==="center-post-related" && <IslandDiscoveryCard client:load item={item} id="center-post-related" title={item.customTitle||"相关文章"} posts={moduleDiscovery.related} limit={item.collapseAfter||appearance.article.relatedCount||4} preview={design}/>}
+  {item.id==="center-post-random" && <IslandDiscoveryCard client:load item={item} id="center-post-random" title={item.customTitle||"随机阅读"} posts={moduleDiscovery.random} limit={item.collapseAfter||appearance.article.randomCount||4} random preview={design}/>}
   {item.id==="center-post-nav" && (navigation.prev || navigation.next) && (
    <IslandArticleNav
     client:load
@@ -238,152 +255,17 @@ const showUpdatedDate = updatedDay && updatedDay !== article.published
    />
   )}
 
-  {item.id==="center-post-comments" && <IslandComments
-   client:load
+  {item.id==="center-post-comments" && <ManagedComments
+   theme="island-journal"
+   settings={appearance.extras.comments}
    pageKey={`post:${article.slug}`}
    pageTitle={article.title}
-   enabled={appearance.extras.comments.enable}
-   requireModeration={appearance.extras.comments.requireModeration}
+   designPreview={design}
   />}
   </div>
   ))}
  </IslandJournalLayout>
-) : (
-<MainGridLayout headings={headings} title={article.title} description={article.description} ogImage={displayCover || `/og/${article.slug}.svg`} postCategory={article.category} page="post" setOGTypeArticle={true}>
- {css && <style slot="head" is:inline data-swup-optional="expressive-code" set:html={css} />}
- {packs.map(({ pack, css: packCss }) => <style slot="head" is:inline data-swup-optional={pack} set:html={packCss} />)}
- {scripts.map((js) => <script type="module" is:inline data-swup-optional="expressive-code-js" set:html={js} />)}
- <Card color="var(--card-bg)" radius="l" class="post-card px-6 md:px-9 py-6 w-full">
-  <article data-revision={article.revision}>
-   <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--on-surface-variant)]">
-     <span>📝 {words} 字符</span>
-     <span>⏱ 预计阅读 {readMinutes} 分钟</span>
-    </div>
-    <div class="flex items-center gap-2">
-     {appearance.extras.comments.enable && (
-      <a
-       href="#native-comments"
-       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition no-underline"
-      >
-       💬 直达评论
-      </a>
-     )}
-     {appearance.article.shareEnable&&!activeAppearancePreview()&&<ChatPublicShareLink kind="article" title={article.title} url={Astro.url.pathname}/> }
-     {appearance.article.shareEnable && (
-      <button
-       id="copy-post-link"
-       data-visit-event={design?undefined:"copy_post_link"}
-       type="button"
-       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] text-[var(--on-surface-variant)] transition cursor-pointer"
-      >
-       🔗 复制文章链接
-      </button>
-     )}
-    </div>
-   </div>
-   <h1 class="text-3xl font-bold mb-3 flex items-center gap-2.5">
-    <span class="inline-block w-1 h-7 rounded-full bg-[var(--primary)] shrink-0"></span>
-    <span class="min-w-0 break-words">{article.title}</span>
-   </h1>
-   <div class="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-sm text-[var(--on-surface-variant)]">
-    <span>发布 <time datetime={article.published}>{article.published}</time></span>
-    {showUpdatedDate && <span>更新 <time datetime={article.updated}>{updatedDay}</time></span>}
-    {article.category && <span class="min-w-0 break-words">{article.category}</span>}
-    <ArticleVisitLabel metrics={visitMetrics} compact/>
-    {article.tags.length > 0 && <span class="min-w-0 break-words">{article.tags.join(" / ")}</span>}
-   </div>
-   {showOutdatedNotice && (
-    <div class="mb-6 px-4 py-3 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)] border-l-4 border-[var(--primary)] text-sm text-[var(--on-surface-variant)]">
-     提示：本文最后更新于 {daysSinceUpdate} 天前，部分技术细节或链接可能已发生变化，请结合最新文档参考阅读。
-    </div>
-   )}
-   {displayCover && (
-    <div class="mb-6 overflow-hidden rounded-[var(--shape-corner-m)] border border-black/10 dark:border-white/10">
-     <img src={displayCover} alt={article.title} loading="eager" referrerpolicy="no-referrer" class="w-full max-h-[420px] object-cover block" />
-    </div>
-   )}
-   <Markdown class="mb-6" indexable={false}><div set:html={html} /></Markdown>
 
-   {appearance.article.licenseEnable && (
-    <div class="mt-8 p-4 rounded-[var(--shape-corner-m)] bg-[var(--license-block-bg)] border border-[var(--outline-variant)]/40 text-xs text-[var(--on-surface-variant)] flex flex-col gap-1.5">
-     <div class="font-semibold text-[var(--on-surface)] text-sm">{article.title}</div>
-     <div class="flex flex-wrap gap-x-5 gap-y-1">
-      <span>作者：{authorName}</span>
-      <span>发布时间：{article.published}</span>
-      <span>
-       许可协议：
-       <a href={appearance.article.licenseUrl} target="_blank" rel="noopener noreferrer" class="text-[var(--primary)] underline">
-        {appearance.article.licenseName}
-       </a>
-      </span>
-     </div>
-    </div>
-   )}
 
-   {appearance.article.discoveryEnable && (relatedPosts.length > 0 || randomPosts.length > 0) && (
-    <div class="mt-8 pt-6 border-t border-[var(--outline-variant)]/40 grid grid-cols-1 md:grid-cols-2 gap-4">
-     {relatedPosts.length > 0 && (
-      <div class="p-4 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)]/70">
-       <div class="text-sm font-bold mb-2.5 text-[var(--on-surface)]">相关推荐</div>
-       <ul class="flex flex-col gap-2 text-sm">
-        {relatedPosts.map((p) => (
-         <li>
-          <a href={`/posts/${p.slug}/`} class="text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition line-clamp-1">
-           {p.title}
-          </a>
-         </li>
-        ))}
-       </ul>
-      </div>
-     )}
-     {randomPosts.length > 0 && (
-      <div class="p-4 rounded-[var(--shape-corner-m)] bg-[var(--surface-container-low)]/70">
-       <div class="text-sm font-bold mb-2.5 text-[var(--on-surface)]">随便看看</div>
-       <ul class="flex flex-col gap-2 text-sm">
-        {randomPosts.map((p) => (
-         <li>
-          <a href={`/posts/${p.slug}/`} class="text-[var(--on-surface-variant)] hover:text-[var(--primary)] transition line-clamp-1">
-           {p.title}
-          </a>
-         </li>
-        ))}
-       </ul>
-      </div>
-     )}
-    </div>
-   )}
-  </article>
- </Card>
- {(navigation.next || navigation.prev) && (
-  <nav aria-label="文章导航" class="reader-post-nav mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-   {navigation.next && (
-    <Card href={navigation.next.url} color="var(--card-bg)" radius="l" class="reader-post-nav__link min-w-0 p-4 !flex items-center gap-3">
-     <span class="reader-post-nav__arrow text-[var(--primary)] shrink-0 text-xl" aria-hidden="true">←</span>
-     <span class="flex flex-col min-w-0 gap-1">
-      <span class="text-xs text-[var(--on-surface-variant)]">上一篇</span>
-      <span class="font-semibold text-sm break-words">{navigation.next.title}</span>
-     </span>
-    </Card>
-   )}
-   {navigation.prev && (
-    <Card href={navigation.prev.url} color="var(--card-bg)" radius="l" class="reader-post-nav__link reader-post-nav__next sm:col-start-2 min-w-0 p-4 !flex items-center justify-end gap-3">
-     <span class="flex flex-col min-w-0 gap-1 text-right">
-      <span class="text-xs text-[var(--on-surface-variant)]">下一篇</span>
-      <span class="font-semibold text-sm break-words">{navigation.prev.title}</span>
-     </span>
-     <span class="reader-post-nav__arrow text-[var(--primary)] shrink-0 text-xl" aria-hidden="true">→</span>
-    </Card>
-   )}
-  </nav>
- )}
- <NativeComments
-  pageKey={`post:${article.slug}`}
-  pageTitle={article.title}
-  heading="文章评论"
-  enabled={appearance.extras.comments.enable}
-  requireModeration={appearance.extras.comments.requireModeration}
-  designPreview={design}
- />
-</MainGridLayout>
-)}
+
+

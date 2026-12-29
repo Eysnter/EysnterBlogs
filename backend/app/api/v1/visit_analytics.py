@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from typing import Literal
 from app.api.deps import get_current_active_superuser
 from app.core.database import get_db
-from app.schemas.visit_analytics import VisitEvent, VisitSettings, VisitSettingsUpdate, VisitPublic, VisitSummary, VisitSite, VisitSiteCreate, VisitSiteUpdate, VisitPublicArticles
+from app.schemas.visit_analytics import VisitEvent, VisitAdminSettings, VisitSettings, VisitSettingsUpdate, VisitPublic, VisitSummary, VisitSite, VisitSiteCreate, VisitSiteUpdate, VisitPublicArticles
 from app.schemas.visit_analytics_advanced import AdvancedVisitPacket
 from app.services import visit_analytics as service
 
@@ -55,13 +55,13 @@ def update_site(site_id:int,values:VisitSiteUpdate,response:Response,db:Session=
     except LookupError:raise HTTPException(404,"Site not found")
     except ValueError:raise HTTPException(422,"Invalid site settings")
 
-@router.get("/settings",response_model=VisitSettings,dependencies=[Depends(get_current_active_superuser)])
+@router.get("/settings",response_model=VisitAdminSettings,dependencies=[Depends(get_current_active_superuser)])
 def get_settings(response:Response,siteId:int=Query(1,ge=1),db:Session=Depends(get_db)):
     response.headers.update(NO_STORE)
     require_site(db,siteId)
     return service.read_settings(db,site_id=siteId)
 
-@router.patch("/settings",response_model=VisitSettings,dependencies=[Depends(get_current_active_superuser)])
+@router.patch("/settings",response_model=VisitAdminSettings,dependencies=[Depends(get_current_active_superuser)])
 def set_settings(values:VisitSettingsUpdate,response:Response,siteId:int=Query(1,ge=1),db:Session=Depends(get_db)):
     response.headers.update(NO_STORE)
     require_site(db,siteId)

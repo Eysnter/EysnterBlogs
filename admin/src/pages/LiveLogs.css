@@ -210,3 +210,17 @@
   color: var(--danger, #ef4444);
   font-size: 0.9rem;
 }
+
+/* Constrain the page while allowing the long access log table itself to scroll. */
+.live-logs-page{width:100%;min-width:0}
+.live-logs-page .ll-table-card{min-width:0;max-width:100%;overflow:hidden}
+.live-logs-page .ll-table-body{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.live-logs-page .ll-error{flex-wrap:wrap}
+.ll-table-hint{display:none}
+@media(max-width:540px){
+ .live-logs-page .wc-page-header{padding-right:0;min-width:0}
+ .live-logs-page .wc-page-heading{margin-inline:0;max-width:100%}
+ .live-logs-page .ll-actions{gap:.5rem;flex-wrap:wrap;justify-content:flex-start}
+ .live-logs-page .ll-table-body{padding:.35rem}
+ .ll-table-hint{display:block;margin:.4rem .65rem .2rem;color:var(--text-secondary);font-size:.73rem}
+}

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {commentAuthHeaders} from '../src/utils/comment-auth-proxy.ts';
+const token='Bearer eychat_'+'a'.repeat(43);
+const request=(url,origin,host,site='same-origin',authorization=token)=>new Request(url,{headers:{...(origin?{Origin:origin}:{}),...(host?{Host:host}:{}),'Sec-Fetch-Site':site,...(authorization?{Authorization:authorization}:{})}});
+const check=(url,origin,host,expected,site='same-origin',configured='https://blog.eysnter.cn')=>{
+ const result=commentAuthHeaders(request(url,origin,host,site),true,configured);
+ if(expected===200)assert.equal(result.Authorization,token);
+ else assert.equal(result.status,expected);
+};
+check('http://localhost:13471/api/comments','http://127.0.0.1:13471','127.0.0.1:13471',200);
+check('http://127.0.0.1:13471/api/comments','http://localhost:13471','localhost:13471',200);
+check('http://localhost:3000/api/comments','https://blog.eysnter.cn','blog.eysnter.cn',200);
+check('http://localhost:3000/api/comments','https://custom.example.invalid','custom.example.invalid',200,'same-origin','https://custom.example.invalid');
+check('http://localhost:3000/api/comments','https://evil.invalid','evil.invalid',403);
+check('http://localhost:3000/api/comments','https://blog.eysnter.cn','evil.invalid',403);
+check('http://localhost:13471/api/comments','http://127.0.0.1:13470','127.0.0.1:13470',403);
+check('http://localhost:13471/api/comments','http://127.0.0.1:13471','127.0.0.1:13471',403,'cross-site');
+check('http://localhost:13471/api/comments','http://127.0.0.1:13471','127.0.0.1:13471',403,'same-site');
+assert.equal(commentAuthHeaders(request('http://localhost:13471/api/comments',null,null,'same-origin','Bearer admin-jwt'),true).status,401);
+assert.deepEqual(commentAuthHeaders(request('http://localhost:13471/api/comments',null,null,'same-origin','')),{}); 
+console.log('PASS native comment proxy exact origins 127/localhost, configured TLS, cross-site, token allowlist, anonymous untouched');

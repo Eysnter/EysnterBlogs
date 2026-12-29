@@ -148,8 +148,8 @@ export function centerCardMinHeightCss(raw: unknown,scope:string,visibleInstance
  for(const {id,scope:cardScope} of CENTER_CARD_CATALOG){
   if(scope!==cardScope)continue;
   const selector='#swup-container [data-center-card="'+id+'"]';
-  const value=heights[id];if(value)rules.push(selector+'{min-height:'+value+'px;box-sizing:border-box}');
-  for(const key of visibleInstances){const x=parseCenterCardInstanceId(key);const n=x&&x.base===id?heights[x.id]:undefined;if(n)rules.push(selector+'[data-center-card-instance="'+x!.id+'"]{min-height:'+n+'px;box-sizing:border-box}');}
+  const value=heights[id];if(value)rules.push(selector+'{--widget-min-height:'+value+'px;min-height:var(--widget-min-height);box-sizing:border-box}');
+  for(const key of visibleInstances){const x=parseCenterCardInstanceId(key);const n=x&&x.base===id?heights[x.id]:undefined;if(n)rules.push(selector+'[data-center-card-instance="'+x!.id+'"]{--widget-min-height:'+n+'px;min-height:var(--widget-min-height);box-sizing:border-box}');}
  }
  return rules.join("\n");
 }

@@ -67,6 +67,20 @@ async def update_settings(request:Request,db:Session=Depends(get_db),_admin=Depe
         raise HTTPException(status_code=400,detail=detail if detail in safe else "invalid_matrix_configuration") from None
 
 
+class MatrixPause(BaseModel):
+    model_config=ConfigDict(extra="forbid",strict=True)
+    paused:bool
+
+
+@router.put("/admin/matrix/pause")
+async def pause_bridge(payload:MatrixPause,db:Session=Depends(get_db),_admin=Depends(get_current_active_superuser)):
+    try:
+        async with matrix.worker_lock:
+            return matrix.set_paused(db,payload.paused)
+    except ValueError:
+        raise HTTPException(400,"enable_requires_credentials_allowed_host_and_public_room") from None
+
+
 class AccountConnect(BaseModel):
     model_config=ConfigDict(extra="forbid",strict=True)
     matrix_id:str=Field(max_length=255)

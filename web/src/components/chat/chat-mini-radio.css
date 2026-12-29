@@ -1,0 +1,25 @@
+/* The mini surface lives in the conversation's normal flex flow, not above the composer. */
+.ec-radio-mini-host{width:100%;min-width:0;flex:0 0 auto;position:relative}
+.ec-radio-mini-host:empty{display:none}
+.ec-mini-radio{display:grid;gap:5px;padding:7px 12px;background:color-mix(in srgb,var(--chat-accent-soft,#e3f1eb) 44%,var(--chat-surface,#fff));border-block:1px solid var(--chat-line,#dce8e2);color:var(--chat-text,#263934);font-size:12px;min-width:0}
+.ec-mini-radio *{box-sizing:border-box;min-width:0}
+.ec-mini-radio-main{display:flex;align-items:center;gap:9px}
+.ec-mini-radio-disc{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:repeating-radial-gradient(circle,var(--chat-accent-soft,#e3f1eb) 0 3px,var(--chat-line,#dce8e2) 4px 5px);display:grid;place-items:center;color:var(--chat-accent,#397961);border:1px solid var(--chat-line,#dce8e2)}
+.ec-mini-radio[data-playing=true] .ec-mini-radio-disc{animation:chat-radio-spin 12s linear infinite}
+.ec-mini-radio-label{flex:1;display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;min-height:34px;overflow:hidden}
+.ec-mini-radio-label>span{display:flex;align-items:center;gap:5px}
+.ec-mini-radio-label strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:700}
+.ec-mini-radio-label small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:var(--chat-muted,#72847d)}
+.ec-mini-radio-mode{flex:none;white-space:nowrap;border-radius:8px;padding:1px 4px;font-size:10px;font-weight:600;color:var(--chat-accent,#397961);background:var(--chat-accent-soft,#e3f1eb)}
+.ec-mini-radio-controls{display:flex;align-items:center;gap:4px;flex:none}
+.ec-mini-radio-controls button{display:grid;place-items:center;padding:0;width:34px;height:34px;border-radius:9px;border:1px solid var(--chat-line,#dce8e2);background:var(--chat-surface,#fff);color:var(--chat-text,#263934);cursor:pointer}
+.ec-mini-radio-controls button.ec-mini-radio-play{background:var(--chat-accent,#397961);color:var(--chat-surface,#fff);border-color:transparent}
+.ec-mini-radio-controls button:disabled{opacity:.45;cursor:not-allowed}
+.ec-mini-radio-controls button:hover:not(:disabled){border-color:var(--chat-accent,#397961)}
+.ec-mini-radio button:focus-visible{outline:2px solid var(--chat-accent,#397961);outline-offset:2px}
+.ec-mini-radio-progress{display:flex;align-items:center;gap:8px}
+.ec-mini-radio-progress>span{height:4px;flex:1;background:var(--chat-line,#dce8e2);border-radius:99px;overflow:hidden}
+.ec-mini-radio-progress i{height:100%;display:block;background:var(--chat-accent,#397961);border-radius:99px}
+.ec-mini-radio-progress small{font:10px system-ui;color:var(--chat-muted,#72847d);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:480px){.ec-mini-radio{padding:6px 8px}.ec-mini-radio-main{gap:6px}.ec-mini-radio-controls{gap:3px}.ec-mini-radio-controls button{width:36px;height:36px}.ec-mini-radio-disc{width:31px;height:31px;flex-basis:31px}}
+@media(prefers-reduced-motion:reduce){.ec-mini-radio[data-playing=true] .ec-mini-radio-disc{animation:none}}

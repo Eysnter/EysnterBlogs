@@ -6,10 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- 主题防闪烁：渲染前恢复用户选择的主题（浅色为默认）与色相 -->
     <script>
+      // Paper Island is the only active admin shell. Set it before reading any cache.
+      document.documentElement.dataset.adminStyle = 'paper-island';
       try {
         var adminStyle = JSON.parse(localStorage.getItem('eysnter-admin-ui-style-v1') || '{}');
-        document.documentElement.dataset.adminMode = 'cozy';
-        document.documentElement.dataset.adminStyle = adminStyle.layoutMode === 'paper-island' ? 'paper-island' : 'cozy';
+
+
         document.documentElement.dataset.adminBgMode = adminStyle.bgMode === 'custom' || adminStyle.bgMode === 'gradient' ? adminStyle.bgMode : 'default';
         if (localStorage.getItem('witchcat-theme') === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark');

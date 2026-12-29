@@ -19,7 +19,7 @@ async function publicArticleCard(row: MDFile): Promise<PublicCard> {
 }
 
 /** Authenticated, lazy-paged selection; never transfers raw article IDs/content into the preview frame. */
-export default function ArticleCardInstancePicker({ selected, onSelect }: {selected?:string|null; onSelect:(id:CenterCardInstanceId)=>void}) {
+export default function ArticleCardInstancePicker({ selected, multiSelected=null, onSelect }: {selected?:string|null; multiSelected?:readonly string[]|null; onSelect:(id:CenterCardInstanceId)=>void}) {
   const [open,setOpen] = useState(false);
   const [query,setQuery] = useState('');
   const [search,setSearch] = useState('');
@@ -42,7 +42,7 @@ export default function ArticleCardInstancePicker({ selected, onSelect }: {selec
     return () => controller.abort();
   },[open,page,search,reload]);
   return <details className="wbg-presets" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>选择单篇公开文章</summary>
+    <summary>{multiSelected===null?'选择单篇公开文章':'多选公开文章'}</summary>
     {open&&<>
       <p className="wbg-note">可选择预览外的文章，保存后会在该文章真实卡片生效。</p>
       <form className="wbg-select-field" onSubmit={e=>{e.preventDefault();setPage(0);setSearch(query.trim());setReload(n=>n+1);}}>
@@ -52,7 +52,7 @@ export default function ArticleCardInstancePicker({ selected, onSelect }: {selec
       </form>
       {loading?<p role="status" className="wbg-note">加载中…</p>:error?<p className="wbg-note">读取失败。<button type="button" className="wbg-reset-btn" onClick={()=>setReload(n=>n+1)}>重试</button></p>:<>
         <ul style={{listStyle:'none',padding:0,display:'grid',gap:5,maxHeight:210,overflowY:'auto'}}>
-          {rows.map(row=><li key={row.id}><button className="wbg-upload-btn" type="button" aria-pressed={selected===row.id} style={{textAlign:'left',width:'100%',fontWeight:selected===row.id?700:400}} onClick={()=>onSelect(row.id)}>{selected===row.id?'✓ ':''}{row.title}</button></li>)}
+          {rows.map(row=><li key={row.id}><button className="wbg-upload-btn" type="button" aria-pressed={multiSelected?.includes(row.id)??selected===row.id} style={{textAlign:'left',width:'100%',fontWeight:(multiSelected?.includes(row.id)??selected===row.id)?700:400}} onClick={()=>onSelect(row.id)}>{(multiSelected?.includes(row.id)??selected===row.id)?'✓ ':''}{row.title}</button></li>)}
         </ul>
         {!rows.length&&<p className="wbg-note">此页没有可选的公开文章。</p>}
         <div className="wbg-modes"><button type="button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>上一页</button><span className="wbg-note">{page+1} / {Math.max(1,Math.ceil(total/PAGE_SIZE))}</span><button type="button" disabled={(page+1)*PAGE_SIZE>=total} onClick={()=>setPage(p=>p+1)}>下一页</button></div>

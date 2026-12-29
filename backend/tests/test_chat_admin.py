@@ -123,6 +123,32 @@ class ChatAdminTest(unittest.TestCase):
         self.assertEqual(self.call("DELETE","/rooms/1").status_code,409)
         self.assertEqual(self.call("GET","/messages").json()["total"],2)
 
+    def test_registered_and_external_identity_management_and_guest_disconnect(self):
+        with self.Session.begin() as db:
+            now=datetime.utcnow()+timedelta(days=1)
+            db.add(ChatIdentity(id=3,public_id=str(uuid4()),nickname="Member",role="member",source="local",token_hash="c"*64,expires_at=now))
+            db.add(ChatIdentity(id=4,public_id=str(uuid4()),nickname="External",role="matrix",source="matrix",token_hash="d"*64,expires_at=now))
+        for role,identity in (("member",3),("matrix",4),("guest",1),("admin",2)):
+            result=self.call("GET","/identities",params={"role":role})
+            self.assertEqual(result.status_code,200)
+            self.assertEqual([i["id"] for i in result.json()["items"]],[identity])
+            self.assertNotIn("token_hash",result.text)
+            self.assertNotIn("username",result.text)
+        self.assertEqual(self.call("GET","/identities",params={"role":"superuser"}).status_code,422)
+        with patch.object(chat_hub,"disconnect_guests",new_callable=AsyncMock,create=True) as guests:
+            self.assertEqual(self.call("PATCH","/settings",json={"allow_guest_read":False}).status_code,200)
+            guests.assert_awaited_once()
+            self.close_room.assert_not_awaited()
+        for target in (3,4):
+            payload={"identity_id":target,"room_id":1,"kind":"ban","reason":"fixture","duration_minutes":60}
+            result=self.call("POST","/restrictions",json=payload)
+            self.assertEqual(result.status_code,201,result.text)
+            self.kick.assert_awaited_with(target,room_id=1)
+        self.assertEqual(self.call("POST","/restrictions",json={"identity_id":2,"kind":"mute","reason":"fixture"}).status_code,403)
+        self.assertEqual(self.call("POST","/restrictions",json={"identity_id":3,"kind":"mute","reason":"fixture","role":"admin"}).status_code,422)
+        self.assertEqual(self.call("PATCH","/settings",json={"enabled":False}).status_code,200)
+        self.close_room.assert_awaited_with(1)
+
     def test_search_pagination_pin_retract_and_broadcast(self):
         self.assertEqual(self.call("GET","/messages",params={"page":1,"size":1}).json()["items"][0]["id"],2)
         found=self.call("GET","/messages",params={"q":"searchable"}).json()
@@ -203,3 +229,44 @@ class ChatAdminTest(unittest.TestCase):
             self.assertLessEqual(identity.expires_at,datetime.utcnow()+timedelta(minutes=30))
             self.assertNotEqual(identity.token_hash,result["token"])
             check_chat_access(db,identity,db.get(ChatRoom,1),write=True)
+
+# A live FastAPI TestClient WebSocket pair checks the actual hub, not a mock.
+from tests.test_chat_core import fixture,login,headers,url,ORIGIN
+import pytest
+from starlette.websockets import WebSocketDisconnect
+
+def test_guest_read_setting_disconnects_only_guest_websocket(fixture):
+    c,e=fixture
+    c.app.include_router(chat_admin.router,prefix=BASE)
+    c.app.dependency_overrides[chat_admin.require_chat_manager]=lambda:object()
+    guest=login(c)
+    result=c.post(url("/account/register"),json={"username":"fixture_member","password":"LongPass123!","nickname":"Member"})
+    assert result.status_code==200,result.text
+    member=result.json()
+    with c.websocket_connect(url("/ws"),headers={"origin":ORIGIN}) as gw:
+        gw.send_json({"type":"auth","token":guest["token"],"room_id":1})
+        assert gw.receive_json()["type"]=="ready"
+        assert gw.receive_json()["type"]=="presence"
+        with c.websocket_connect(url("/ws"),headers={"origin":ORIGIN}) as mw:
+            mw.send_json({"type":"auth","token":member["token"],"room_id":1})
+            assert mw.receive_json()["type"]=="ready"
+            assert mw.receive_json()["type"]=="presence"
+            assert gw.receive_json()["type"]=="presence"
+            assert c.patch(BASE+"/settings",json={"allow_guest_read":False,"allow_guest_write":False}).status_code==200
+            # A policy close is authoritative; queued settings may legally be
+            # discarded rather than delay disconnection on a slow guest.
+            with pytest.raises(WebSocketDisconnect) as dropped:
+                first=gw.receive_json();assert first["type"]=="settings"
+                gw.receive_json()
+            assert dropped.value.code==4403
+            changed=mw.receive_json()
+            assert changed["type"]=="settings"
+            assert changed["settings"]["allow_guest_read"] is False
+            assert changed["settings"]["allow_guest_write"] is False
+            assert mw.receive_json()["type"]=="presence"
+            mw.send_json({"type":"ping"})
+            assert mw.receive_json()["type"]=="pong"
+            msg=c.post(url("/rooms/1/messages"),headers=headers(member),json={"client_id":str(uuid4()),"text":"member remains connected"})
+            assert msg.status_code==200,msg.text
+            assert mw.receive_json()["type"]=="message"
+            assert c.get(url("/rooms/1/messages"),headers=headers(guest)).status_code==403

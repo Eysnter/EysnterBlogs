@@ -1,22 +1,26 @@
 """Allowlisted public REST and first-frame authenticated WebSocket."""
 from __future__ import annotations
-import asyncio, json
-from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect, UploadFile, File, Form, Query
+import asyncio, json, threading
+from fastapi import APIRouter, Depends, Request, Response, WebSocket, WebSocketDisconnect, UploadFile, File, Form, Query
 from fastapi.responses import FileResponse
 from fastapi.routing import APIRoute
 from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, StrictBool
+from app.services import chat_members
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.schemas.chat import ChatSessionCreate, ChatMessageCreate, ChatReportCreate, ChatReactionCreate, ChatMessageEdit, ChatReadUpdate, ChatToggle, ChatPollVoteInput
-from app.services import chat_extensions as ext
+from app.schemas.chat import ChatSessionCreate, ChatMessageCreate, ChatReportCreate, ChatReactionCreate, ChatMessageEdit, ChatReadUpdate, ChatToggle, ChatPollVoteInput, ChatAccountRegister, ChatAccountLogin, ChatWalineExchange, ChatGuestChallengeInput, ChatGuestVerifyInput, ChatLegacyMigration
+from app.services import chat_extensions as ext, chat_account as account, chat_waline, chat_guest
+from app.services.chat_service import _token
 from app.services.chat_media import MAX_MEDIA_BYTES
-from app.models.chat import ChatAttachment, ChatMessage
+from app.models.chat import ChatAttachment, ChatMessage, ChatIdentity
+from app.models.chat_guest import ChatVerifiedGuest
 from app.services.chat_service import serialize_message
 from app.services.chat_service import (
     ChatError, allowed_origins, authenticate_identity, get_settings, serialize_settings,
     get_room, serialize_identity, check_chat_access, create_session, list_rooms,
-    history, post_message, retract_message, report_message, store_attachment,
+    history, message_context, post_message, retract_message, report_message, store_attachment,
     readable_attachment, react_message, reaction_summary, chat_hub, rate_limit,
     MAX_IMAGE_BYTES, iso, utcnow,
 )
@@ -65,13 +69,124 @@ def session(payload:ChatSessionCreate,request:Request,db:Session=Depends(get_db)
     peer=request.client.host if request.client else "proxy"
     return create_session(db,payload,bearer_token(request.headers.get("authorization")),peer)
 
+def account_response(response):
+    response.headers["Cache-Control"]="private, no-store"
+
+@http.get("/guest/avatars/{identity_id}")
+def guest_avatar(identity_id:int,db:Session=Depends(get_db)):
+    identity=db.get(ChatIdentity,identity_id)
+    mapping=db.query(ChatVerifiedGuest).filter_by(identity_id=identity_id).first()
+    if not identity or not identity.is_active or identity.role not in ("guest","member") or identity.avatar_url!=f"/api/chat/guest/avatars/{identity_id}" or not mapping or not mapping.avatar_blob:
+        raise ChatError("avatar_not_found","头像不存在",404)
+    return Response(content=mapping.avatar_blob,media_type="image/webp",headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"})
+
+@http.get("/guest/config")
+def guest_config(response:Response):
+    account_response(response)
+    return chat_guest.public_config()
+
+@http.post("/guest/challenge")
+def guest_challenge(payload:ChatGuestChallengeInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    if not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    return chat_guest.challenge(db,payload.email,request.client.host if request.client else "proxy")
+
+def guest_cookie(response,request,token=None):
+    secure=str(request.headers.get("origin") or "").startswith("https://")
+    if token:
+        response.set_cookie(chat_guest.COOKIE,token,max_age=86400*chat_guest.DEVICE_DAYS,path="/api/chat/guest",httponly=True,secure=secure,samesite="strict")
+    else:response.delete_cookie(chat_guest.COOKIE,path="/api/chat/guest",httponly=True,secure=secure,samesite="strict")
+
+@http.post("/guest/verify")
+async def guest_verify(payload:ChatGuestVerifyInput,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    if not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    legacy=bearer_token(request.headers.get("authorization"))
+    result,token=await asyncio.to_thread(chat_guest.verify,db,payload,request.client.host if request.client else "proxy",legacy)
+    guest_cookie(response,request,token)
+    if legacy:await chat_hub.disconnect_session(_token(legacy))
+    from app.models.chat_members import ChatRoomParticipant
+    from app.services.chat_profile import profile_data
+    from app.api.v1.chat_profile import profile_room_allowed
+    identity=db.get(ChatIdentity,result["identity"]["id"])
+    rooms=[rid for (rid,) in db.query(ChatRoomParticipant.room_id).filter_by(identity_id=identity.id,listed=True) if profile_room_allowed(db,identity,rid)]
+    public=profile_data(db,identity);public.pop("identity",None)
+    await chat_hub.update_profile(result["identity"],public,rooms)
+    return result
+
+@http.post("/guest/refresh")
+def guest_refresh(request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    if not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    return chat_guest.refresh(db,request.cookies.get(chat_guest.COOKIE),request.client.host if request.client else "proxy")
+
+@http.post("/guest/logout")
+async def guest_logout(request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    if not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    token=bearer_token(request.headers.get("authorization"))
+    tokens,clear_cookie=chat_guest.logout(db,request.cookies.get(chat_guest.COOKIE),token)
+    for access in tokens:await chat_hub.disconnect_session(access)
+    if clear_cookie:guest_cookie(response,request)
+    return {"ok":True,"cleared_device_cookie":clear_cookie}
+
+@http.post("/account/legacy/migrate")
+async def legacy_migrate(payload:ChatLegacyMigration,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    if not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    result,tokens=await asyncio.to_thread(account.migrate_to_waline,db,payload,request.client.host if request.client else "proxy")
+    for token in tokens:await chat_hub.disconnect_session(token)
+    return result
+
+@http.post("/account/register")
+def account_register(payload:ChatAccountRegister,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    return account.register(db,payload,request.client.host if request.client else "proxy")
+
+@http.post("/account/login")
+def account_login(payload:ChatAccountLogin,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    return account.login(db,payload,request.client.host if request.client else "proxy")
+
+@http.get("/account/waline/config")
+def waline_config(response:Response):
+    account_response(response)
+    return chat_waline.public_config()
+
+@http.post("/account/waline")
+async def account_waline(payload:ChatWalineExchange,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    guest_token=bearer_token(request.headers.get("authorization"))
+    if guest_token and not request.headers.get("origin"):raise ChatError("forbidden_origin","请求来源不受信任",403)
+    revoked=[]
+    result=await asyncio.to_thread(chat_waline.exchange,db,payload,request.client.host if request.client else "proxy",guest_token,revoked)
+    if result.get("guest_upgraded"):
+        guest_cookie(response,request)
+        for token_hash in revoked:await chat_hub.disconnect_session(token_hash)
+    return result
+
+@http.get("/account/me")
+def account_me(request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    return account.me(db,bearer_token(request.headers.get("authorization")))
+
+@http.post("/account/logout")
+async def account_logout(request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    hashed=account.logout(db,bearer_token(request.headers.get("authorization")))
+    await chat_hub.disconnect_session(hashed)
+    return {"ok":True}
+
 @http.get("/rooms/{room_id}/messages")
-def messages(room_id:int,request:Request,before:int|None=Query(None,gt=0),limit:int=Query(50,ge=1,le=100),q:str|None=Query(None,max_length=100),db:Session=Depends(get_db)):
-    return history(db,actor(db,request,False),get_room(db,room_id),before,limit,q)
+def messages(room_id:int,request:Request,response:Response,before:int|None=Query(None,gt=0),limit:int=Query(50,ge=1,le=100),q:str|None=Query(None,max_length=100),nickname:str|None=Query(None,max_length=40),start_date:str|None=Query(None,max_length=10),end_date:str|None=Query(None,max_length=10),db:Session=Depends(get_db)):
+    account_response(response)
+    return history(db,actor(db,request,False),get_room(db,room_id),before,limit,q,nickname=nickname,start_date=start_date,end_date=end_date)
 
 @http.post("/rooms/{room_id}/messages")
 async def send_message(room_id:int,payload:ChatMessageCreate,request:Request,db:Session=Depends(get_db)):
-    message,created=post_message(db,actor(db,request),get_room(db,room_id),payload)
+    identity=actor(db,request);room=get_room(db,room_id)
+    message,created=post_message(db,identity,room,payload)
+    if created:chat_members.touch_participant(db,room,identity)
     if created:await chat_hub.broadcast(room_id,{"type":"message","message":message})
     return message
 
@@ -93,18 +208,50 @@ def report(room_id:int,payload:ChatReportCreate,request:Request,db:Session=Depen
     return report_message(db,actor(db,request),get_room(db,room_id),payload)
 
 @http.get("/rooms/{room_id}/presence")
-def presence(room_id:int,request:Request,db:Session=Depends(get_db)):
+def presence(room_id:int,request:Request,response:Response,db:Session=Depends(get_db)):
     identity=actor(db,request,False)
     check_chat_access(db,identity,get_room(db,room_id))
+    response.headers["Cache-Control"]="private, no-store"
     return chat_hub.presence(room_id)
 
+class DirectoryPreference(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    listed:StrictBool
+    public_listed:StrictBool|None=None
+
+@http.get("/rooms/{room_id}/members")
+def members(room_id:int,request:Request,response:Response,after:int|None=Query(None,gt=0),limit:int=Query(30,ge=1,le=100),q:str|None=Query(None,max_length=40),db:Session=Depends(get_db)):
+    identity=actor(db,request,False);room=get_room(db,room_id)
+    if identity:rate_limit(f"member-list:{identity.id}",90,60)
+    else:rate_limit(f"public-member-list:{request.client.host if request.client else 'unknown'}",120,60)
+    response.headers["Cache-Control"]="private, no-store"
+    return chat_members.member_page(db,identity,room,{i["id"] for i in chat_hub.presence(room_id)["items"]},after,limit,q)
+
+@http.patch("/rooms/{room_id}/members/me")
+async def membership(room_id:int,payload:DirectoryPreference,request:Request,response:Response,db:Session=Depends(get_db)):
+    identity=actor(db,request);room=get_room(db,room_id)
+    rate_limit(f"member-directory:{identity.id}",12,60)
+    response.headers["Cache-Control"]="private, no-store"
+    result=chat_members.set_listed(db,identity,room,payload.listed,payload.public_listed)
+    await chat_hub.broadcast(room_id,{"type":"members_changed","room_id":room_id})
+    return result
+
+_UPLOAD_SLOTS=threading.BoundedSemaphore(4)
+
 @http.post("/attachments")
-async def upload(request:Request,room_id:int=Form(...,gt=0),file:UploadFile=File(...),kind:str=Form("image",max_length=20),db:Session=Depends(get_db)):
-    identity=actor(db,request)
+async def upload(request:Request,room_id:int=Form(...,gt=0),file:UploadFile=File(...),kind:str=Form("image",max_length=20),quality:str=Form("standard",max_length=12),db:Session=Depends(get_db)):
+    if not _UPLOAD_SLOTS.acquire(blocking=False):
+        await file.close()
+        raise ChatError("upload_busy","附件处理繁忙，请稍后重试",429)
     try:
         raw=await file.read(MAX_MEDIA_BYTES+1)
-        return store_attachment(db,identity,get_room(db,room_id),raw,file.filename,kind)
-    finally:await file.close()
+        from starlette.concurrency import run_in_threadpool
+        def persist():
+            return store_attachment(db,actor(db,request),get_room(db,room_id),raw,file.filename,kind,quality)
+        return await run_in_threadpool(persist)
+    finally:
+        _UPLOAD_SLOTS.release()
+        await file.close()
 
 @http.get("/attachments/{attachment_id}")
 def attachment(attachment_id:int,request:Request,db:Session=Depends(get_db)):
@@ -118,6 +265,18 @@ def attachment(attachment_id:int,request:Request,db:Session=Depends(get_db)):
 @http.get("/rooms/{room_id}/messages/{message_id}")
 def message_get(room_id:int,message_id:int,request:Request,db:Session=Depends(get_db)):
     return ext.single_message(db,actor(db,request,False),get_room(db,room_id),message_id)
+
+@http.get("/rooms/{room_id}/messages/{message_id}/context")
+def context_get(room_id:int,message_id:int,request:Request,response:Response,db:Session=Depends(get_db)):
+    account_response(response)
+    return message_context(db,actor(db,request,False),get_room(db,room_id),message_id)
+
+
+@http.get("/rooms/{room_id}/messages/{message_id}/activity")
+def message_activity_details(room_id:int,message_id:int,request:Request,response:Response,db:Session=Depends(get_db)):
+    from app.services.chat_message_activity import message_activity
+    account_response(response)
+    return message_activity(db,actor(db,request),get_room(db,room_id),message_id)
 
 @http.get("/rooms/{room_id}/messages/{message_id}/thread")
 def thread_get(room_id:int,message_id:int,request:Request,before:int|None=Query(None,gt=0),limit:int=Query(50,ge=1,le=100),db:Session=Depends(get_db)):
@@ -206,9 +365,10 @@ async def websocket_chat(socket:WebSocket,db:Session=Depends(get_db)):
         if first.get("type")!="auth" or not isinstance(first.get("token"),str):raise ChatError("auth_required","首帧必须验证聊天身份",401)
         token=first["token"];identity=authenticate_identity(db,token);room_id=room_number(first.get("room_id"))
         room=get_room(db,room_id);check_chat_access(db,identity,room)
+        chat_members.touch_participant(db,room,identity)
         details=serialize_identity(identity)
         db.rollback()
-        await chat_hub.connect(socket,details,room_id)
+        await chat_hub.connect(socket,details,room_id,_token(token) if details["role"] in {"member","guest"} else None)
         await chat_hub.send(socket,{"type":"ready","identity":details,"room_id":room_id})
         await chat_hub.broadcast_presence(room_id)
         while socket in chat_hub.peers:
@@ -220,6 +380,7 @@ async def websocket_chat(socket:WebSocket,db:Session=Depends(get_db)):
                 type_=body.get("type")
                 if type_=="subscribe":
                     next_room=room_number(body.get("room_id"));check_chat_access(db,identity,get_room(db,next_room));room_id=next_room
+                    chat_members.touch_participant(db,get_room(db,next_room),identity)
                     await chat_hub.subscribe(socket,room_id)
                     await chat_hub.send(socket,{"type":"ready","identity":serialize_identity(identity),"room_id":room_id})
                 else:
@@ -227,6 +388,7 @@ async def websocket_chat(socket:WebSocket,db:Session=Depends(get_db)):
                     if type_=="message":
                         payload=ChatMessageCreate.model_validate({k:v for k,v in body.items() if k!="type"})
                         message,created=post_message(db,identity,room,payload)
+                        if created:chat_members.touch_participant(db,room,identity)
                         if created:await chat_hub.broadcast(room_id,{"type":"message","message":message})
                         else:await chat_hub.send(socket,{"type":"message","message":message})
                     elif type_=="read":
@@ -239,6 +401,9 @@ async def websocket_chat(socket:WebSocket,db:Session=Depends(get_db)):
                         if not isinstance(body.get("active"),bool):raise ChatError("invalid_frame","输入状态不正确",422)
                         rate_limit(f"typing:{identity.id}",8,10)
                         await chat_hub.broadcast(room_id,{"type":"typing","room_id":room_id,"author":serialize_identity(identity),"active":body["active"]})
+                    elif type_=="poke":
+                        from app.services.chat_poke import handle_poke
+                        await handle_poke(db,socket,identity,room,body)
                     elif type_=="ping":await chat_hub.send(socket,{"type":"pong"})
                     elif type_=="reaction":
                         payload=ChatReactionCreate.model_validate({k:v for k,v in body.items() if k not in ("type","message_id")})
@@ -251,10 +416,12 @@ async def websocket_chat(socket:WebSocket,db:Session=Depends(get_db)):
                 db.rollback()
                 await chat_hub.send(socket,{"type":"error","code":exc.code,"message":exc.message,**({"client_id":client_id} if isinstance(client_id,str) else {})})
                 if exc.code in ("invalid_token","banned","room_closed","chat_disabled","guest_read_disabled"):
+                    await chat_hub.flush(socket)
                     await socket.close(code=4403);break
             finally:db.rollback()
     except ChatError as exc:
         await chat_hub.send(socket,{"type":"error","code":exc.code,"message":exc.message})
+        await chat_hub.flush(socket)
         try:await socket.close(code=4401 if exc.status==401 else 4403)
         except Exception:pass
     except (WebSocketDisconnect,asyncio.TimeoutError,RuntimeError,KeyError):

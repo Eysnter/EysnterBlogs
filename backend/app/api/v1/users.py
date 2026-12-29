@@ -98,7 +98,7 @@ def update_user(
 
     if current_user.id == user_id:
         user_update = _verified_self_profile_update(current_user, user_update)
-    return UserService.update_user(db, user_id, user_update)
+    return UserService.update_user(db, user_id, user_update, actor_id=current_user.id)
 
 
 @router.delete("/{user_id}")

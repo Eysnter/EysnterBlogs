@@ -1,3 +1,4 @@
+@import "./island-music-vinyl.css";
 /* Island Journal only: paper radio, vinyl shelf, and functional, tactile controls. */
 .ij-music-body,.ij-music-hero-body{display:grid;gap:10px;min-width:0}
 .ij-music-now{display:flex;align-items:center;gap:10px;min-width:0}

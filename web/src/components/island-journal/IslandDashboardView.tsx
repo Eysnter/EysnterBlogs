@@ -1,7 +1,10 @@
-import { widgetType } from "@utils/island-center-layout";
+import "./island-dashboard-responsive.css";
+import { isIslandWideNativeId, widgetType } from "@utils/island-center-layout";
 import React from "react";
 import { Button, Card, CountUp, NoData, Tag, Title, type ChartSeries } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import {IslandWideNativeWidget} from "./IslandWideNativeWidget";
+import type {IslandSidebarData} from "./types";
 import {IslandCenterAnalytics, IslandCenterTags, type CenterTag} from "./IslandCenterAnalytics";
 import {resolveIslandCenterItems,type IslandCenterItem} from "@utils/island-center-layout";
 import {
@@ -36,6 +39,9 @@ interface IslandDashboardViewProps {
 	tags: CenterTag[];
 	sections?: DashboardSectionPref[];
 	centerItems?: readonly IslandCenterItem[];
+	wideNativeData?:IslandSidebarData;
+	wideNativePreview?:boolean;
+	wideNativeNow?:number;
 	sideWidgetIds?: string[];
 	contentActivity?: string[];
 	designPreview?: boolean;
@@ -83,6 +89,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	photoCount,
 	sections = DEFAULT_SECTIONS,
 	centerItems,
+	wideNativeData,wideNativePreview,wideNativeNow,
 	tags,
 	sideWidgetIds = [],
 	contentActivity = [],
@@ -507,7 +514,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 								)}
 								{state.kind === "demo" && (
 									<Tag size="small" variant="outlined" color="app-orange">
-										设计示例 · 合成数据
+										模拟数据 · 本地/设计预览
 									</Tag>
 								)}
 							</div>
@@ -576,7 +583,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 						<strong className="ij-dash-footer-title">谢谢你来过，也谢谢你愿意在这里停留片刻。</strong>
 						<p className="ij-dash-footer-note">
 							{state.kind === "demo"
-								? "当前为后台设计预览示例数据，不代表真实访客。"
+								? "当前为模拟数据，不代表真实访客。"
 								: "访客为按自然日去重的匿名统计，不采集任何个人身份信息。"}
 						</p>
 					</div>
@@ -591,6 +598,7 @@ export const IslandDashboardView: React.FC<IslandDashboardViewProps> = ({
 	const order=centerItems??resolveIslandCenterItems({left:[],right:[]},"dashboard",sections);
 	const moduleSection:Record<string,DashboardSectionPref["id"]>={"center-dashboard-metrics":"metrics","center-dashboard-trend":"trend","center-dashboard-donuts":"donuts","center-dashboard-map":"map"};
 	return <IslandChartModeProvider value={chartTooltipMode}><div className="ij-dash-root">{order.map(item=>{
+		if(isIslandWideNativeId(item.id)&&wideNativeData)return <IslandWideNativeWidget key={item.id} item={item} data={wideNativeData} preview={wideNativePreview} initialNow={wideNativeNow}/>;
 		if(widgetType(item.id)==="tags")return <IslandCenterTags key={item.id} item={item} tags={tags}/>;
 		if(item.id==="dash-activity"||widgetType(item.id)==="dash-rhythm")return <IslandCenterAnalytics key={item.id} item={item} data={{state,days,contentActivity:rhythmTimestamps,articleCount,diaryCount}}/>;
 		const content=item.id==="center-dashboard-hero"?hero:item.id==="center-dashboard-popular"?popular:item.id==="center-dashboard-footer"?<>{empty}{footer}</>:moduleSection[item.id]?renderSection(moduleSection[item.id]):null;

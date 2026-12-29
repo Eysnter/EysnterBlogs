@@ -2,8 +2,9 @@
  * Admin's local appearance preview uses async request context; the draft never
  * becomes a module/global default and is never sent to the content database.
  */
+import {normalizeIslandNavigation,normalizeNavigationOptions,normalizeNavigationOverrides} from "./island-navigation";
 import { AsyncLocalStorage } from "node:async_hooks";
-import {sanitizeCenterCardBackgrounds,sanitizeCenterCardMinHeights} from "./page-widgets";
+import {sanitizeCenterCardBackgrounds,sanitizeCenterCardMinHeights,widgetInstanceOptions} from "./page-widgets";
 
 type PublicAppearance = Record<string, unknown>;
 export type PreviewMode = "light" | "dark";
@@ -43,14 +44,14 @@ export function appearanceForPreview(saved:unknown, preview:AppearancePreviewCon
 
 const GROUPS = {
  theme:"hue style spec defaultMode fixedHue wallpaperMode fullscreenLayout overlayOpacity overlayBlur overlayCardOpacity fullscreenBlurRampEnable textureEnable texturePreset textureOpacity textureMotion skinPreset siteTheme allowVisitorSiteThemeSwitch siteThemeVersion",
- island:"mobileMainFirst mobileCompactHero excludeFeatured innerWallpaperMode postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern colorStyle textureOpacity textureMotion wallpaperStyle wallpaperNavPosition allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle",
+ island:"mobileMainFirst mobileCompactHero excludeFeatured innerWallpaperMode archiveDefaultFold postCardTemplate postCardMetaStyle postCardDensity postCardCoverFit postCardCoverRatio postCardCoverWidth postCardExcerptLines postCardTagLimit postCardShowTags postCardShowDate postCardShowCategory postCardShowStats pageWidthSingle pageWidthDual pageWidthSolo sidebarLeftWidth sidebarRightWidth articleMaxWidth columnGap pageSize listMode globalCoverDisplay showCategoryBar sidebarEnable sidebarArrangement sidebarSide accent paperPattern colorStyle colorIntensity textureOpacity textureMotion wallpaperStyle wallpaperNavPosition navigationWidth allowVisitorDisplaySettings referencePackEnabled homeCardStyle wallpaperWaves wallpaperStickers wallpaperScrollZoom wallpaperDim wallpaperGlassBlur wallpaperGlassOpacity cardPatternMode showWashiTape showTornEdge showHighlighter showHudClock clockStyle showHomeCarousel collapseEmptySidebars cursor chartTooltipMode profileCardStyle musicPlayerStyle",
  banner:"innerBannerMode desktopImages mobileImages position dimEnable dimOpacity wavesEnable homeTextEnable homeTitle homeSubtitles typewriterEnable typewriterSpeed carouselEnable carouselInterval carouselAnimation",
  layout:"mobileMainFirst pageWidthSingle pageWidthDual sidebarWidth articleMaxWidth topAppBarAlign progressStyle pageSize listMode coverPosition cardWidth globalCoverDisplay cardRadius cardHoverStyle coverStyle coverHoverTrigger showCoverCategoryBadge coverCategoryBadgeMode globalCardBorderHover cardTextHoverStyle cardMetaStyle showTitleAccentBar brandIconMode brandCustomIcon showCategoryBar dashboardDemoData",
  sidebar:"enable arrangement side profileCardStyle tagChipStyle tagSortMode announcementClosable socialLinks widgets",
  fonts:"cjkPreset cjkCustomName cjkCustomUrl latinPreset latinCustomName latinCustomUrl monoPreset monoCustomName monoCustomUrl headingPreset headingWeight cardTitleSize baseFontSize articleLineHeight codeFontSize",
  article:"entranceMotion codeLightTheme codeDarkTheme showLineNumbers lastUpdatedEnable lastUpdatedMinDays discoveryEnable relatedCount randomCount shareEnable licenseEnable licenseName licenseUrl tocStyle tocDepth tocBadgeStyle tocDefaultExpand tocIndicatorMode tocAutoExpand tocShowToolbar",
 } as const;
-const SCOPE_KEYS=["default","home","post","friends","circle","music","skills","dashboard"];
+const SCOPE_KEYS=["default","home","post","friends","circle","music","skills","anime","dashboard"];
 const SAFE_ASSET_KEYS=new Set(["brandCustomIcon","cjkCustomUrl","latinCustomUrl","monoCustomUrl"]);
 const plainString=(v:unknown,max=160)=>typeof v==="string"?v.slice(0,max).replace(/[\u0000-\u001f\u007f]/g,""):"";
 const token=(v:unknown)=>typeof v==="string"&&/^[a-zA-Z0-9_.:-]{1,80}$/.test(v)?v:undefined;
@@ -104,7 +105,7 @@ function pageWidgets(value:unknown):PublicAppearance{
  const result:PublicAppearance={};
  for(const key of SCOPE_KEYS){
   const scope=object(object(value)[key]); if(!Object.keys(scope).length)continue;
-  const pair:PublicAppearance=scope.clockPlacementVersion===1?{clockPlacementVersion:1}:{};
+  const pair:PublicAppearance={...(scope.clockPlacementVersion===1?{clockPlacementVersion:1}:{}),...(scope.discoveryPlacementVersion===1?{discoveryPlacementVersion:1}:{})};
   for(const col of ["left","right","center"]){
    if(!Array.isArray(scope[col]))continue;
    pair[col]=(scope[col] as unknown[]).slice(0,40).flatMap(row=>{
@@ -115,7 +116,7 @@ function pageWidgets(value:unknown):PublicAppearance{
     const customTitle=plainString(v.customTitle,40).trim();
     const surfaceStyle=v.surfaceStyle==="glass"||v.surfaceStyle==="borderless"||v.surfaceStyle==="flat"?v.surfaceStyle:undefined;
     const chartTooltipMode=v.chartTooltipMode==="docked"||v.chartTooltipMode==="floating"||v.chartTooltipMode==="corner"||v.chartTooltipMode==="smart"?v.chartTooltipMode:undefined;
-    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(typeof v.minHeight==="number"&&Number.isFinite(v.minHeight)&&v.minHeight>0?{minHeight:Math.max(80,Math.min(1200,Math.round(v.minHeight)))}:{}),...(id==="friend-rss-mini"&&(v.recentStyle==="cards"||v.recentStyle==="timeline")?{recentStyle:v.recentStyle}:{}),...(id==="friend-rss-mini"&&(v.recentMode==="scroll"||v.recentMode==="pagination")?{recentMode:v.recentMode}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{}),...(id==='island-clock'&&['digital','analog','flip','lcd'].includes(String(v.clockStyle))?{clockStyle:v.clockStyle}:{})}];
+    return [{id,slot:v.slot==="sticky"?"sticky":"top",...(typeof v.collapseAfter==="number"&&Number.isFinite(v.collapseAfter)?{collapseAfter:Math.max(1,Math.min(50,Math.round(v.collapseAfter)))}:{}),...(cardBg?{cardBg}:{}),...(typeof v.minHeight==="number"&&Number.isFinite(v.minHeight)&&v.minHeight>0?{minHeight:Math.max(80,Math.min(1200,Math.round(v.minHeight)))}:{}),...(id==="weather"?widgetInstanceOptions(v,id):{}),...(id==="calendar"&&(v.calendarStyle==="writing"||v.calendarStyle==="lunar")?{calendarStyle:v.calendarStyle}:{}),...(id==="greeting-card"&&(v.greetingStyle==="classic"||v.greetingStyle==="postcard")?{greetingStyle:v.greetingStyle}:{}),...(id==="time-progress"&&(v.timeProgressStyle==="bars"||v.timeProgressStyle==="year-ring")?{timeProgressStyle:v.timeProgressStyle}:{}),...(id==="friend-rss-mini"&&(v.recentStyle==="cards"||v.recentStyle==="timeline")?{recentStyle:v.recentStyle}:{}),...(id==="friend-rss-mini"&&(v.recentMode==="scroll"||v.recentMode==="pagination")?{recentMode:v.recentMode}:{}),...(vis?{visibility:vis}:{}),...(customTitle?{customTitle}:{}),...(v.defaultCollapsed===true?{defaultCollapsed:true}:{}),...(surfaceStyle?{surfaceStyle}:{}),...(chartTooltipMode?{chartTooltipMode}:{}),...(id==='island-clock'&&['digital','analog','flip','lcd'].includes(String(v.clockStyle))?{clockStyle:v.clockStyle}:{})}];
    });
   }
   if(Array.isArray(pair.left)&&Array.isArray(pair.right))result[key]=pair;
@@ -130,6 +131,7 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
   for(const key of keys.split(" ")){
    if(!Object.hasOwn(input,key))continue;
    const value=input[key];
+   if(key==="musicPlayerStyle"){if(value==="pocket"||value==="turntable")clean[key]=value;continue}
    if(SAFE_ASSET_KEYS.has(key)){clean[key]=asset(value);continue}
    if(key==="desktopImages"||key==="mobileImages"){if(Array.isArray(value))clean[key]=value.slice(0,12).map(asset).filter(Boolean);continue}
    if(key==="homeSubtitles"){if(Array.isArray(value))clean[key]=value.slice(0,12).map(v=>plainString(v,150));continue}
@@ -143,6 +145,9 @@ export function projectAppearanceDraft(raw:unknown):PublicAppearance{
   }
   if(Object.keys(clean).length)result[group]=clean;
  }
+ if(Object.hasOwn(object(source.island),"navigationLinks"))result.island={...object(result.island),navigationLinks:normalizeIslandNavigation(object(source.island).navigationLinks)};
+ if(Object.hasOwn(object(source.island),'navigationOptions'))result.island={...object(result.island),navigationOptions:normalizeNavigationOptions(object(source.island).navigationOptions)};
+ if(Object.hasOwn(object(source.island),'navigationOverrides'))result.island={...object(result.island),navigationOverrides:normalizeNavigationOverrides(object(source.island).navigationOverrides)};
  if(Object.hasOwn(object(source.island),"fonts")){
    const islandFonts=projectAppearanceDraft({fonts:object(source.island).fonts}).fonts;
    if(islandFonts)result.island={...object(result.island),fonts:islandFonts};

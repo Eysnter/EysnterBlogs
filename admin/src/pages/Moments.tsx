@@ -640,7 +640,9 @@ export default function Moments() {
                             borderRadius: '10px',
                             border: '1px solid rgba(148,163,184,0.28)',
                             background: 'rgba(148,163,184,0.08)',
-                            maxWidth: '280px',
+                            maxWidth: 'min(280px, 100%)',
+                              minWidth: 0,
+                              boxSizing: 'border-box',
                           }}
                         >
                           <AdminImage

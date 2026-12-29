@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-	mkdirSync,
+	existsSync, mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	renameSync,
@@ -96,7 +96,7 @@ function assertClassification(options, expected) {
 	);
 }
 
-test("workflow delegates changed-path outputs to the tested detector", () => {
+test("workflow delegates changed-path outputs to the tested detector", { skip: !existsSync(WORKFLOW) && "Upstream package workflow not shipped in the blog application" }, () => {
 	const workflow = parseYaml(readFileSync(WORKFLOW, "utf8"));
 	const classifyStep = workflow.jobs.changes.steps.find(
 		(step) => step.id === "filter",

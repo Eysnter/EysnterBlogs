@@ -1,0 +1,1 @@
+Official @waline/client v3.16.1 (MIT). Source: https://github.com/walinejs/waline. Local popup hardening: validate origin and source, bound lifetime, remove token URL, use exact-origin profile message and provider-scoped storage. See web/scripts/vendor-waline-client.mjs.

@@ -58,12 +58,15 @@ def mention_ids(db,message_id):
 def validate_mentions(db,room,ids):
     s=_svc();ids=_positive_unique(ids,10,"mentions")
     if not ids:return []
-    present={r[0] for r in db.query(ChatMessage.identity_id).filter(ChatMessage.room_id==room.id,ChatMessage.identity_id.in_(ids)).distinct()}
+    present={r[0] for r in db.query(ChatMessage.identity_id).filter(ChatMessage.room_id==room.id,ChatMessage.identity_id.in_(ids),ChatMessage.retracted_at.is_(None)).distinct()}
+    from app.models.chat_members import ChatRoomParticipant
+    present.update(r[0] for r in db.query(ChatRoomParticipant.identity_id).filter(ChatRoomParticipant.room_id==room.id,ChatRoomParticipant.listed.is_(True),ChatRoomParticipant.identity_id.in_(ids)))
     present.update(p["id"] for p in s.chat_hub.presence(room.id)["items"])
     for i in ids:
         identity=db.get(ChatIdentity,i)
         if not identity or not identity.is_active or i not in present:
             raise s.ChatError("invalid_mention","只能提及当前房间成员",422)
+        s.check_chat_access(db,identity,room)
     return ids
 
 def set_mentions(db,row,ids):
@@ -124,9 +127,48 @@ def message_extras(db,row,viewer_id=None):
     attachments=[] if row.retracted_at else [s.serialize_attachment(a) for a in attachment_rows(db,row)]
     thread_count=db.query(ChatMessage.id).filter(ChatMessage.thread_root_id==row.id,ChatMessage.room_id==row.room_id,ChatMessage.retracted_at.is_(None)).count()
     favorite=bool(viewer_id and db.query(ChatFavorite.id).filter_by(message_id=row.id,identity_id=viewer_id).first() and not row.retracted_at)
-    return dict(edited_at=s.iso(row.edited_at),thread_root_id=row.thread_root_id,thread_reply_count=thread_count,
+    from app.services.chat_notifications import addressed_ids
+    return dict(addressed_ids=addressed_ids(db,row),edited_at=s.iso(row.edited_at),thread_root_id=row.thread_root_id,thread_reply_count=thread_count,
         format=row.format or "plain",attachments=attachments,mention_ids=[] if row.retracted_at else mention_ids(db,row.id),
         poll=None if row.retracted_at else poll_summary(db,row.id,viewer_id),**({"favorite":favorite} if viewer_id else {}))
+
+def page_extras(db,rows,viewer_id=None):
+    """Load all page extension relations in a bounded number of SQL queries."""
+    from collections import defaultdict
+    s=_svc()
+    ids=[r.id for r in rows]
+    links=defaultdict(list)
+    for m in db.query(ChatMessageAttachment).filter(ChatMessageAttachment.message_id.in_(ids)).order_by(ChatMessageAttachment.position).all():
+        links[m.message_id].append(m.attachment_id)
+    aid={r.attachment_id for r in rows if r.attachment_id}
+    for values in links.values():aid.update(values)
+    attachments={a.id:a for a in db.query(ChatAttachment).filter(ChatAttachment.id.in_(aid)).all()} if aid else {}
+    counts={(root,room):count for root,room,count in db.query(ChatMessage.thread_root_id,ChatMessage.room_id,func.count(ChatMessage.id)).filter(ChatMessage.thread_root_id.in_(ids),ChatMessage.retracted_at.is_(None)).group_by(ChatMessage.thread_root_id,ChatMessage.room_id).all()}
+    mentions=defaultdict(list)
+    for m,i in db.query(ChatMention.message_id,ChatMention.identity_id).filter(ChatMention.message_id.in_(ids)).order_by(ChatMention.id):
+        mentions[m].append(i)
+    favorites={x[0] for x in db.query(ChatFavorite.message_id).filter(ChatFavorite.message_id.in_(ids),ChatFavorite.identity_id==viewer_id)} if viewer_id else set()
+    polls={p.message_id:p for p in db.query(ChatPoll).filter(ChatPoll.message_id.in_(ids)).all()}
+    summaries={}
+    if polls:
+        pids=[p.id for p in polls.values()]
+        options=defaultdict(list)
+        for o in db.query(ChatPollOption).filter(ChatPollOption.poll_id.in_(pids)).order_by(ChatPollOption.position):
+            options[o.poll_id].append(o)
+        votes=dict(db.query(ChatPollVote.option_id,func.count(ChatPollVote.id)).filter(ChatPollVote.poll_id.in_(pids)).group_by(ChatPollVote.option_id).all())
+        voters=dict(db.query(ChatPollVote.poll_id,func.count(func.distinct(ChatPollVote.identity_id))).filter(ChatPollVote.poll_id.in_(pids)).group_by(ChatPollVote.poll_id).all())
+        voted={x[0] for x in db.query(ChatPollVote.option_id).filter(ChatPollVote.poll_id.in_(pids),ChatPollVote.identity_id==viewer_id)} if viewer_id else set()
+        for mid,p in polls.items():
+            summaries[mid]=dict(id=p.id,question=p.question,multiple=bool(p.multiple),closed=bool(p.closed_at),options=[dict(id=o.id,text=o.text,count=votes.get(o.id,0),**({"active":o.id in voted} if viewer_id else {})) for o in options[p.id]],voter_count=voters.get(p.id,0))
+    from app.services.chat_notifications import addressed_ids
+    parent_ids={i for r in rows for i in (r.reply_to_id,r.thread_root_id) if i}
+    parents={p.id:p for p in db.query(ChatMessage).filter(ChatMessage.id.in_(parent_ids))} if parent_ids else {}
+    extras={}
+    for r in rows:
+        aa=links[r.id]
+        if r.attachment_id and r.attachment_id not in aa:aa.insert(0,r.attachment_id)
+        extras[r.id]=dict(addressed_ids=addressed_ids(db,r,mentions[r.id],parents),edited_at=s.iso(r.edited_at),thread_root_id=r.thread_root_id,thread_reply_count=counts.get((r.id,r.room_id),0),format=r.format or "plain",attachments=[] if r.retracted_at else [s.serialize_attachment(attachments[i]) for i in aa if i in attachments and attachments[i].room_id==r.room_id],mention_ids=[] if r.retracted_at else mentions[r.id],poll=None if r.retracted_at else summaries.get(r.id),**({"favorite":r.id in favorites and not r.retracted_at} if viewer_id else {}))
+    return extras,attachments
 
 def edit_message(db,identity,room,message_id,payload):
     s=_svc();cfg=s.check_chat_access(db,identity,room,True);row=_message(db,room,message_id)
@@ -155,7 +197,7 @@ def _paginate(db,q,viewer_id,before,limit):
     s=_svc();limit=min(100,max(1,limit))
     if before:q=q.filter(ChatMessage.id<before)
     entries=q.order_by(ChatMessage.id.desc()).limit(limit+1).all();more=len(entries)>limit;page=list(reversed(entries[:limit]))
-    return dict(items=[s.serialize_message(db,r,viewer_id) for r in page],next_before=page[0].id if more and page else None,has_more=more)
+    return dict(items=s.serialize_message_page(db,page,viewer_id),next_before=page[0].id if more and page else None,has_more=more)
 
 def thread_history(db,identity,room,root_id,before=None,limit=50):
     s=_svc();s.check_chat_access(db,identity,room);root=_message(db,room,root_id,True)
@@ -228,7 +270,12 @@ def favorites(db,identity,room,before=None,limit=50):
 
 def mentions(db,identity,room,before=None,limit=50):
     s=_svc();s.check_chat_access(db,identity,room)
-    q=db.query(ChatMessage).join(ChatMention,ChatMention.message_id==ChatMessage.id).filter(ChatMention.identity_id==identity.id,ChatMessage.room_id==room.id,ChatMessage.retracted_at.is_(None))
+    from sqlalchemy import or_
+    from sqlalchemy.orm import aliased
+    parent=aliased(ChatMessage)
+    replies=db.query(parent.id).filter(parent.room_id==room.id,parent.identity_id==identity.id,parent.retracted_at.is_(None))
+    explicit=db.query(ChatMention.message_id).filter(ChatMention.identity_id==identity.id)
+    q=db.query(ChatMessage).filter(ChatMessage.room_id==room.id,ChatMessage.retracted_at.is_(None),ChatMessage.identity_id!=identity.id,or_(ChatMessage.id.in_(explicit),ChatMessage.reply_to_id.in_(replies),ChatMessage.thread_root_id.in_(replies)))
     return _paginate(db,q,identity.id,before,limit)
 
 def pins(db,identity,room):

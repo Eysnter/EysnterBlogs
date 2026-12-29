@@ -34,6 +34,7 @@ export default function SponsorEdit() {
     sort_order: 0,
     sponsored_at_local: '',
   });
+  const [originalSource, setOriginalSource] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +44,7 @@ export default function SponsorEdit() {
     setLoading(true);
     try {
       const item = await sponsorsApi.get(Number(id));
+      setOriginalSource(item.source || '');
       setFormData({
         name: item.name || '',
         message: item.message || '',
@@ -168,7 +170,8 @@ export default function SponsorEdit() {
                   value={formData.source}
                   onChange={(e) => setFormData({ ...formData, source: e.target.value })}
                 >
-                  <option value="alipay">支付宝</option>
+                  {originalSource && !['alipay','wechat','other'].includes(originalSource) && <option value={originalSource}>现有来源：{originalSource}</option>}
+                <option value="alipay">支付宝</option>
                   <option value="wechat">微信</option>
                   <option value="other">其他</option>
                 </select>

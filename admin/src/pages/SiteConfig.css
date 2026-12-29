@@ -142,3 +142,4 @@
   .site-config-page .sc-image-section { padding: 10px; gap: 10px; }
   .site-config-page .sc-image-preview, .site-config-page .sc-image-large { width: 52px; height: 52px; }
 }
+.sc-save-notice{margin:0 0 1rem;padding:.8rem 1rem;border:1px solid var(--hairline);border-radius:10px;background:var(--bg-inset);color:var(--text-primary);line-height:1.55;font-size:.88rem;overflow-wrap:anywhere}

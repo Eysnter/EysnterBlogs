@@ -191,3 +191,16 @@ export function buildSeriesContexts(
 
 	return contexts;
 }
+
+/** Runtime CMS articles only: no inferred series from titles/categories or static legacy links. */
+export function publicSeriesMembers(posts:readonly {id:number;slug:string;title:string;published:string;series?:string;seriesOrder?:number}[]):SeriesMemberInput[]{
+ const seen=new Set<string>();
+ return posts.flatMap(post=>{
+  if(!Number.isSafeInteger(post.id)||post.id<=0||post.slug!==`article-${post.id}`||seen.has(post.slug)||typeof post.title!=="string")return [];
+  const series=normaliseSeriesSlug(typeof post.series==="string"?post.series:"");
+  const published=new Date(post.published);
+  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(series)||!Number.isFinite(published.getTime()))return [];
+  seen.add(post.slug);
+  return [{slug:post.slug,title:post.title,published,url:`/posts/${post.slug}/`,series,...(Number.isSafeInteger(post.seriesOrder)?{seriesOrder:post.seriesOrder}: {})}];
+ });
+}

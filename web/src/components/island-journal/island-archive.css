@@ -54,3 +54,34 @@
 	.ij-archive-rows a { grid-template-columns: 1fr auto; }
 	.ij-archive-rows strong { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Preserve the original ribbon year headers and three-column timeline rows.
+   This compact disclosure layer is the only new visual decoration. */
+.ij-archive-years{display:grid;gap:18px;padding-top:3px}
+.ij-archive-fold-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--ij-ink-soft);font-size:11px;margin-bottom:-9px}
+.ij-archive-fold-tools>div{display:flex;gap:10px;align-items:center}
+.ij-archive-fold-tools button{min-height:27px;padding:2px 5px;border:0;background:none;font:inherit;font-weight:650;color:var(--ij-link);cursor:pointer}
+.ij-archive-fold-tools button:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+.ij-archive-year-toggle,.ij-archive-month-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;min-width:0;gap:7px;border:0;background:none;color:var(--ij-ink-strong);font:inherit;text-align:left;cursor:pointer}
+.ij-archive-year-toggle{min-height:28px;padding:0;margin-bottom:0}
+.ij-archive-year-label,.ij-archive-fold-meta,.ij-archive-month-toggle>span{display:flex;align-items:center;gap:6px;min-width:0}
+.ij-archive-chevron{display:inline-block;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;color:var(--ij-ink-soft);flex:none;transform:rotate(45deg);margin:0 3px 3px 2px}
+.ij-archive-year-toggle[aria-expanded="true"] .ij-archive-chevron,.ij-archive-month-toggle[aria-expanded="true"] .ij-archive-chevron{transform:rotate(225deg);margin-bottom:-3px}
+.ij-archive-year-toggle:focus-visible,.ij-archive-month-toggle:focus-visible,.ij-archive-fold-tools button:focus-visible,.ij-archive-rows a:focus-visible{outline:2px solid var(--ij-mint);outline-offset:2px;border-radius:5px}
+.ij-archive-year-body{display:grid;gap:3px;padding-top:7px}
+.ij-archive-year-body[hidden],.ij-archive-month>[hidden]{display:none}
+.ij-archive-month-toggle{min-height:27px;padding:0 8px 0 27px;color:var(--ij-ink-soft);font-size:12px;line-height:1.5}
+.ij-archive-month-toggle>span:last-child{font-size:11px;font-weight:400}
+.ij-archive-month-toggle:hover{color:var(--ij-ink-strong)}
+.ij-archive-design-note{display:block;color:var(--ij-ink-soft);font-size:11px;margin-top:5px}
+@media(max-width:599px){
+ .ij-archive-fold-tools button{min-height:35px}
+ .ij-archive-month-toggle{min-height:33px}
+}
+
+.ij-taxonomy-index{padding:12px 16px;background:var(--ij-paper);border:1px dashed var(--ij-border);border-radius:14px;color:var(--ij-ink-strong)}
+.ij-taxonomy-index summary{cursor:pointer;min-height:30px;font-weight:650;line-height:1.7}
+.ij-taxonomy-index summary:focus-visible{outline:2px solid var(--ij-mint);outline-offset:2px}
+.ij-taxonomy-groups{margin-top:8px;display:grid;gap:5px}
+.ij-taxonomy-groups>details{border-top:1px dashed var(--ij-border);padding-block:6px}
+.ij-taxonomy-groups>details>summary>span:last-child{float:right;font-size:12px;color:var(--ij-ink-soft)}

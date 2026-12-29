@@ -599,3 +599,11 @@ html.dark .ij-postage-stamp__inner {
 	background: repeating-linear-gradient(90deg, #96d7cf 0 9px, transparent 9px 12px, #efb4be 12px 21px, transparent 21px 24px, #ecd094 24px 33px, transparent 33px 36px);
 	border-radius: 2px;
 }
+
+/* Long unbroken site/profile labels must not resize the perforated ticket. */
+.ij-ferry-main{grid-template-columns:minmax(0,1fr);}
+.ij-ferry-heading-block{flex:1 1 auto;min-width:0;max-width:100%;}
+.ij-ferry-kicker{min-width:0;}
+.ij-ferry-kicker>span:first-child{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ij-ferry-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;}
+.ij-ferry-bio-text>span{min-width:0;max-width:100%;overflow-wrap:anywhere;}

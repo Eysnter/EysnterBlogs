@@ -10,17 +10,32 @@ const validId=(v:string)=>new RegExp("^"+SAFE_ID+"$").test(v)&&Number.isSafeInte
 const SAFE_UUID="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const room="rooms/"+SAFE_ID;
 const message=room+"/messages/"+SAFE_ID;
-const routes:{pattern:RegExp;methods:readonly string[];upload?:boolean;image?:boolean;media?:boolean;avatar?:boolean;history?:boolean;matrix?:boolean;auth?:boolean;jsonLimit?:number;query?:"radio-tracks"|"radio-history"|"room"|"profile-stats"|"profile-records";timeout?:number}[]=[
+const routes:{pattern:RegExp;methods:readonly string[];upload?:boolean;image?:boolean;media?:boolean;avatar?:boolean;history?:boolean;matrix?:boolean;auth?:boolean;publicWrite?:boolean;jsonLimit?:number;query?:"radio-tracks"|"radio-history"|"room"|"profile-stats"|"profile-records"|"members";timeout?:number}[]=[
  {pattern:/^rooms$/,methods:["GET"]},
  {pattern:/^settings$/,methods:["GET"]},
+ {pattern:/^passport\/config$/,methods:["GET"]},
+ {pattern:/^passport\/me$/,methods:["GET","PATCH"],auth:true,jsonLimit:4096},
+ {pattern:/^passport\/comment$/,methods:["POST"],auth:true,jsonLimit:8192,timeout:12000},
  {pattern:/^push\/config$/,methods:["GET"],query:"room"},
  {pattern:/^push\/(?:subscribe|unsubscribe|test)$/,methods:["POST"],auth:true,jsonLimit:4096},
- {pattern:/^session$/,methods:["POST"]},
+ {pattern:/^session$/,methods:["POST"],publicWrite:true},
+ {pattern:/^guest\/config$/,methods:["GET"]},
+ {pattern:new RegExp("^guest/avatars/"+SAFE_ID+"$"),methods:["GET"],avatar:true},
+ {pattern:/^guest\/(?:challenge|verify|refresh|logout)$/,methods:["POST"],publicWrite:true,jsonLimit:4096,timeout:15000},
+ {pattern:/^account\/legacy\/migrate$/,methods:["POST"],publicWrite:true,jsonLimit:4096,timeout:15000},
+ {pattern:/^account\/register$/,methods:["POST"],publicWrite:true,jsonLimit:4096},
+ {pattern:/^account\/login$/,methods:["POST"],publicWrite:true,jsonLimit:4096},
+ {pattern:/^account\/waline\/config$/,methods:["GET"]},
+ {pattern:/^account\/waline$/,methods:["POST"],publicWrite:true,jsonLimit:4096},
+ {pattern:/^account\/me$/,methods:["GET"],auth:true},
+ {pattern:/^account\/logout$/,methods:["POST"],auth:true,jsonLimit:1024},
  {pattern:/^matrix\/public-status$/,methods:["GET"],matrix:true},
  {pattern:new RegExp("^"+room+"/messages$"),methods:["GET","POST"],history:true},
  {pattern:new RegExp("^"+message+"/retract$"),methods:["POST"]},
  {pattern:new RegExp("^"+message+"$"),methods:["GET"]},
  {pattern:new RegExp("^"+message+"/thread$"),methods:["GET"],history:true},
+ {pattern:new RegExp("^"+message+"/activity$"),methods:["GET"],auth:true},
+ {pattern:new RegExp("^"+message+"/context$"),methods:["GET"]},
  {pattern:new RegExp("^"+message+"/(?:edit|poll/vote|poll/close|favorite|pin)$"),methods:["POST"]},
  {pattern:new RegExp("^"+room+"/read$"),methods:["GET","POST"],auth:true},
  {pattern:new RegExp("^"+room+"/(?:favorites|mentions)$"),methods:["GET"],auth:true,history:true},
@@ -28,6 +43,8 @@ const routes:{pattern:RegExp;methods:readonly string[];upload?:boolean;image?:bo
  {pattern:new RegExp("^"+message+"/reactions$"),methods:["POST"]},
  {pattern:new RegExp("^"+room+"/reports$"),methods:["POST"]},
  {pattern:new RegExp("^"+room+"/presence$"),methods:["GET"]},
+ {pattern:new RegExp("^"+room+"/members$"),methods:["GET"],query:"members"},
+ {pattern:new RegExp("^"+room+"/members/me$"),methods:["PATCH"],auth:true,jsonLimit:256},
  {pattern:/^attachments$/,methods:["POST"],upload:true},
  {pattern:new RegExp("^attachments/"+SAFE_ID+"$"),methods:["GET"],media:true},
  {pattern:new RegExp("^"+room+"/radio$"),methods:["GET"]},
@@ -35,7 +52,8 @@ const routes:{pattern:RegExp;methods:readonly string[];upload?:boolean;image?:bo
  {pattern:new RegExp("^"+room+"/radio/tracks/"+SAFE_ID+"/lyrics$"),methods:["GET"]},
  {pattern:new RegExp("^"+room+"/radio/history$"),methods:["GET"],query:"radio-history"},
  {pattern:new RegExp("^"+room+"/radio/library$"),methods:["GET","PUT"],auth:true,jsonLimit:32*1024},
- {pattern:/^profile\/me$/,methods:["GET","PATCH"],auth:true,jsonLimit:4096,query:"room"},
+ {pattern:/^profile\/me$/,methods:["GET","PATCH"],auth:true,jsonLimit:88*1024,query:"room"},
+ {pattern:new RegExp("^profile/avatars/"+SAFE_ID+"/[a-f0-9]{32}$"),methods:["GET"],avatar:true},
  {pattern:new RegExp("^profile/users/"+SAFE_ID+"$"),methods:["GET"],auth:true,query:"room"},
  {pattern:/^profile\/stats$/,methods:["GET"],auth:true,query:"profile-stats"},
  {pattern:/^profile\/records$/,methods:["GET"],auth:true,query:"profile-records"},
@@ -101,7 +119,7 @@ export async function handleChatProxy(request:Request,path:string|undefined,back
  }
  const auth=request.headers.get("authorization");
  if(auth&&(!/^Bearer [A-Za-z0-9._~+\/=-]{1,2048}$/i.test(auth)))return error(401,"chat_invalid_bearer","无效登录凭据");
- if((route.auth||write&&path!=="session")&&!auth)return error(401,"chat_auth_required","请先加入聊天室");
+ if((route.auth||write&&!route.publicWrite)&&!auth)return error(401,"chat_auth_required","请先加入聊天室");
  const query=new URLSearchParams();
  for(const [k,v] of url.searchParams){
   if(route.query){
@@ -109,20 +127,26 @@ export async function handleChatProxy(request:Request,path:string|undefined,back
    if(query.has(k))return bad();
    if(route.query==="radio-tracks"){
     if(k==="q"?([...v].length>100||/[\u0000-\u001f\u007f]/.test(v)):k==="page"?(!validId(v)||Number(v)>1000):k==="size"?(!validId(v)||Number(v)>100):k==="track_id"?!validId(v):true)return bad();
+   }else if(route.query==="members"){
+    if(k==="q"?([...v].length>40||/[\u0000-\u001f\u007f]/.test(v)):k==="after"?!validId(v):k==="limit"?(!validId(v)||Number(v)>100):true)return bad();
    }else if(route.query==="radio-history"){
     if(k!=="limit"||!validId(v)||Number(v)>100)return bad();
    }else if(k==="room_id"){
     if(!validId(v))return bad();
    }else if(route.query==="profile-stats"&&k==="days"){
-    if(!["7","30","90"].includes(v))return bad();
+    if(!["1","7","30","90"].includes(v))return bad();
+   }else if(route.query==="profile-stats"&&k==="end_date"){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return bad();
    }else if(route.query==="profile-records"&&k==="before"){
     if(!validId(v))return bad();
    }else return bad();
    query.set(k,v);continue;
   }
   if(route.matrix){if(k!=="room_id"||query.has(k)||!validId(v))return error(400,"chat_query_invalid","无效房间编号");query.set(k,v);continue;}
-  if(!route.history||method!=="GET"||query.has(k)||!["before","limit","q"].includes(k)||k==="q"&&!path.endsWith("/messages"))return error(400,"chat_query_invalid","无效聊天室查询参数");
-  if(k==="q"?([...v].length>100||/[\u0000-\u001f\u007f]/.test(v)):(!validId(v)||k==="limit"&&Number(v)>100))return error(400,"chat_query_invalid","无效聊天室查询参数");
+  const searchField=["q","nickname","start_date","end_date"].includes(k);
+  if(!route.history||method!=="GET"||query.has(k)||(!["before","limit"].includes(k)&&(!searchField||!path.endsWith("/messages"))))return error(400,"chat_query_invalid","无效聊天室查询参数");
+  const invalid=k==="q"||k==="nickname"?([...v].length>(k==="q"?100:40)||/[\u0000-\u001f\u007f]/.test(v)):k==="start_date"||k==="end_date"?!/^\d{4}-\d{2}-\d{2}$/.test(v):(!validId(v)||k==="limit"&&Number(v)>100);
+  if(invalid)return error(400,"chat_query_invalid","无效聊天室查询参数");
   query.set(k,v);
  }
  if((route.matrix||route.query==="room"||route.query==="profile-stats"||route.query==="profile-records")&&!query.has("room_id"))return error(400,"chat_query_invalid","缺少房间编号");
@@ -133,6 +157,10 @@ export async function handleChatProxy(request:Request,path:string|undefined,back
   const headers=new Headers({Accept:route.media?"image/webp,audio/wav,audio/webm,audio/mp4,video/webm,video/mp4,text/plain,application/pdf,application/json":route.avatar?"image/webp,application/json":"application/json"});
   if(origin)headers.set("Origin",origin);
   if(auth)headers.set("Authorization",auth);
+  if(path==="guest/refresh"||path==="guest/logout"){
+   const values=(request.headers.get("cookie")||"").split(";").map(v=>v.trim()).filter(v=>v.startsWith("eychat_guest_device="));
+   if(values.length===1&&/^eychat_guest_device=gdev_[A-Za-z0-9_-]{43}$/.test(values[0]))headers.set("Cookie",values[0]);
+  }
   if(route.media){const range=request.headers.get("range");if(range){if(!/^bytes=(?:\d{1,10}-\d{0,10}|-\d{1,10})$/.test(range))return error(416,"chat_range_invalid","无效文件读取范围");headers.set("Range",range);}}
   let body:Uint8Array|undefined;
   if(write){
@@ -149,6 +177,15 @@ export async function handleChatProxy(request:Request,path:string|undefined,back
   const upstream=await fetcher(destination,{method,headers,body:body as BodyInit|undefined,cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(route.upload?20000:route.timeout??12000)});
   if(upstream.status>=300&&upstream.status<400)return error(502,"chat_upstream_redirect","聊天室服务响应异常");
   const responseHeaders=safeHeaders();
+  if((path==="guest/verify"||path==="guest/logout"||path==="account/waline"&&!!auth)&&upstream.ok){
+   const cookie=upstream.headers.get("set-cookie")||"";
+   // Accept solely this opaque token and exact narrow path/attributes. Build
+   // our own cookie rather than forwarding arbitrary upstream Set-Cookie.
+   const verified=/^eychat_guest_device=(gdev_[A-Za-z0-9_-]{43})[; ]/.exec(cookie);
+   const secure=origin?.startsWith("https://")?"; Secure":"";
+   if(path==="guest/verify"&&verified)responseHeaders.set("Set-Cookie","eychat_guest_device="+verified[1]+"; Path=/api/chat/guest; Max-Age=2592000; HttpOnly; SameSite=Strict"+secure);
+   if((path==="guest/logout"||path==="account/waline"&&!!auth)&&/^eychat_guest_device=(?:"")?;/.test(cookie))responseHeaders.set("Set-Cookie","eychat_guest_device=; Path=/api/chat/guest; Max-Age=0; HttpOnly; SameSite=Strict"+secure);
+  }
   if(upstream.status===204)return new Response(null,{status:204,headers:responseHeaders});
   const mime=(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
   const media=route.media&&upstream.ok&&["image/webp","image/png","image/jpeg","image/gif","audio/wav","audio/webm","audio/mp4","video/webm","video/mp4","text/plain","application/pdf"].includes(mime);

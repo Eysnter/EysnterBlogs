@@ -48,3 +48,7 @@
 ## 独立聊天室参考
 
 聊天室界面、WebSocket 消息契约、房间和同步电台逻辑参考 [LengxiQwQ/lengxiqwq-site (matrix-client-login)](https://github.com/LengxiQwQ/lengxiqwq-site/tree/matrix-client-login) 的公开代码，包括 `chat-worker/` 和 `src/components/pages/chat/`。上游 MIT 许可全文见 [LengxiQwQ site MIT license](./docs/licenses/LengxiQwQ-site-MIT.txt)，保留 Copyright (c) 2024 saicaca 与 Copyright (c) 2025 CuteLeaf。本网关、存储与后台管理为本项目适配与实现，不依赖原作者私有 VPS 网关。未因此引入原站的私人聊天记录、未授权头像贴纸壁纸、音乐或访问凭据；相关资产仍须按各自权利和授权范围处理。
+
+
+## 天气行政区划中文地名
+海岛天气离线地名字典提取自 [cn-divisions](https://github.com/roy-tian/cn-divisions)（省、市、区县三级，MIT，Copyright (c) 2026 Roy Tian），[许可全文](./web/public/weather-cn-places.LICENSE.txt)。仅作本地地名映射，不发送访客位置给新服务。

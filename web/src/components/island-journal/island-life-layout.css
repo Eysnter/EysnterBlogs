@@ -1,0 +1,31 @@
+/* Local responsive corrections for life/showcase pages. Preserve shared layout and desktop geometry. */
+.ij-life-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ij-life-grid > *,
+.ij-life-grid :is(.ij-tape-wrap,.ij-torn-card,.ij-welcome-row,.ij-welcome-row > div,.ij-welcome-title,.ij-welcome-title > span,.ij-post-grid,.ij-post-card,.ij-widget-card,.ij-widget-card > div) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ij-life-grid :is(.ij-widget-card,.ij-post-card) > * { min-width: 0; }
+.ij-life-grid :is(h1,h2,h3,p,strong,a,li) { overflow-wrap: anywhere; }
+.ij-life-grid span[class*="animal-tag-"] {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.ij-life-grid span[class*="animal-tag-"] span[class*="animal-text-"] {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ij-life-grid .ij-bill-name-row { flex-wrap: wrap; }
+.ij-life-grid .ij-bill-name-row > strong { flex: 1 1 110px; min-width: 0; }
+.ij-life-grid .ij-welcome-title svg { flex-shrink: 0; }
+.ij-life-grid .ij-polaroid { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ij-life-grid .ij-post-grid > * { min-width: 0; }
+.ij-life-grid .ij-welcome-title { align-items: flex-start; }
+.ij-life-grid .ij-welcome-title > svg { margin-top: 0.15em; }

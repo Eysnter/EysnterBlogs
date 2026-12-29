@@ -14,3 +14,5 @@
 }
 .ws-elsewhere li:has([data-widget-origin]){display:grid;grid-template-columns:23px minmax(0,1fr) 12px;align-items:center;gap:5px}
 .ws-library-filters:has([aria-label="中央组件"]) button:last-child{grid-column:1/-1}
+/* The three placement classes are mutually exclusive; added is a separate status filter. */
+.ws-library-filters:has([data-library-filter="cross"]) button:last-child{grid-column:1/-1}

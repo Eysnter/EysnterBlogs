@@ -35,3 +35,11 @@ node_modules
 rss_output.xml
 demo-files
 test-scripts
+
+**/dist*
+.local*
+**/.local*
+chat-uploads
+**/*.db
+**/*.sqlite*
+coverage

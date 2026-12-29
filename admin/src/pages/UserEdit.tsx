@@ -15,6 +15,7 @@ export default function UserEdit() {
   const [formData, setFormData] = useState({
     username: '',
     email: '',
+    full_name: '',
     password: '',
     is_superuser: false,
     is_active: true,
@@ -33,6 +34,7 @@ export default function UserEdit() {
       setFormData({
         username: user.username || '',
         email: user.email || '',
+        full_name: user.full_name || '',
         password: '',
         is_superuser: user.is_superuser || false,
         is_active: user.is_active ?? true,
@@ -59,14 +61,16 @@ export default function UserEdit() {
     try {
       if (isEdit && id) {
         const updateData: UserUpdate = {
-          email: formData.email || null,
+          email: formData.email.trim(),
+          full_name: formData.full_name.trim() || null,
           ...(editingSelf?{}:{password:formData.password||null,is_active:formData.is_active}),
         };
         await Service.updateUserApiV1UsersUserIdPut(Number(id), updateData);
       } else {
         const createData: UserCreate = {
           username: formData.username,
-          email: formData.email,
+          email: formData.email.trim(),
+          full_name: formData.full_name.trim() || null,
           password: formData.password,
           is_active: formData.is_active,
         };
@@ -121,17 +125,22 @@ export default function UserEdit() {
             )}
 
             <div className="wc-field">
-              <label htmlFor="email" className="wc-label">邮箱</label>
+              <label htmlFor="email" className="wc-label">邮箱<span className="wc-required">*</span></label>
               <input
                 id="email"
                 type="email"
                 className="wc-input"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="请输入邮箱"
+                placeholder="请输入邮箱" required
               />
             </div>
 
+            <div className="wc-field">
+              <label htmlFor="full_name" className="wc-label">全名（选填）</label>
+              <input id="full_name" type="text" className="wc-input" value={formData.full_name}
+                onChange={e=>setFormData({...formData, full_name:e.target.value})} placeholder="请输入全名" />
+            </div>
             {editingSelf?<div className="wc-field"><Link to="/account-security" className="wc-btn wc-btn-secondary">前往账号安全修改用户名或密码</Link></div>:<div className="wc-field">
               <label htmlFor="password" className="wc-label">
                 {isEdit ? '新密码（留空不修改）' : <>密码<span className="wc-required">*</span></>}
@@ -143,22 +152,19 @@ export default function UserEdit() {
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 required={!isEdit}
-                minLength={isEdit?12:undefined}
+                minLength={12}
                 maxLength={128}
                 autoComplete="new-password"
-                placeholder={isEdit?"留空或至少 12 个字符":"请输入密码"}
+                placeholder={isEdit?"留空或至少 12 个字符":"至少 12 个字符"}
               />
             </div>}
 
             <div className="wc-check-row">
-              <label className="wc-check">
-                <input
-                  type="checkbox"
-                  checked={formData.is_superuser}
-                  onChange={(e) => setFormData({ ...formData, is_superuser: e.target.checked })}
-                />
-                超级用户
-              </label>
+              <div className="wc-field user-role-readonly">
+                <span className="wc-label">后台角色</span>
+                <span className={formData.is_superuser ? "wc-badge wc-badge-warning" : "wc-badge wc-badge-muted"}>{formData.is_superuser ? "超级用户（只读）" : "普通用户"}</span>
+                <small>此表单只创建普通账号或修改资料，不支持授予或撤销超级管理员权限。</small>
+              </div>
 
               <label className="wc-check">
                 <input

@@ -10,24 +10,24 @@ const maxDocument=9_000_000;
  * frame avoids the compositor defect. Never enable this mode for srcdoc
  * on the authenticated admin origin or for an arbitrary deployment URL.
  */
-export function trustedWorkbenchOrigin(location:OriginInfo,supported:boolean,dpr:number,width:number,coarse:boolean):string|null{
+export function trustedWorkbenchOrigin(location:OriginInfo,supported:boolean,dpr:number,width:number,coarse:boolean,requireLocalStyles=false):string|null{
  if(!supported||!Number.isFinite(dpr)||dpr<=0||!Number.isFinite(width)||width<=0)return null;
  const front=trustedPreviewOrigin(location.origin);
  if(!front||front===location.origin)return null;
  try{const parsed=new URL(location.origin);if(parsed.protocol!==location.protocol||parsed.hostname!==location.hostname||parsed.port!==location.port)return null;}catch{return null}
  // Production's strict parent CSP requires the isolated public broker at every DPI.
  if(location.origin==='https://admin.eysnter.cn')return front;
- return dpr>1.2&&(coarse||width<=1024)?front:null;
+ return requireLocalStyles||(dpr>1.2&&(coarse||width<=1024))?front:null;
 }
-function preference(){
+function preference(requireLocalStyles=false){
  if(typeof window==='undefined'||typeof HTMLIFrameElement==='undefined')return null;
- return trustedWorkbenchOrigin(window.location,'credentialless' in HTMLIFrameElement.prototype,window.devicePixelRatio||1,window.innerWidth,window.matchMedia?.('(pointer:coarse)')?.matches??false);
+ return trustedWorkbenchOrigin(window.location,'credentialless' in HTMLIFrameElement.prototype,window.devicePixelRatio||1,window.innerWidth,window.matchMedia?.('(pointer:coarse)')?.matches??false,requireLocalStyles);
 }
-export function usePreferTrustedWorkbenchFrame(){
- const [enabled,setEnabled]=useState(()=>!!preference());
+export function usePreferTrustedWorkbenchFrame(requireLocalStyles=false){
+ const [enabled,setEnabled]=useState(()=>!!preference(requireLocalStyles));
  useEffect(()=>{
   let density:MediaQueryList|undefined;
-  const update=()=>{setEnabled(!!preference());density?.removeEventListener?.('change',update);density=window.matchMedia?.('(resolution: '+(window.devicePixelRatio||1)+'dppx)');density?.addEventListener?.('change',update)};
+  const update=()=>{setEnabled(!!preference(requireLocalStyles));density?.removeEventListener?.('change',update);density=window.matchMedia?.('(resolution: '+(window.devicePixelRatio||1)+'dppx)');density?.addEventListener?.('change',update)};
   const pointer=window.matchMedia?.('(pointer:coarse)');
   update();window.addEventListener('resize',update);window.visualViewport?.addEventListener('resize',update);pointer?.addEventListener?.('change',update);
   return()=>{window.removeEventListener('resize',update);window.visualViewport?.removeEventListener('resize',update);pointer?.removeEventListener?.('change',update);density?.removeEventListener?.('change',update)};
@@ -43,7 +43,7 @@ export function rewriteWorkbenchNonce(html:string,previous:string,next:string):s
  return html.replace(policy,"script-src 'nonce-"+next+"';").replace(script,'nonce="'+next+'"');
 }
 interface FrameOptions{
- html:string;nonce:string;channel:string;preferTrusted:boolean;fallback:'blob'|'srcdoc';
+ html:string;nonce:string;channel:string;preferTrusted:boolean;requireLocalStyles?:boolean;fallback:'blob'|'srcdoc';
 }
 export interface WorkbenchFrameMount{
  matches:(event:MessageEvent)=>boolean;
@@ -53,7 +53,7 @@ export interface WorkbenchFrameMount{
 }
 export function mountWorkbenchFrame(frame:HTMLIFrameElement,options:FrameOptions):WorkbenchFrameMount{
  let disposed=false,expected='null',ready=false,bootstrapping=false,installed=false,timer=0,navigation=0,blob:string|undefined;
- const front=options.preferTrusted?preference():null;
+ const front=options.preferTrusted?preference(options.requireLocalStyles):null;
  const clear=()=>{if(timer){window.clearTimeout(timer);timer=0}};
  const safeChannel=hex.test(options.channel);
  function matches(event:MessageEvent){

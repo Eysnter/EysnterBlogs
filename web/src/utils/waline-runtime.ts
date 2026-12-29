@@ -2,6 +2,7 @@ import type { WalineConfig } from "@/types/commentConfig";
 import type { EmojiInput } from "./emoji-input";
 import type { EmojiCatalog } from "./emoji-tokens";
 import { loadScriptOnce } from "./script-loader";
+import { WalinePassportComment } from "./waline-passport-comment";
 import type { attachEmojiInput } from "./waline-emoji";
 
 interface WalineInstance {
@@ -72,7 +73,14 @@ interface EmojiSupport {
  */
 class ShironeWaline extends HTMLElement {
 	private instance?: WalineInstance;
+	private passportComments?: WalinePassportComment;
 	private observer?: IntersectionObserver;
+	private deepCommentHash="";
+	private deepCommentDone=false;
+	private deepCommentLoads=0;
+	private deepCommentPending=false;
+	private deepCommentLastCount=0;
+	private deepCommentTimer:number|undefined;
 	private controlsObserver?: MutationObserver;
 	private lifecycle?: AbortController;
 	private request?: AbortController;
@@ -81,6 +89,43 @@ class ShironeWaline extends HTMLElement {
 	private readonly inputs = new Map<HTMLTextAreaElement, EmojiInput>();
 	private generation = 0;
 	private loading = false;
+	private aiLabels=new Map<string,{emotions:string[];intents:string[];reply:string|null}>();
+	private async loadAiLabels(container: HTMLElement,path: string,signal:AbortSignal):Promise<void>{
+		try {
+			const r=await fetch("/api/waline-ai/labels?path="+encodeURIComponent(path),{signal,credentials:"same-origin"});
+			if(!r.ok)return;
+			const data=await r.json();
+			if(!Array.isArray(data.items))return;
+			for(const item of data.items.slice(0,100)){
+				if(!item||!/^[a-zA-Z0-9_-]{1,64}$/.test(String(item.id)))continue;
+				const values=(v:unknown)=>Array.isArray(v)?v.filter(x=>typeof x==="string").slice(0,5).map(x=>String(x).slice(0,30)):[];
+				this.aiLabels.set(String(item.id),{emotions:values(item.emotions),intents:values(item.intents),reply:typeof item.reply==="string"?item.reply.slice(0,2000):null});
+			}
+			this.renderAiLabels(container);
+		}catch{/* AI is optional; comment interaction remains available. */}
+	}
+	private renderAiLabels(container:HTMLElement):void{
+		for(const item of container.querySelectorAll<HTMLElement>(".wl-card-item[id]")){
+			const label=this.aiLabels.get(item.id);if(!label)continue;
+			const head=item.querySelector<HTMLElement>(":scope > .wl-card > .wl-head");
+			const card=item.querySelector<HTMLElement>(":scope > .wl-card");
+			if(head&&(label.reply||label.emotions.length||label.intents.length)&&!head.querySelector(".managed-waline-ai-labels")){
+				const tags=document.createElement("span");tags.className="managed-waline-ai-labels";
+				tags.setAttribute("aria-label","AI 辅助识别，仅供参考");
+				for(const value of [...(label.reply?["AI 已回复"]:["AI 辅助分类"]),...label.emotions,...label.intents]){
+					const tag=document.createElement("span");tag.textContent=value;tags.append(tag);
+				}
+				head.append(tags);
+			}
+			if(card&&label.reply&&!card.querySelector(":scope > .managed-waline-ai-reply")){
+				const details=document.createElement("details");details.className="managed-waline-ai-reply";
+				const summary=document.createElement("summary");summary.textContent="展开 AI 辅助回复";
+				const text=document.createElement("p");text.textContent=label.reply;
+				details.append(summary,text);card.querySelector(":scope > .wl-content")?.after(details);
+			}
+		}
+	}
+
 
 	connectedCallback(): void {
 		this.lifecycle = new AbortController();
@@ -144,8 +189,9 @@ class ShironeWaline extends HTMLElement {
 			{ signal },
 		);
 
+		window.addEventListener("hashchange",()=>{if(this.isIslandCommentLink()){void this.mount();const el=this.querySelector<HTMLElement>(".waline-container");if(el)this.startIslandCommentFocus(el)}},{signal});
 		if (
-			this.dataset.walineLazy === "true" &&
+			this.dataset.walineLazy === "true" && !this.isIslandCommentLink() &&
 			"IntersectionObserver" in window
 		) {
 			this.observer = new IntersectionObserver(
@@ -163,12 +209,16 @@ class ShironeWaline extends HTMLElement {
 	}
 
 	disconnectedCallback(): void {
+        if(this.deepCommentTimer!==undefined){clearInterval(this.deepCommentTimer);this.deepCommentTimer=undefined}
 		this.generation++;
+		this.passportComments?.destroy();
+		this.passportComments = undefined;
 		this.lifecycle?.abort();
 		this.request?.abort();
 		this.observer?.disconnect();
 		this.controlsObserver?.disconnect();
 		this.releaseInputs();
+		this.aiLabels.clear();
 		this.instance?.destroy();
 		this.instance = undefined;
 		this.stylesheet?.remove();
@@ -195,6 +245,36 @@ class ShironeWaline extends HTMLElement {
 		return button && input ? { input, key: button.title } : undefined;
 	}
 
+    private isIslandCommentLink():boolean{return document.documentElement.dataset.siteTheme==="island-journal"&&/^#[1-9]\d{0,9}$/.test(location.hash)}
+    private focusIslandComment(container:HTMLElement):void{
+        if(!this.isIslandCommentLink())return;
+        const hash=location.hash;
+        if(hash!==this.deepCommentHash){this.deepCommentHash=hash;this.deepCommentDone=false;this.deepCommentLoads=0;this.deepCommentPending=false;this.deepCommentLastCount=0}
+        if(this.deepCommentDone)return;
+        const node=document.getElementById(hash.slice(1));
+        if(node&&container.contains(node)&&node.classList.contains("wl-card-item")){
+            this.deepCommentDone=true;
+            node.scrollIntoView({block:"center",behavior:"instant"});
+            node.classList.add("ij-comment-deep-link");
+            window.setTimeout(()=>node.classList.remove("ij-comment-deep-link"),1800);
+            return;
+        }
+        const more=container.querySelector<HTMLButtonElement>(".wl-operation > button.wl-btn");
+        const count=container.querySelectorAll(".wl-card-item").length;
+        if(!more||more.disabled||!more.getClientRects().length||count===0||count===this.deepCommentLastCount||this.deepCommentLoads>=3||this.deepCommentPending)return;
+        this.deepCommentPending=true;this.deepCommentLoads++;this.deepCommentLastCount=count;
+        requestAnimationFrame(()=>{this.deepCommentPending=false;if(this.isConnected&&location.hash===hash&&more.isConnected&&!more.disabled)more.click()});
+    }
+    private startIslandCommentFocus(container:HTMLElement):void{
+        if(this.deepCommentTimer!==undefined)clearInterval(this.deepCommentTimer);
+        if(!this.isIslandCommentLink())return;
+        let attempts=0;
+        this.focusIslandComment(container);
+        this.deepCommentTimer=window.setInterval(()=>{
+            if(!this.isConnected||!this.isIslandCommentLink()||this.deepCommentDone||++attempts>=80){clearInterval(this.deepCommentTimer);this.deepCommentTimer=undefined;return}
+            this.focusIslandComment(container);
+        },150);
+    }
 	private setState(state: "loading" | "ready" | "error"): void {
 		this.dataset.walineState = state;
 		const loading = this.querySelector<HTMLElement>(".waline-loading");
@@ -421,6 +501,8 @@ class ShironeWaline extends HTMLElement {
 				);
 			}
 			this.attachInputs(container);
+			if(this.dataset.walineManaged==="true")this.renderAiLabels(container);
+            this.focusIslandComment(container);
 		};
 		enhance();
 		// Replies render later, and Vue rewrites toggle classes. Reapply only missing
@@ -487,11 +569,15 @@ class ShironeWaline extends HTMLElement {
 					: undefined,
 			};
 		} catch (error) {
-			console.warn("[Shirone Comments] Waline emoji input unavailable:", error);
+			console.warn("[Comments] Waline emoji input unavailable:", error);
 			return { option };
 		}
 	}
 
+	private async refreshPassportCommentList(container:HTMLElement):Promise<boolean>{
+		if(!this.isConnected||this.loading||!this.instance||Array.from(container.querySelectorAll<HTMLTextAreaElement>("textarea.wl-editor")).some(input=>input.value.trim())||container.querySelector(".wl-comment .wl-close"))return false;
+		this.controlsObserver?.disconnect();this.releaseInputs();this.instance.destroy();this.instance=undefined;container.replaceChildren();await this.mount();return this.dataset.walineState==="ready";
+	}
 	private async mount(): Promise<void> {
 		if (this.loading || this.instance || !this.isConnected) return;
 		const container = this.querySelector<HTMLElement>(".waline-container");
@@ -509,6 +595,12 @@ class ShironeWaline extends HTMLElement {
 		]);
 		try {
 			const options = JSON.parse(walineOptions);
+			const managed=this.dataset.walineManaged==="true";
+			if(managed){
+				options.serverURL=new URL("/waline",window.location.origin).href;
+				options.search=false;
+				if(Array.isArray(options.emoji))options.emoji=options.emoji.map((pack:Record<string,unknown>)=>({...pack,folder:new URL(String(pack.folder),location.origin).href,icon:new URL(String(pack.icon),location.origin).href}));
+			}
 			const [, , emoji] = await Promise.all([
 				loadScriptOnce(walineScriptUrl, RESOURCE_TIMEOUT_MS),
 				this.loadStylesheet(walineStyleUrl, signal),
@@ -527,7 +619,10 @@ class ShironeWaline extends HTMLElement {
 				el: container,
 			});
 			this.setupControls(container);
+			if(managed&&!this.passportComments)this.passportComments=new WalinePassportComment(this,container,options,()=>this.refreshPassportCommentList(container));
+			if(managed)void this.loadAiLabels(container,options.path,this.lifecycle!.signal);
 			this.setState("ready");
+            this.startIslandCommentFocus(container);
 		} catch (error) {
 			if (!this.isConnected || generation !== this.generation) return;
 			this.request.abort();
@@ -536,7 +631,7 @@ class ShironeWaline extends HTMLElement {
 			this.stylesheet?.remove();
 			container.replaceChildren();
 			this.setState("error");
-			console.error("[Shirone Comments] Waline initialization failed:", error);
+			console.error("[Comments] Waline initialization failed:", error);
 		} finally {
 			if (generation === this.generation) this.loading = false;
 		}

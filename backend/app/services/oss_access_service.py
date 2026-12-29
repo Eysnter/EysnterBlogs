@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.storage_paths import (
     ACCESS_CONTROLLED_PREFIXES,
     ALBUMS_PREFIX,
-    DIARIES_PREFIX,
+    DIARY_MEDIA_PREFIXES,
     MD_FILES_PREFIX,
 )
 from app.models.md_file import MDFile
@@ -67,29 +67,37 @@ def check_oss_object_access(
             return True
         return user is not None and album is not None and album.user_id == user.id
 
-    if object_name.startswith(DIARIES_PREFIX):
+    if object_name.startswith(DIARY_MEDIA_PREFIXES):
         from sqlalchemy import String, cast, or_
         from app.models.diary import Diary, DiaryImage
 
         linked = (
             db.query(DiaryImage)
             .join(Diary)
-            .filter(Diary.is_public.is_(True), DiaryImage.minio_object_name == object_name)
-            .first()
+            .filter(or_(DiaryImage.minio_object_name == object_name,
+                        DiaryImage.thumbnail_minio_object_name == object_name))
+            .all()
         )
-        if linked is not None:
-            return True
-        referenced = (
-            db.query(Diary)
-            .filter(
-                Diary.is_public.is_(True),
-                or_(
-                    Diary.content.contains(object_name),
-                    cast(Diary.gallery_images, String).contains(object_name),
-                ),
-            )
-            .first()
-        )
-        return referenced is not None
+        if linked:
+            # Exact linkage is authoritative. A stray text reference cannot
+            # turn an explicitly private attachment into a public object.
+            return any(row.diary is not None and
+                       (row.diary.is_public is True or
+                        (user is not None and row.diary.user_id == user.id))
+                       for row in linked)
+        # Older inline images may lack an attachment row. Require a matching
+        # public/owned diary reference rather than trusting its storage prefix.
+        candidates = db.query(Diary).filter(
+            or_(Diary.content.contains(object_name, autoescape=True),
+                cast(Diary.gallery_images, String).contains(object_name, autoescape=True)),
+        ).all()
+        import re
+        pattern = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(object_name) +
+                             r"(?![A-Za-z0-9_./-])")
+        return any((row.is_public is True or
+                    (user is not None and row.user_id == user.id)) and
+                   (pattern.search(row.content or "") or
+                    pattern.search(str(row.gallery_images or [])))
+                   for row in candidates)
 
     return False

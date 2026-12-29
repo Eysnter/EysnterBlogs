@@ -1,4 +1,4 @@
-import { widgetType } from "@utils/island-center-layout";
+import { isIslandWideNativeId, widgetType } from "@utils/island-center-layout";
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Carousel, Divider, NoData, Pagination, Tag, Title } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
@@ -7,7 +7,12 @@ import {IslandCenterAnalytics, IslandCenterTags, type CenterTag, type IslandCent
 import { translateIsland,useIslandLanguage,type IslandLanguage } from "./island-locale";
 import type { IslandPostSummary } from "./types";
 import { readIslandDisplayPrefs } from "./island-display-prefs";
+import {IslandDiscoveryCard,type DiscoveryBrief} from "./IslandDiscoveryWidgets";
+import { IslandWideNativeWidget } from "./IslandWideNativeWidget";
+import type {IslandSidebarData} from "./types";
 import { IslandArticleCard } from "./IslandArticleCard";
+import { IslandCoverImage } from "./IslandCoverImage";
+import "./island-home-reading.css";
 import type { IslandArticleCardSettings } from "./island-article-card-settings";
 
 interface IslandHomeViewProps {
@@ -23,10 +28,15 @@ interface IslandHomeViewProps {
 	excludeFeaturedDefault?: boolean;
 	showCategoryBar?: boolean;
 	centerCardInstances?: Record<string, string>;
+	centerCardMinHeights?: Record<string, number>;
 	cardSettings?: IslandArticleCardSettings;
 	centerItems?: readonly IslandCenterItem[];
+	centerRandom?:DiscoveryBrief[];
 	centerTags?: CenterTag[];
 	centerAnalytics?: IslandCenterAnalyticsData;
+	wideNativeData?:IslandSidebarData;
+	wideNativePreview?:boolean;
+	wideNativeNow?:number;
 	designPreview?: boolean;
 	initialLanguage?:IslandLanguage;
 }
@@ -46,10 +56,13 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 	excludeFeaturedDefault = false,
 	showCategoryBar = true,
 	centerCardInstances = {},
+	centerCardMinHeights = {},
 	cardSettings,
 	centerItems,
+	centerRandom=[],
 	centerTags = [],
 	centerAnalytics,
+	wideNativeData,wideNativePreview,wideNativeNow,
 	designPreview = false,
 	initialLanguage="zh-CN",
 }) => {
@@ -85,7 +98,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 			<Card pattern="app-yellow" className="ij-welcome-card">
 				<div className="ij-welcome-row">
 					<div>
-						<h1 className="ij-welcome-title">
+						<h1 className="ij-welcome-title" title={siteName}>
 							<IslandIcon name="sailboat" size={24} />
 							<span>{t("欢迎登岛")} · {siteName}</span>
 						</h1>
@@ -106,25 +119,14 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 				</div>
 
 				{showCategoryBar && categories.length > 0 && (
-					<div className="ij-home-categories">
-						<Tag
-							size="small"
-							variant={activeCat === "" ? "solid" : "outlined"}
-							color="app-teal"
-							onClick={() => setActiveCat("")}
-						>
+					<div className="ij-home-categories" role="group" aria-label={t("分类")}>
+						<button type="button" className="ij-filter-chip ij-home-category-button" aria-pressed={activeCat === ""} onClick={() => setActiveCat("")}>
 							{t("全部本页")} ({posts.length})
-						</Tag>
+						</button>
 						{categories.map((cat) => (
-							<Tag
-								key={cat.name}
-								size="small"
-								variant={activeCat === cat.name ? "solid" : "soft"}
-								color="app-teal"
-								onClick={() => setActiveCat(activeCat === cat.name ? "" : cat.name)}
-							>
+							<button key={cat.name} type="button" className="ij-filter-chip ij-home-category-button" aria-pressed={activeCat === cat.name} title={cat.name} onClick={() => setActiveCat(activeCat === cat.name ? "" : cat.name)}>
 								{cat.name}
-							</Tag>
+							</button>
 						))}
 					</div>
 				)}
@@ -150,16 +152,13 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 									className={`ij-featured-slide${post.image ? " ij-featured-slide--with-cover" : ""}`}
 								>
 									{post.image && (
-										<a href={post.url} className="ij-polaroid" style={{ display: "block" }}>
-											<img
-												src={post.image}
-												alt={post.title}
-												referrerPolicy="no-referrer"
-												className="ij-featured-cover"
-											/>
+										<a href={post.url} className="ij-polaroid" aria-label={post.title} style={{ display: "block" }}>
+											<span className="ij-featured-cover ij-media-cover">
+												<IslandCoverImage src={post.image} alt={post.title} icon="book"/>
+											</span>
 										</a>
 									)}
-									<div style={{ display: "grid", gap: 10 }}>
+									<div className="ij-featured-copy">
 										<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
 											<Tag size="small" variant="solid" color="app-orange">
 												{t(post.pinned ? "岛主置顶手账" : "近期精选")}
@@ -200,7 +199,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 
 	</>);
 	const feed=(<>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+			<div className="ij-home-feed-heading" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
 				<Title variant="ribbon" size="middle" color="app-teal">
 					{activeCat ? `${t("本页筛选")} · ${activeCat}` : currentPage === 1 ? t("最新海岛手账") : language==="en"?`Island Journal · Page ${currentPage}`:language==="ja"?`島の日記帳 · ${currentPage}ページ`:`${t("海岛手账")} · 第 ${currentPage} ${t("页")}`}
 				</Title>
@@ -233,7 +232,7 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 				</Card>
 			) : (
 				<div className="ij-post-grid">
-					{visiblePosts.map((post, idx) => <IslandArticleCard key={post.slug} post={post} index={idx} instanceId={centerCardInstances[post.slug]} settings={cardSettings} t={t}/>)}
+					{visiblePosts.map((post, idx) => <IslandArticleCard key={post.slug} post={post} index={idx} instanceId={centerCardInstances[post.slug]} preferredHeight={centerCardMinHeights[centerCardInstances[post.slug]] ?? centerCardMinHeights["home-post-card"]} settings={cardSettings} t={t}/>)}
 				</div>
 			)}
 
@@ -253,6 +252,6 @@ export const IslandHomeView: React.FC<IslandHomeViewProps> = ({
 				</div>
 			)}
 		</>);
-	const order=centerItems??["center-home-welcome","center-home-featured","center-home-posts"].map(id=>({id,slot:"top" as const}));
-	return <>{order.map(item=>widgetType(item.id)==="tags"?<IslandCenterTags key={item.id} item={item} tags={centerTags}/>:item.id==="dash-activity"||widgetType(item.id)==="dash-rhythm"?centerAnalytics&&<IslandCenterAnalytics key={item.id} item={item} data={centerAnalytics}/>:<div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{item.id==="center-home-welcome"?welcome:item.id==="center-home-featured"?featured:item.id==="center-home-posts"?feed:null}</div>)}</>;
+	const order:readonly IslandCenterItem[]=centerItems??["center-home-welcome","center-home-featured","center-home-posts"].map(id=>({id,slot:"top" as const}));
+	return <>{order.map(item=>isIslandWideNativeId(item.id)&&wideNativeData?<IslandWideNativeWidget key={item.id} item={item} data={wideNativeData} preview={wideNativePreview} initialNow={wideNativeNow}/>:widgetType(item.id)==="tags"?<IslandCenterTags key={item.id} item={item} tags={centerTags}/>:item.id==="dash-activity"||widgetType(item.id)==="dash-rhythm"?centerAnalytics&&<IslandCenterAnalytics key={item.id} item={item} data={centerAnalytics}/>:<div key={item.id} data-island-center-module={item.id} style={{display:"contents"}}>{item.id==="center-home-welcome"?welcome:item.id==="center-home-featured"?featured:item.id==="center-home-posts"?feed:item.id==="center-home-random"?<IslandDiscoveryCard item={item} id={item.id} title={item.customTitle||"随机阅读"} posts={centerRandom} limit={item.collapseAfter||4} random preview={designPreview}/>:null}</div>)}</>;
 };

@@ -1,0 +1,49 @@
+/* Dashboard-specific fixes for clipped metrics and long-ranked names. */
+.ij-dash-root {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.ij-dash-root :is(.ij-dash-panel,.ij-dash-donut-card,.ij-dash-period-box,.ij-dash-pages-box,.ij-legend-list,.ij-legend-row,.ij-china-map,.ij-china-map__rank,.ij-map-list,.ij-map-item,.ij-map-item__top,.ij-rhythm-board,.ij-hm-scroll) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ij-dash-root :is(.ij-legend-list,.ij-china-map__rank,.ij-map-list) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ij-dash-root :is(.ij-legend-name,.ij-map-item__name) {
+  min-width: 0;
+}
+.ij-dash-root .ij-map-item__pct { flex-shrink: 0; }
+.ij-dash-root .ij-rhythm-board .ij-hm-scroll { scrollbar-width: thin; }
+@container (max-width: 420px) {
+  .ij-dash-kpi { padding: 10px; gap: 7px; }
+  .ij-dash-kpi__val { min-width: 0; gap: 5px; }
+  .ij-dash-kpi__val strong, .ij-dash-kpi__val .ij-stamp-num { font-size: clamp(15px, 6.5cqi, 22px) !important; max-width: 100%; }
+  .ij-dash-kpi__val .ij-stamp-num > * { max-width: 100%; min-width: 0; padding-inline: 0; }
+  .ij-dash-kpi__label { font-size: 12px; }
+  .ij-dash-kpi__note { font-size: 10px; }
+  .ij-dash-root .ij-stamp-sticker { width: 30px; height: 30px; }
+}
+@container (max-width: 300px) {
+  .ij-dash-root .ij-stamp-card__foot { gap: 3px; }
+  .ij-dash-root .ij-stamp-sticker { width: 24px; height: 24px; }
+}
+
+.ij-dash-root .ij-legend-btn {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+.ij-dash-root .ij-legend-btn__top { min-width: 0; max-width: 100%; }
+.ij-dash-root .ij-legend-btn__top .ij-legend-left { flex: 1; min-width: 0; }
+@container (max-width: 420px) {
+  .ij-dash-root .ij-stamp-num :is(span[class*="animal-number-"], span[class*="animal-plate-"]) {
+    font-size: clamp(16px, 6cqi, 22px) !important;
+    white-space: nowrap;
+  }
+  .ij-dash-root .ij-stamp-num span[class*="animal-plate-"] { padding-inline: 4px; min-width: 0; }
+}
+@container (max-width: 300px) {
+  .ij-dash-kpi-grid { grid-template-columns: minmax(0,1fr); }
+  .ij-dash-root .ij-stamp-sticker { width: 36px; height: 36px; }
+}

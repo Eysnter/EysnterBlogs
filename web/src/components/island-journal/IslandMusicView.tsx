@@ -4,7 +4,7 @@ import ChatPublicSharePicker from "../chat/ChatPublicSharePicker";
 import {chatItemAnchor,chatItemUrl,chatTrackItemId,chatItemTarget,scrollToChatItem} from "../chat/chat-share";
 import { IslandIcon } from "./IslandIcon";
 import { orderIslandCenterModules, type IslandCenterModuleItem } from "./island-center-modules";
-import { categoryName, MusicControls, MusicCover } from "./IslandMusicWidgets";
+import { categoryName, MusicControls, MusicCover, recordArmTravel } from "./IslandMusicWidgets";
 import { fmtMusicTime, musicTrackKey, playIslandTrack, useIslandMusic } from "./island-music-runtime";
 import type { IslandMusicTrack } from "./types";
 import "./island-music.css";
@@ -50,7 +50,7 @@ export const IslandMusicView: React.FC<IslandMusicViewProps> = ({ title,playlist
 	},[playlists,designPreview]);
 	const orderedModules: Record<string,React.ReactNode> = {
 		"center-music-header": (<><section className="ij-torn-card ij-music-hero" data-center-card="music-header">
-			<div className="ij-music-turntable" aria-hidden="true"><MusicCover src={current?.cover} className={"ij-music-record "+(state.status==="playing"?"is-playing":"")}/><span className={"ij-music-arm "+(state.status==="playing"?"is-playing":"")}/><i/></div>
+			<div className="ij-music-turntable" style={{"--ij-stylus-travel":recordArmTravel(state)} as React.CSSProperties} aria-hidden="true"><MusicCover src={current?.cover} className={"ij-music-record "+(state.status==="playing"?"is-playing":"")}/><span className={"ij-music-arm "+(state.status==="playing"?"is-playing":"")}/><i/></div>
 			<div className="ij-music-hero-body"><div className="ij-music-kicker"><IslandIcon name="headphones" size={18}/>{title} <span role="status">{{idle:"待播放",ready:"已就绪",loading:"加载中",playing:"播放中",paused:"已暂停",error:"播放失败"}[state.status]}</span></div><h1>{current?.title||"选择一首歌开始收听"}</h1><p>{current?.artist||"海岛黑胶唱片机"}</p><MusicControls state={state} preview={designPreview} full/>{shareEnabled&&<ChatPublicSharePicker page={{kind:"music",title,url:"/music/"}} items={playlists.flatMap(pl=>pl.tracks.map(t=>({kind:"music",title:t.title,description:t.artist,url:chatItemUrl("music",chatTrackItemId(pl.id,t.id))})))}/>}</div>
 		</section></>),
 		"center-music-playlists": (<><Card pattern="default" className="ij-widget-card ij-music-shelf" data-center-card="music-playlists">

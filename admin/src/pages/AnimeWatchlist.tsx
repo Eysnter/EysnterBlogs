@@ -148,11 +148,11 @@ export default function AnimeWatchlist() {
 
       <div className="wc-toolbar">
         <div className="wc-chip-row">
-          <button type="button" className={`wc-chip ${filter === 'all' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('all'); changePage(1); }}>全部</button>
-          <button type="button" className={`wc-chip ${filter === 'want-watch' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('want-watch'); changePage(1); }}>想看</button>
-          <button type="button" className={`wc-chip ${filter === 'watching' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('watching'); changePage(1); }}>正在看</button>
-          <button type="button" className={`wc-chip ${filter === 'completed' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('completed'); changePage(1); }}>已完成</button>
-          <button type="button" className={`wc-chip ${filter === 'favorites' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('favorites'); changePage(1); }}>收藏</button>
+          <button type="button" aria-pressed={filter === 'all'} className={`wc-chip ${filter === 'all' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('all'); changePage(1); }}>全部</button>
+          <button type="button" aria-pressed={filter === 'want-watch'} className={`wc-chip ${filter === 'want-watch' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('want-watch'); changePage(1); }}>想看</button>
+          <button type="button" aria-pressed={filter === 'watching'} className={`wc-chip ${filter === 'watching' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('watching'); changePage(1); }}>正在看</button>
+          <button type="button" aria-pressed={filter === 'completed'} className={`wc-chip ${filter === 'completed' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('completed'); changePage(1); }}>已完成</button>
+          <button type="button" aria-pressed={filter === 'favorites'} className={`wc-chip ${filter === 'favorites' ? 'wc-chip-active' : ''}`} onClick={() => { setFilter('favorites'); changePage(1); }}>收藏</button>
         </div>
       </div>
 

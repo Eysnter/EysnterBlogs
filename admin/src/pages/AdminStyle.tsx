@@ -13,35 +13,31 @@ import {
 } from 'lucide-react';
 import { getAuthToken } from '../config/api';
 import { useToast } from '../components/useToast';
-import { HUE_PRESETS } from '../utils/hue';
-import { connectAdminStyleEditor, getAdminStyleEditorSnapshot, subscribeAdminStyleEditor, isAdminStyleDirty, previewAdminStyle, previewAdminTheme, previewAdminHue, discardAdminStyleDraft, resetAdminStyleDraft, saveAdminStyleDraft, saveImmediateAdminStyle } from '../utils/adminStyleEditor';
+
+import { connectAdminStyleEditor, getAdminStyleEditorSnapshot, subscribeAdminStyleEditor, isAdminStyleDirty, previewAdminStyle, previewAdminTheme, discardAdminStyleDraft, resetAdminStyleDraft, saveAdminStyleDraft } from '../utils/adminStyleEditor';
 import {
   type AdminBgMode,
   type AdminCardRadius,
   type AdminContentWidth,
-  type AdminCozyNavStyle,
-  type AdminCozyPalette,
+
+
   type AdminDensity,
-  type AdminUiStyle,
+
 } from '../utils/adminUiStyle';
 import AdminFontSettings from '../components/AdminFontSettings';
-import { PaletteSwatchDot } from '../components/CozyIcons';
-import { PaperStyleSample } from '../components/PaperIslandPrimitives';
+
+
 import './AdminStyle.css';
 
 export default function AdminStyle() {
   const editing=useSyncExternalStore(subscribeAdminStyleEditor,getAdminStyleEditorSnapshot,getAdminStyleEditorSnapshot);
-  const {draft:style,loading,saving,draftTheme:liveTheme,draftHue:liveHue}=editing;
+  const {draft:style,loading,saving,draftTheme:liveTheme}=editing;
   const [uploading,setUploading]=useState(false);
   const fileRef=useRef<HTMLInputElement>(null);
   const toast=useToast();
   const isDirty=isAdminStyleDirty(editing);
   useEffect(connectAdminStyleEditor,[]);
 
-  const updateModeImmediately = async (patch: Partial<AdminUiStyle>, label: string) => {
-    try{if(await saveImmediateAdminStyle(patch))toast.success(label)}
-    catch{toast.error('切换未保存，已保留当前草稿')}
-  };
   const updateStyle=previewAdminStyle;
   const handleSave=async()=>{
     try{if(await saveAdminStyleDraft())toast.success('后台样式已保存并生效')}
@@ -75,7 +71,7 @@ export default function AdminStyle() {
   };
 
   const handleApplyThemeNow=previewAdminTheme;
-  const handleApplyHueNow=previewAdminHue;
+
 
   if (loading) {
     return (
@@ -125,72 +121,9 @@ export default function AdminStyle() {
 
       <fieldset className="admin-style-form-scope" disabled={saving||uploading}>
       <section className="wc-card admin-style-card">
-        <h2 className="admin-style-card-title"><Sparkles size={17}/> 后台工作室</h2>
-        <div className="paper-style-choice-grid">
-          {([{mode:'cozy', name:'Cozy Studio', text:'原柔彩手账 · 顶部导航与 Dock'}, {mode:'paper-island',name:'纸岛工作室',text:'新活页目录 · 双工作台快捷入口'}] as const).map(option =>
-            <button type="button" key={option.mode} className="paper-style-choice" aria-pressed={style.layoutMode===option.mode} onClick={()=>{if(style.layoutMode!==option.mode) void updateModeImmediately({layoutMode:option.mode},'后台工作室已切换')}}>
-              <PaperStyleSample paper={option.mode==='paper-island'}/>
-              <strong>{option.name}</strong><small>{option.text}</small>
-            </button>)}
-        </div>
+        <h2 className="admin-style-card-title"><Sparkles size={17}/> 纸岛工作室</h2>
+        <p className="admin-style-hint">采用活页目录与双工作台快捷入口；下方设置实时预览，保存后生效。</p>
       </section>
-      {/* Cozy 独立导航偏好，仅 Cozy Studio 适用 */}
-      {style.layoutMode === 'cozy' && <section className="wc-card admin-style-card" style={{ marginBottom: 16 }}>
-        <h2 className="admin-style-card-title">
-          <Sparkles size={17} /> Cozy 手账工作台
-        </h2>
-        <p className="admin-style-hint">工作室、色板与导航切换立即保存；其余调整只预览。</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginTop: 14 }}>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>
-                柔彩色板
-              </div>
-              <div className="admin-style-seg" role="radiogroup" aria-label="Cozy 柔彩色板">
-                {(
-                  [
-                    { value: 'peach', label: '樱花轻氧' },
-                    { value: 'latte', label: '奶油拿铁' },
-                    { value: 'mint', label: '森屿薄荷' },
-                  ] as { value: AdminCozyPalette; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`admin-style-seg-btn ${style.cozyPalette === opt.value ? 'active' : ''}`}
-                    onClick={() => void updateModeImmediately({ cozyPalette: opt.value }, `已切换色板：${opt.label}`)}
-                  >
-                    <PaletteSwatchDot palette={opt.value} size={11} />
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6, color: 'var(--text-secondary)' }}>
-                主导航位置
-              </div>
-              <div className="admin-style-seg" role="radiogroup" aria-label="Cozy 主导航风格">
-                {(
-                  [
-                    { value: 'notebook', label: '顶部轻盈导航栏' },
-                    { value: 'dock', label: '底部悬浮胶囊 Dock' },
-                  ] as { value: AdminCozyNavStyle; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`admin-style-seg-btn ${style.cozyNavStyle === opt.value ? 'active' : ''}`}
-                    onClick={() => void updateModeImmediately({ cozyNavStyle: opt.value }, `已切换主导航：${opt.label}`)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-      </section>}
-
       <AdminFontSettings />
 
       <div className="admin-style-grid">
@@ -200,7 +133,7 @@ export default function AdminStyle() {
             <ImageIcon size={17} /> 背景与壁纸
           </h2>
 
-          <div className="admin-style-seg" role="radiogroup" aria-label="背景模式">
+          <div className="admin-style-seg" role="group" aria-label="背景模式">
             {(
               [
                 { value: 'default', label: '无壁纸' },
@@ -212,6 +145,7 @@ export default function AdminStyle() {
                 key={opt.value}
                 type="button"
                 className={`admin-style-seg-btn ${style.bgMode === opt.value ? 'active' : ''}`}
+                  aria-pressed={style.bgMode === opt.value}
                 onClick={() => updateStyle({ bgMode: opt.value })}
               >
                 {opt.label}
@@ -263,6 +197,7 @@ export default function AdminStyle() {
               max={80}
               step={2}
               value={style.bgOverlayOpacity}
+              aria-label="背景遮罩浓度"
               onChange={(e) => updateStyle({ bgOverlayOpacity: Number(e.target.value) })}
             />
           </div>
@@ -278,6 +213,7 @@ export default function AdminStyle() {
               max={20}
               step={1}
               value={style.bgBlur}
+              aria-label="背景虚化程度"
               onChange={(e) => updateStyle({ bgBlur: Number(e.target.value) })}
             />
           </div>
@@ -290,7 +226,7 @@ export default function AdminStyle() {
             <button
               type="button"
               role="switch"
-              aria-checked={style.bgDrift}
+              aria-checked={style.bgDrift} aria-label="背景缓慢漂移动效"
               className={`admin-style-switch ${style.bgDrift ? 'on' : ''}`}
               onClick={() => updateStyle({ bgDrift: !style.bgDrift })}
             />
@@ -300,10 +236,10 @@ export default function AdminStyle() {
         {/* 2. 毛玻璃与卡片 */}
         <section className="wc-card admin-style-card">
           <h2 className="admin-style-card-title">
-            <Sparkles size={17} /> {style.layoutMode === 'paper-island' ? '纸张与卡片' : '毛玻璃与卡片质感'}
+            <Sparkles size={17} /> 纸张与卡片
           </h2>
 
-          {(style.layoutMode === 'cozy' || style.bgMode !== 'default') && <>
+          {style.bgMode !== 'default' && <>
           <div className="admin-style-slider-row">
             <div className="admin-style-slider-head">
               <span>卡片不透明度</span>
@@ -315,6 +251,7 @@ export default function AdminStyle() {
               max={98}
               step={1}
               value={style.cardOpacity}
+              aria-label="卡片不透明度"
               onChange={(e) => updateStyle({ cardOpacity: Number(e.target.value) })}
             />
             <span className="admin-style-hint">建议 80%–92%，越高越清晰</span>
@@ -331,6 +268,7 @@ export default function AdminStyle() {
               max={24}
               step={1}
               value={style.cardBlur}
+              aria-label="毛玻璃模糊强度"
               onChange={(e) => updateStyle({ cardBlur: Number(e.target.value) })}
             />
           </div>
@@ -338,7 +276,7 @@ export default function AdminStyle() {
           </>}
           <div className="admin-style-field">
             <label>卡片圆角风格</label>
-            <div className="admin-style-seg">
+            <div className="admin-style-seg" role="group" aria-label="卡片圆角风格">
               {(
                 [
                   { value: 'compact', label: '利落 (10px)' },
@@ -350,6 +288,7 @@ export default function AdminStyle() {
                   key={opt.value}
                   type="button"
                   className={`admin-style-seg-btn ${style.cardRadius === opt.value ? 'active' : ''}`}
+                  aria-pressed={style.cardRadius === opt.value}
                   onClick={() => updateStyle({ cardRadius: opt.value })}
                 >
                   {opt.label}
@@ -367,7 +306,7 @@ export default function AdminStyle() {
 
           <div className="admin-style-field">
             <label>后台明暗模式（当前：{liveTheme === 'dark' ? '深色' : '浅色'}）</label>
-            <div className="admin-style-seg">
+            <div className="admin-style-seg" role="group" aria-label="后台明暗模式">
               {(
                 [
                   { value: 'light', label: '浅色模式' },
@@ -379,6 +318,7 @@ export default function AdminStyle() {
                   key={opt.value}
                   type="button"
                   className={`admin-style-seg-btn ${style.defaultTheme === opt.value ? 'active' : ''}`}
+                  aria-pressed={style.defaultTheme === opt.value}
                   onClick={() => handleApplyThemeNow(opt.value)}
                 >
                   {opt.label}
@@ -387,33 +327,6 @@ export default function AdminStyle() {
             </div>
           </div>
 
-          {style.layoutMode === 'cozy' && <div className="admin-style-field">
-            <label>主题色相（当前：{liveHue}°）</label>
-            <div className="admin-style-hue-presets">
-              {HUE_PRESETS.map((preset) => (
-                <button
-                  key={preset.hue}
-                  type="button"
-                  className={`admin-style-hue-chip ${liveHue === preset.hue ? 'active' : ''}`}
-                  onClick={() => handleApplyHueNow(preset.hue)}
-                >
-                  <span
-                    className="admin-style-hue-dot"
-                    style={{ background: `hsl(${preset.hue}, 65%, 56%)` }}
-                  />
-                  {preset.name}
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              value={liveHue}
-              onChange={(e) => handleApplyHueNow(Number(e.target.value))}
-              className="admin-style-hue-bar"
-            />
-          </div>}
         </section>
 
         {/* 4. 布局与显示密度 */}
@@ -422,9 +335,16 @@ export default function AdminStyle() {
             <LayoutIcon size={17} /> 布局与显示密度
           </h2>
 
+          <label className="admin-style-toggle-row">
+            <div><strong>默认展开左侧目录</strong><span>布置过程仍可随时收起或打开。</span></div>
+            <button type="button" role="switch" aria-label="默认展开左侧目录"
+              aria-checked={style.sidebarDefaultExpanded}
+              className={'admin-style-switch '+(style.sidebarDefaultExpanded?'on':'')}
+              onClick={()=>updateStyle({sidebarDefaultExpanded:!style.sidebarDefaultExpanded})}/>
+          </label>
           <div className="admin-style-field">
             <label>内容区最大宽度</label>
-            <div className="admin-style-seg">
+            <div className="admin-style-seg" role="group" aria-label="内容区最大宽度">
               {(
                 [
                   { value: 'standard', label: '标准 1280px' },
@@ -436,6 +356,7 @@ export default function AdminStyle() {
                   key={opt.value}
                   type="button"
                   className={`admin-style-seg-btn ${style.contentMaxWidth === opt.value ? 'active' : ''}`}
+                  aria-pressed={style.contentMaxWidth === opt.value}
                   onClick={() => updateStyle({ contentMaxWidth: opt.value })}
                 >
                   {opt.label}
@@ -446,7 +367,7 @@ export default function AdminStyle() {
 
           <div className="admin-style-field">
             <label>界面留白密度</label>
-            <div className="admin-style-seg">
+            <div className="admin-style-seg" role="group" aria-label="界面留白密度">
               {(
                 [
                   { value: 'comfortable', label: '舒适留白' },
@@ -457,6 +378,7 @@ export default function AdminStyle() {
                   key={opt.value}
                   type="button"
                   className={`admin-style-seg-btn ${style.density === opt.value ? 'active' : ''}`}
+                  aria-pressed={style.density === opt.value}
                   onClick={() => updateStyle({ density: opt.value })}
                 >
                   {opt.label}

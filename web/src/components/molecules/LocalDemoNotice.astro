@@ -1,0 +1,10 @@
+---
+interface Props { enabled:boolean }
+const {enabled}=Astro.props;
+---
+{enabled&&<aside id="local-demo-data" role="status" class="local-demo-notice" data-local-demo-data-notice><strong>模拟数据 · 本地开发</strong><span>统计、天气和友链检测示例不代表真实数据；此模式不会发布到生产站点。</span></aside>}
+<style>
+.local-demo-notice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid currentColor;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent);color:#99631d;padding:10px 14px;margin:0 0 12px;font-size:.83rem;line-height:1.5}
+.local-demo-notice strong{font-weight:800;white-space:nowrap}
+:global(.dark) .local-demo-notice,:global(html[data-theme="dark"]) .local-demo-notice{color:#f5c375}
+</style>

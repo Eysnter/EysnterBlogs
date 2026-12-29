@@ -32,3 +32,43 @@ test("local isolated fixture remains available, production never falls back to l
   assert.ok(workbenchIngress(request,local,"127.0.0.1",{},"preview"));
  }
 });
+
+test("local launch with an explicit public origin preserves the exact local preview and broker",()=>{
+ for(const alias of ["127.0.0.1","localhost"]){
+  const front=`http://${alias}:13471`, parent=`http://${alias}:15173`;
+  const local=new URL(front+"/_appearance-preview/");
+  const request=new Request(local,{headers:{host:local.host,origin:parent}});
+  for(const config of [{BLOG_PUBLIC_ORIGIN:front},{BLOG_PUBLIC_ORIGIN:front,BLOG_WORKBENCH_PARENT_ORIGIN:parent}]){
+   assert.deepEqual(workbenchIngress(request,local,"127.0.0.1",config,"preview"),{frontOrigin:front,parentOrigin:parent});
+   assert.deepEqual(workbenchIngress(request,local,"::1",config,"broker"),{frontOrigin:front,parentOrigin:parent});
+   const broker=new URL(`http://${alias}:13513/_workbench-frame/`);
+   assert.deepEqual(workbenchIngress(new Request(broker,{headers:{host:broker.host}}),broker,"127.0.0.1",config,"broker"),{frontOrigin:front,parentOrigin:parent});
+  }
+ }
+});
+test("explicit local launch rejects alias mismatch, wrong ports and mixed or untrusted configuration",()=>{
+ const local=new URL("http://127.0.0.1:13471/_appearance-preview/");
+ const front=local.origin,parent="http://127.0.0.1:15173",config={BLOG_PUBLIC_ORIGIN:front};
+ const request=(extra={})=>new Request(local,{headers:{host:local.host,origin:parent,...extra}});
+ for(const bad of [{BLOG_PUBLIC_ORIGIN:front,BLOG_WORKBENCH_PARENT_ORIGIN:"https://admin.eysnter.cn"},{BLOG_PUBLIC_ORIGIN:"https://blog.eysnter.cn",BLOG_WORKBENCH_PARENT_ORIGIN:parent},{BLOG_PUBLIC_ORIGIN:front,BLOG_WORKBENCH_PARENT_ORIGIN:"http://localhost:15173"},{BLOG_PUBLIC_ORIGIN:"http://127.0.0.1:13472"},{BLOG_PUBLIC_ORIGIN:front+"/"},{BLOG_WORKBENCH_PARENT_ORIGIN:parent}]){
+  assert.equal(workbenchIngress(request(),local,"127.0.0.1",bad,"preview"),null);
+ }
+ for(const extra of [{host:"localhost:13471"},{host:"127.0.0.1:13472"},{origin:"http://localhost:15173"},{origin:"https://admin.eysnter.cn"},{origin:"http://localhost:15173.evil.invalid"},{authorization:"Bearer dummy"},{cookie:"probe=1"},{forwarded:"for=127.0.0.1"},{"x-forwarded-for":"127.0.0.1"},{"x-forwarded-host":"127.0.0.1"}]){
+  assert.equal(workbenchIngress(request(extra),local,"127.0.0.1",config,"preview"),null);
+ }
+ const alias=new URL("http://localhost:13471/_appearance-preview/");
+ // Astro's hardened standalone adapter uses its own localhost URL when
+ // allowedDomains is not configured, but keeps the actual HTTP Host header.
+ const fallback=new Request(alias,{headers:{host:local.host,origin:parent}});
+ assert.deepEqual(workbenchIngress(fallback,alias,"127.0.0.1",config,"preview"),{frontOrigin:front,parentOrigin:parent});
+ const fallbackBroker=new URL("http://localhost:13513/_workbench-frame/");
+ assert.deepEqual(workbenchIngress(new Request(fallbackBroker,{headers:{host:"127.0.0.1:13513"}}),fallbackBroker,"127.0.0.1",config,"broker"),{frontOrigin:front,parentOrigin:parent});
+ for(const bad of [new URL("http://example.invalid:13471/_appearance-preview/"),new URL("http://localhost:13472/_appearance-preview/"),new URL("https://localhost:13471/_appearance-preview/")]){
+  assert.equal(workbenchIngress(new Request(bad,{headers:{host:local.host,origin:parent}}),bad,"127.0.0.1",config,"preview"),null);
+ }
+ const wrongPort=new URL("http://127.0.0.1:13472/_appearance-preview/");
+ assert.equal(workbenchIngress(new Request(wrongPort,{headers:{host:wrongPort.host,origin:parent}}),wrongPort,"127.0.0.1",config,"preview"),null);
+ assert.equal(workbenchIngress(request({origin:"http://localhost:15173"}),local,"127.0.0.1",config,"broker"),null);
+ assert.equal(workbenchIngress(request(),local,"10.0.0.1",config,"preview"),null);
+ assert.equal(workbenchIngress(request(),new URL(local.href+"?probe=1"),"127.0.0.1",config,"preview"),null);
+});

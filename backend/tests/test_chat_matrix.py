@@ -207,6 +207,7 @@ def test_public_and_admin_route_boundary_and_no_secret_echo(factory):
     with TestClient(app) as client:
         assert client.get("/api/v1/chat/admin/matrix").status_code==401
         assert client.put("/api/v1/chat/admin/matrix",json=payload).status_code==401
+        assert client.put("/api/v1/chat/admin/matrix/pause",json={"paused":True}).status_code==401
         assert client.get("/public/chat/matrix/public-status?room_id=1").json()=={"enabled":False,"connected":False,"connection_state":"disabled"}
         app.dependency_overrides[get_current_active_superuser]=lambda:object()
         rejected=client.put("/api/v1/chat/admin/matrix",json={**payload,"access_token":"do-not-echo-secret"})
@@ -217,6 +218,8 @@ def test_public_and_admin_route_boundary_and_no_secret_echo(factory):
         status=client.get("/public/chat/matrix/public-status?room_id=1").json()
         assert status["enabled"] and set(status)=={"enabled","connected","connection_state"}
         assert not client.get("/public/chat/matrix/public-status?room_id=2").json()["enabled"]
+        paused=client.put("/api/v1/chat/admin/matrix/pause",json={"paused":True});assert paused.status_code==200 and not paused.json()["enabled"]
+        resumed=client.put("/api/v1/chat/admin/matrix/pause",json={"paused":False});assert resumed.status_code==200 and resumed.json()["enabled"]
 
 
 def test_core_post_message_to_matrix_outbox_and_real_serializer_broadcast(factory,monkeypatch):
@@ -423,4 +426,102 @@ def test_outbound_multiple_images_real_upload_and_text_edit(factory,monkeypatch,
             message=db.get(ChatMessage,mid);message.text="after edit";message.edited_at=datetime.utcnow();assert mx.enqueue_local_edit(db,message);db.commit()
         await server.tick(factory)
         replacement=server.out[-1];assert replacement["m.relates_to"]["rel_type"]=="m.replace" and replacement["m.new_content"]["body"].endswith("after edit")
+    asyncio.run(scenario())
+
+def test_bridge_limits_original_actor_and_whole_site(factory,monkeypatch):
+    monkeypatch.setattr(mx,"MAX_ACTOR_EVENTS_PER_MINUTE",2,raising=False)
+    monkeypatch.setattr(mx,"MAX_SITE_EVENTS_PER_MINUTE",3,raising=False)
+    with factory() as db:
+        configure_bridge(db)
+        first=message(db,True);assert mx.enqueue_local_message(db,first)
+        db.flush();assert mx.enqueue_local_message(db,first)
+        assert mx.enqueue_local_message(db,message(db,True))
+        assert not mx.enqueue_local_message(db,message(db,True))
+        other=ChatIdentity(id=2,public_id=str(uuid4()),nickname="Other",role="guest",source="local",token_hash="1"*64,expires_at=datetime.utcnow()+timedelta(days=1),is_active=True)
+        db.add(other);db.flush()
+        for allowed in (True,False):
+            msg=message(db,True);msg.identity_id=other.id;db.flush()
+            assert mx.enqueue_local_message(db,msg) is allowed
+        db.commit()
+        assert db.query(ChatMatrixOutbox).count()==3
+
+
+def test_manual_pause_cancels_pending_and_does_not_replay(factory):
+    async def scenario():
+        server=Homeserver()
+        with factory() as db:configure_bridge(db)
+        await server.tick(factory)
+        with factory() as db:
+            old=message(db,True);assert mx.enqueue_local_message(db,old);db.commit()
+            assert not mx.set_paused(db,True)["enabled"]
+            assert db.query(ChatMatrixOutbox).one().state=="cancelled"
+            assert not mx.enqueue_local_message(db,message(db,True));db.commit()
+        before=len(server.requests);await server.tick(factory);assert len(server.requests)==before
+        server.timeline=[event("$paused")]
+        with factory() as db:assert mx.set_paused(db,False)["enabled"]
+        await server.tick(factory)
+        assert not server.sends
+        with factory() as db:
+            assert not db.query(ChatMatrixEventMap).filter_by(matrix_event_id="$paused").count()
+            queued=message(db,True);assert mx.enqueue_local_message(db,queued);db.flush()
+            db.query(ChatMatrixOutbox).filter_by(local_message_id=queued.id).one().created_at=datetime.utcnow()-timedelta(minutes=5)
+            db.commit()
+        server.timeline=[];await server.tick(factory)
+        assert not server.sends
+        with factory() as db:assert db.query(ChatMatrixOutbox).filter_by(error="delivery_expired").count()==1
+    asyncio.run(scenario())
+
+
+def test_bridge_media_batch_admission_and_dispatch_window(factory,monkeypatch):
+    from app.models.chat_matrix import ChatMatrixAction
+    monkeypatch.setattr(mx,"MAX_ACTOR_EVENTS_PER_MINUTE",2)
+    monkeypatch.setattr(mx,"MAX_SITE_EVENTS_PER_MINUTE",3)
+    with factory() as db:
+        configure_bridge(db)
+        row=message(db,True);row.attachment_id=1
+        db.add_all([ChatMessageAttachment(message_id=row.id,attachment_id=n,position=n-1) for n in (1,2,3)])
+        db.flush()
+        assert not mx.enqueue_local_message(db,row)
+        assert not db.query(ChatMatrixOutbox).count() and not db.query(ChatMatrixAction).count()
+        db.delete(db.query(ChatMessageAttachment).filter_by(message_id=row.id,attachment_id=3).one());db.flush()
+        assert mx.enqueue_local_message(db,row);db.flush()
+        assert db.query(ChatMatrixAction).filter_by(kind="media").count()==1
+        assert not mx.enqueue_local_message(db,message(db,True))
+        assert mx.dispatch_allowed(db,1) and mx.dispatch_allowed(db,1) and not mx.dispatch_allowed(db,1)
+        assert mx.dispatch_allowed(db,2) and not mx.dispatch_allowed(db,3)
+
+def test_queue_rate_indexes_are_idempotent_and_usable(factory):
+    from sqlalchemy import inspect,text
+    with factory() as db:
+        bind=db.get_bind()
+        mx.ensure_matrix_rate_indexes(bind);mx.ensure_matrix_rate_indexes(bind)
+        for table,index,kind in (("chat_matrix_outbox","ix_chat_matrix_outbox_rate","send"),("chat_matrix_actions","ix_chat_matrix_actions_rate","media")):
+            found={item["name"]:item["column_names"] for item in inspect(bind).get_indexes(table)}
+            assert found[index]==["created_at","kind"]
+            plan=db.execute(text(f"EXPLAIN QUERY PLAN SELECT id FROM {table} WHERE created_at >= :since AND kind=:kind LIMIT 60"),{"since":"2026-01-01","kind":kind}).all()
+            assert index in str(plan)
+
+def test_member_bridge_permissions_and_moderated_pending_send(factory):
+    async def scenario():
+        server=Homeserver()
+        with factory() as db:configure_bridge(db)
+        await server.tick(factory)
+        with factory() as db:
+            guest=message(db,True);assert mx.enqueue_local_message(db,guest)
+            member=ChatIdentity(id=2,public_id=str(uuid4()),nickname="Registered",role="member",source="local",token_hash="1"*64,expires_at=datetime.utcnow()+timedelta(days=1),is_active=True)
+            db.add(member);db.flush()
+            row=message(db,True);row.identity_id=member.id;db.flush();assert mx.enqueue_local_message(db,row)
+            db.get(ChatSettings,1).allow_guest_write=False
+            db.commit()
+        await server.tick(factory)
+        with factory() as db:
+            assert len(server.sends)==1
+            assert db.query(ChatMatrixOutbox).filter_by(local_message_id=1).one().state=="cancelled"
+            assert db.query(ChatMatrixOutbox).filter_by(local_message_id=2).one().state=="sent"
+            queued=message(db,True);queued.identity_id=2;db.flush();assert mx.enqueue_local_message(db,queued)
+            db.add(ChatModeration(identity_id=2,room_id=1,kind="mute",reason="fixture",is_active=True));db.commit()
+        await server.tick(factory)
+        assert len(server.sends)==1
+        with factory() as db:
+            assert db.query(ChatMatrixOutbox).filter_by(local_message_id=3).one().state=="cancelled"
     asyncio.run(scenario())

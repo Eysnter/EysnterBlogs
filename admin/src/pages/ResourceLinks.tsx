@@ -126,7 +126,7 @@ export default function ResourceLinks() {
                     <button
                       type="button"
                       onClick={() => { setSelectedCategory(''); setPage(1); }}
-                      className={`reslinks-stat-item ${selectedCategory === '' ? 'active' : ''}`}
+                      aria-pressed={selectedCategory === ''} className={`reslinks-stat-item ${selectedCategory === '' ? 'active' : ''}`}
                     >
                       <span>全部</span>
                       <span className="reslinks-stat-count">{categories.reduce((sum, cat) => sum + (cat.count || 0), 0)}</span>
@@ -136,7 +136,7 @@ export default function ResourceLinks() {
                         key={i}
                         type="button"
                         onClick={() => { setSelectedCategory(cat.category || ''); setPage(1); }}
-                        className={`reslinks-stat-item ${selectedCategory === cat.category ? 'active' : ''}`}
+                        aria-pressed={selectedCategory === cat.category} className={`reslinks-stat-item ${selectedCategory === cat.category ? 'active' : ''}`}
                       >
                         <span>{cat.category || '未分类'}</span>
                         <span className="reslinks-stat-count">{cat.count || 0}</span>

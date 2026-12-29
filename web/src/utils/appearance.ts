@@ -1,6 +1,7 @@
 import { sidebarConfig as defaultSidebarConfig } from "@/config/sidebarConfig";
 import type { McSpec, McStyle } from "@utils/mc-types";
 import { normalizePostListMode, type PostCardWidth, type PostListCoverSide, type PostListMode } from "@/types/postListConfig";
+import {normalizeIslandNavigation,normalizeIslandNavigationWidth,normalizeNavigationOptions,normalizeNavigationOverrides,type NavigationOptions,type NavigationOverrides,type IslandNavigationItem,type IslandNavigationWidth} from './island-navigation';
 import type { SidebarColumn, SidebarConfig, SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
 import type { TexturePreset } from "@/types/textureConfig";
 import {
@@ -20,7 +21,9 @@ import {
 	type PageWidgetScope,
 	type PageWidgetsConfig,
 } from "@utils/page-widgets";
-import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, type IslandArticleCardSettings } from "@/components/island-journal/island-article-card-settings";
+import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, normalizeIslandArticleListMode, type IslandArticleCardSettings } from "@/components/island-journal/island-article-card-settings";
+import { normalizeIslandColorIntensity, type IslandColorIntensity } from "@/components/island-journal/island-color-intensity";
+export type { IslandColorIntensity };
 export type { CustomWidgetDef, PageWidgetItem, PageWidgetLayout, PageWidgetScope, PageWidgetsConfig };
 
 export type SiteThemeId = "shirone" | "island-journal";
@@ -34,6 +37,7 @@ export type IslandClockStyle = "digital" | "analog" | "flip" | "lcd";
 export type IslandChartTooltipMode = "docked" | "floating" | "corner" | "smart";
 
 export interface IslandThemeSettings extends IslandArticleCardSettings {
+  archiveDefaultFold: "all-open"|"latest-year"|"collapsed";
   pageWidthSingle: number;
   pageWidthDual: number;
   pageWidthSolo: number;
@@ -42,7 +46,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   articleMaxWidth: number;
   columnGap: number;
   pageSize: number;
-  listMode: "grid" | "list" | "list-right";
+  listMode: "grid" | "list" | "list-right" | "grid-wide-3";
   globalCoverDisplay: "follow" | "hide" | "show";
   showCategoryBar: boolean;
   mobileMainFirst: boolean;
@@ -55,10 +59,15 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
 	accent: IslandAccentId;
 	paperPattern: IslandPaperPattern;
 	colorStyle: IslandColorStyle;
+	colorIntensity: IslandColorIntensity;
 	textureOpacity: number;
 	textureMotion: boolean;
 	wallpaperStyle: IslandWallpaperStyle;
 	wallpaperNavPosition: "wallpaper" | "content";
+	navigationWidth:IslandNavigationWidth;
+	navigationLinks:IslandNavigationItem[]|null;
+	navigationOptions:NavigationOptions;
+	navigationOverrides:NavigationOverrides;
 	allowVisitorDisplaySettings: boolean;
 	referencePackEnabled: boolean;
 	homeCardStyle: "auto" | "rain-postcard" | "glass" | "journal" | "summer-letter";
@@ -82,6 +91,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
 	cursor: IslandCursorStyle;
 	profileCardStyle: ProfileCardStyle;
 	chartTooltipMode: IslandChartTooltipMode;
+	musicPlayerStyle: "pocket" | "turntable";
 }
 
 export type SiteSkinPreset = "default" | "sakura-story" | "starlight-neon" | "qinglan-scroll" | "sunset-amber" | "minimal-paper";
@@ -328,6 +338,7 @@ export interface AppearanceSettings {
 		calendarMilestones: CalendarMilestone[];
 		greetingSignature: string;
 		comments: {
+			provider: "native" | "waline";
 			enable: boolean;
 			requireModeration: boolean;
 			guestbookWelcome: string;
@@ -364,8 +375,8 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		textureOpacity: 0.12,
 		textureMotion: true,
 		skinPreset: "default",
-		siteTheme: "shirone",
-		allowVisitorSiteThemeSwitch: true,
+		siteTheme: "island-journal",
+		allowVisitorSiteThemeSwitch: false,
 		siteThemeVersion: 1,
 	},
 	island: {
@@ -378,6 +389,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
     columnGap: 22,
     pageSize: 8,
     ...DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS,
+    archiveDefaultFold:"all-open",
     listMode: "grid",
     globalCoverDisplay: "follow",
     showCategoryBar: true,
@@ -391,10 +403,15 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
     accent: "mint",
 		paperPattern: "dots",
 		colorStyle:"native",
+		colorIntensity:"calm",
 		textureOpacity:0.12,
 		textureMotion:true,
 		wallpaperStyle: "aemeath-hero",
 		wallpaperNavPosition: "wallpaper",
+		navigationWidth:"content",
+		navigationLinks:null,
+		navigationOptions:{},
+		navigationOverrides:{},
 		allowVisitorDisplaySettings: true,
 		referencePackEnabled: true,
 		homeCardStyle: "auto",
@@ -418,6 +435,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		cursor: "island-default",
 		profileCardStyle: "witchcat",
 		chartTooltipMode: "docked",
+		musicPlayerStyle: "pocket",
 	},
 	banner: {
 		innerBannerMode: "auto",
@@ -569,6 +587,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 		],
 		greetingSignature: "",
 		comments: {
+			provider: "native",
 			enable: true,
 			requireModeration: false,
 			guestbookWelcome: "欢迎来到 Eysnter 的星光留言板！无论路过打卡、交流技术、推荐好歌，还是想交换友链，都可以留下一句脚印 ✨",
@@ -699,7 +718,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			].includes(asStr(t.skinPreset))
 				? asStr(t.skinPreset)
 				: "default") as SiteSkinPreset,
-			siteTheme: (asStr(t.siteTheme) === "island-journal" ? "island-journal" : "shirone") as SiteThemeId,
+			siteTheme: (asStr(t.siteTheme) === "shirone" ? "shirone" : "island-journal") as SiteThemeId,
 			allowVisitorSiteThemeSwitch: asBool(t.allowVisitorSiteThemeSwitch, DEFAULT_APPEARANCE.theme.allowVisitorSiteThemeSwitch),
 			siteThemeVersion: Math.max(1, Math.round(clamp(t.siteThemeVersion, 1, 999999, 1))),
 		},
@@ -713,7 +732,8 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
       columnGap: Math.round(clamp(isl.columnGap ?? 22, 8, 40, 22)),
       pageSize: Math.round(clamp(isl.pageSize ?? l.pageSize ?? 8, 1, 30, 8)),
       ...normalizeIslandArticleCardSettings(isl),
-      listMode: isl.listMode === "list" || isl.listMode === "list-right" ? isl.listMode : "grid",
+      archiveDefaultFold:isl.archiveDefaultFold==="latest-year"||isl.archiveDefaultFold==="collapsed"?isl.archiveDefaultFold:"all-open",
+      listMode: normalizeIslandArticleListMode(isl.listMode),
       globalCoverDisplay: (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "hide" ? "hide" : (isl.globalCoverDisplay ?? l.globalCoverDisplay) === "show" ? "show" : "follow",
       showCategoryBar: asBool(isl.showCategoryBar, asBool(l.showCategoryBar, true)),
       mobileMainFirst: asBool(isl.mobileMainFirst,true),
@@ -730,12 +750,17 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 				? asStr(isl.paperPattern)
 				: DEFAULT_APPEARANCE.island.paperPattern) as IslandPaperPattern,
 			colorStyle: (VALID_STYLES.has(asStr(isl.colorStyle))?asStr(isl.colorStyle):"native") as IslandColorStyle,
+			colorIntensity: normalizeIslandColorIntensity(isl.colorIntensity),
 			textureOpacity: clamp(isl.textureOpacity,0,0.35,0.12),
 			textureMotion: asBool(isl.textureMotion,true),
 			wallpaperStyle: (["aemeath-hero", "journal-hero", "banner-waves", "glass-overlay", "none"].includes(asStr(isl.wallpaperStyle))
 				? asStr(isl.wallpaperStyle)
 				: DEFAULT_APPEARANCE.island.wallpaperStyle) as IslandWallpaperStyle,
 			wallpaperNavPosition: isl.wallpaperNavPosition === "content" ? "content" : "wallpaper",
+			navigationWidth:normalizeIslandNavigationWidth(isl.navigationWidth),
+			navigationLinks:normalizeIslandNavigation(isl.navigationLinks),
+			navigationOptions:normalizeNavigationOptions(isl.navigationOptions),
+			navigationOverrides:normalizeNavigationOverrides(isl.navigationOverrides),
 			allowVisitorDisplaySettings: asBool(isl.allowVisitorDisplaySettings,true),
 			referencePackEnabled: asBool(isl.referencePackEnabled,true),
 			homeCardStyle: isl.homeCardStyle==="rain-postcard"||isl.homeCardStyle==="glass"||isl.homeCardStyle==="journal"||isl.homeCardStyle==="summer-letter"?isl.homeCardStyle:"auto",
@@ -753,6 +778,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			showHighlighter: asBool(isl.showHighlighter, DEFAULT_APPEARANCE.island.showHighlighter),
 			showHudClock: asBool(isl.showHudClock, DEFAULT_APPEARANCE.island.showHudClock),
 			clockStyle: (["digital","analog","flip","lcd"].includes(asStr(isl.clockStyle)) ? asStr(isl.clockStyle) : "digital") as IslandClockStyle,
+			musicPlayerStyle: isl.musicPlayerStyle==="turntable"?"turntable":"pocket",
 			showHomeCarousel: asBool(isl.showHomeCarousel, DEFAULT_APPEARANCE.island.showHomeCarousel),
       fonts: normalizeIslandFonts(isl.fonts, f),
       centerCardBackgrounds: sanitizeCenterCardBackgrounds(isl.centerCardBackgrounds ?? l.centerCardBackgrounds),
@@ -1035,6 +1061,7 @@ export function mergeAppearance(raw?: Record<string, unknown> | null): Appearanc
 			comments: (() => {
 				const c = e.comments && typeof e.comments === "object" ? (e.comments as Record<string, unknown>) : {};
 				return {
+					provider: c.provider === "waline" ? "waline" : "native",
 					enable: asBool(c.enable, DEFAULT_APPEARANCE.extras.comments.enable),
 					requireModeration: asBool(c.requireModeration, DEFAULT_APPEARANCE.extras.comments.requireModeration),
 					guestbookWelcome:

@@ -4,6 +4,11 @@ import axios from 'axios';
 import { Receipt, Plus, Pencil, Trash2, Check, X, ExternalLink } from 'lucide-react';
 import { getAuthToken } from '../config/api';
 import { useToast } from '../components/useToast';
+import './Bills.css';
+
+function formatBillAmount(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(2) : '—';
+}
 
 interface BillItem {
   id: number;
@@ -148,7 +153,7 @@ export default function Bills() {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div className="wc-page bills-page" style={{ display: 'grid', gap: 16 }}>
       <header className="wc-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, padding: '16px 20px' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -170,10 +175,10 @@ export default function Bills() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         {[
-          { label: '年化固定开销', value: `¥ ${summary.yearly_recurring.toFixed(2)}` },
-          { label: '折合月均运维', value: `¥ ${summary.monthly_avg.toFixed(2)}` },
-          { label: '一次性投入', value: `¥ ${summary.one_time_total.toFixed(2)}` },
-          { label: '累计记录条目', value: `${summary.count} 项` },
+          { label: '年化固定开销', value: `¥ ${formatBillAmount(summary.yearly_recurring)}` },
+          { label: '折合月均运维', value: `¥ ${formatBillAmount(summary.monthly_avg)}` },
+          { label: '一次性投入', value: `¥ ${formatBillAmount(summary.one_time_total)}` },
+          { label: '累计记录条目', value: `${summary.count ?? '—'} 项` },
         ].map((kpi) => (
           <div key={kpi.label} className="wc-card" style={{ padding: '14px 18px' }}>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{kpi.label}</div>
@@ -252,6 +257,7 @@ export default function Bills() {
           <p style={{ color: 'var(--text-secondary)' }}>加载中…</p>
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>
+            {items.length === 0 && <div className="wc-empty"><div className="wc-empty-icon"><Receipt size={24} strokeWidth={1.5}/></div><p>暂无账单记录，可以在上方新增账单。</p></div>}
             {items.map((item) => (
               <div
                 key={item.id}
@@ -280,7 +286,7 @@ export default function Bills() {
                   {item.note && <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>{item.note}</div>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <strong style={{ fontSize: 16 }}>¥ {item.amount.toFixed(2)}</strong>
+                  <strong style={{ fontSize: 16 }}>¥ {formatBillAmount(item.amount)}</strong>
                   <button type="button" className="wc-btn wc-btn-secondary" onClick={() => openEdit(item)}>
                     <Pencil size={13} /> 编辑
                   </button>

@@ -242,3 +242,19 @@
   gap: 0.6rem;
   margin-top: 0.25rem;
 }
+
+/* Shared image picker follows the same paper & dark palette as the host. */
+.wc-media-modal{--media-accent:var(--paper-accent,var(--primary-500));--media-soft:var(--paper-accent-soft,var(--bg-active));--media-surface:var(--paper-surface,var(--bg-card));--media-line:var(--paper-line,var(--border));max-height:calc(100dvh - 2rem);background:var(--media-surface);border-color:var(--media-line);color:var(--text-primary)}
+.wc-media-modal-icon,.wc-media-drop-ico{background:var(--media-soft);color:var(--media-accent)}
+.wc-media-modal-tabs{background:var(--cozy-paper-alt,var(--bg-hover));border:1px solid var(--media-line)}
+.wc-media-tab.active{background:var(--media-surface);color:var(--media-accent);box-shadow:0 0 0 1px var(--media-accent)}
+.wc-media-dropzone{border-color:color-mix(in srgb,var(--media-accent) 50%,var(--media-line));background:color-mix(in srgb,var(--media-soft) 40%,var(--media-surface))}
+.wc-media-dropzone:hover,.wc-media-dropzone.drag-over{border-color:var(--media-accent);background:var(--media-soft)}
+.wc-media-uploading{color:var(--media-accent)}
+.wc-media-preview-box{border-color:var(--media-line);background:var(--cozy-paper-alt,var(--bg-card-raised))}
+.wc-media-preview-badge.ok{background:var(--state-success-surface);color:var(--state-success-foreground)}
+.wc-media-preview-warn{background:var(--state-warning-surface);color:var(--state-warning-foreground)}
+.wc-media-error{background:var(--state-error-surface);color:var(--state-error-foreground)}
+.wc-media-modal-header,.wc-media-modal-tabs{flex:none;min-width:0}.wc-media-modal-title-wrap,.wc-media-modal-title{min-width:0;overflow-wrap:anywhere}.wc-media-modal-body{min-height:0;overscroll-behavior:contain}.wc-media-modal-actions{flex-wrap:wrap}
+@media(max-width:700px),(pointer:coarse){.wc-media-modal-backdrop{padding:.75rem}.wc-media-modal{max-height:calc(100dvh - 1.5rem)}.wc-media-tab,.wc-media-modal-header .wc-icon-btn{min-height:44px}.wc-media-modal-header,.wc-media-modal-body{padding-inline:1rem}.wc-media-modal-tabs{margin-inline:1rem}}
+@media(prefers-reduced-motion:reduce){.wc-media-modal-backdrop,.wc-media-tab,.wc-media-dropzone{animation:none;transition:none}}

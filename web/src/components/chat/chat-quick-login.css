@@ -1,0 +1,16 @@
+/* Shared by the tea room and the Island Passport. The native dialog keeps focus in the confirmation. */
+.ec-quick-login-dialog{width:min(390px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;padding:0;border:1px solid var(--chat-line,var(--ip-line,#cad8c7));border-radius:17px;background:var(--chat-surface,var(--ip-paper,#fcfaf2));color:var(--chat-ink,var(--ip-ink,#30443a));box-shadow:0 16px 44px #1b34263b;font:inherit}
+.ec-quick-login-dialog::backdrop{background:#182b2480;backdrop-filter:blur(2px)}
+.ec-quick-login-content{display:grid;gap:13px;padding:19px}
+.ec-quick-login-content>header{display:flex;align-items:center;gap:10px}
+.ec-quick-login-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:var(--chat-accent-soft,var(--ip-leaf-soft,#e3eddc));color:var(--chat-accent,var(--ip-leaf,#51765b))}
+.ec-quick-login-content h3{margin:0!important;font-size:18px!important;color:inherit!important}
+.ec-quick-login-content p{margin:3px 0 0!important;font-size:12px!important;line-height:1.65;color:var(--chat-muted,var(--ip-muted,#657368));text-align:left}
+.ec-quick-login-identity{display:flex;align-items:center;gap:11px;border:1px solid var(--chat-line,var(--ip-line,#cad8c7));border-radius:12px;padding:11px;background:var(--chat-rail,var(--ip-warm,#f1f4e9))}
+.ec-quick-login-identity>span{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:var(--chat-accent-soft,var(--ip-leaf-soft,#e1ecd9));color:var(--chat-accent,var(--ip-leaf,#50785c));font-size:13px;font-weight:750}
+.ec-quick-login-identity>div{min-width:0;display:grid;gap:3px}.ec-quick-login-identity strong{font-size:14px;overflow-wrap:anywhere}.ec-quick-login-identity small{font-size:10px;color:var(--chat-muted,var(--ip-muted,#67796c))}
+.ec-quick-login-buttons{display:grid;gap:7px}.ec-quick-login-buttons button{font:inherit;font-size:13px;min-height:41px;width:100%;border-radius:9px}
+.ec-quick-login-forget{border:0;background:transparent;color:var(--chat-muted,var(--ip-muted,#67796c));font:inherit;font-size:11px;padding:4px;cursor:pointer;text-align:center}
+.ec-quick-login-forget:hover{text-decoration:underline}
+.ec-quick-login-dialog button:focus-visible{outline:2px solid var(--chat-accent,var(--ip-leaf,#51765b));outline-offset:2px}
+@media(max-width:400px){.ec-quick-login-content{padding:15px;gap:11px}.ec-quick-login-dialog{max-height:calc(100dvh - 26px)}}

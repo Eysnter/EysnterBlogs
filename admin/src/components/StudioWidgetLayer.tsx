@@ -1,10 +1,11 @@
+import {validLiveHeight} from '../utils/workbenchLiveHeight';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { measuredWidgetDocument, type NativeWidgetContext, type WidgetStudioPublicData } from '../utils/widgetStudioPublicPreview';
 import { widgetType } from '../utils/islandCenterLayout';
 import { WIDGET_CATALOG_MAP, isCustomWidgetId, type PageWidgetId } from '../utils/pageWidgetsCatalog';
 import {mountWorkbenchFrame,usePreferTrustedWorkbenchFrame} from '../utils/opaqueFrameViewport';
 
-interface WidgetBox { id:PageWidgetId; x:number; y:number; width:number; height:number; }
+interface WidgetBox { id:PageWidgetId; x:number; y:number; width:number; height:number; minHeight:number; }
 interface LayerGeometry { width:number; height:number; boxes:WidgetBox[]; }
 interface PaintBundle { channel:string;nonce:string;html:string; }
 const widths=(g:LayerGeometry)=>JSON.stringify([Math.round(g.width),g.boxes.map(b=>[b.id,Math.round(b.width)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
@@ -53,7 +54,7 @@ export function measureStudioWidgetLayer(grid:HTMLElement,data:WidgetStudioPubli
   const y=round((box.top-rect.top)/scale-px(style.borderTopWidth));
   const w=round(box.width/scale),h=round(box.height/scale);
   if(![x,y,w,h].every(Number.isFinite)||w<1||h<0||x< -2||y< -2||x+w>MAX_DIMENSION||y+h>MAX_DIMENSION)continue;
-  boxes.push({id,x:Math.max(0,x),y:Math.max(0,y),width:w,height:h});
+  const requested=Number(node.dataset.previewHeight||0);boxes.push({id,x:Math.max(0,x),y:Math.max(0,y),width:w,height:h,minHeight:validLiveHeight(requested)?requested:0});
   if(boxes.length===MAX_BOXES)break;
  }
  const height=boxes.length?Math.ceil(Math.max(1,...boxes.map(box=>box.y+Math.max(1,box.height)))):0;
@@ -121,7 +122,7 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
   function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;measure()})}
   scheduleRef.current=schedule;
   const mo=new MutationObserver(schedule);
-  mo.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','data-preview-widget','data-preview-render','data-preview-scope']});
+  mo.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','data-preview-widget','data-preview-render','data-preview-scope','data-preview-height']});
   const paper=grid.closest('.ws-paper');
   if(paper)mo.observe(paper,{attributes:true,attributeFilter:['class','style','hidden','data-single','data-device','data-disabled']});
   const viewport=grid.closest('.ws-viewport');
@@ -150,7 +151,7 @@ export default function StudioWidgetLayer({gridRef,data,enabled=false,onReady}:P
   const allowed=new Set(visibleIds);
   function sendLayout(){
    if(!connected||!el!.contentWindow)return;
-   const slots=latestGeometry.current.boxes.filter(box=>allowed.has(box.id)).map(({id,x,y,width})=>({id,x,y,width}));
+   const slots=latestGeometry.current.boxes.filter(box=>allowed.has(box.id)).map(({id,x,y,width,minHeight})=>({id,x,y,width,minHeight}));
    const key=JSON.stringify(slots);
    if(key===lastLayout)return;
    clearTagHover();

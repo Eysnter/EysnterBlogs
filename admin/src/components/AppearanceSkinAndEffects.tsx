@@ -1,3 +1,4 @@
+import {IslandMusicStyleControls} from "./IslandMusicStyleControls";
 import { useState } from 'react';
 import { IslandHomeCardChoices } from './IslandHomeCardChoices';
 import { Globe, Plus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
@@ -81,7 +82,11 @@ export const SITE_SKIN_PRESETS: SiteSkinPresetSpec[] = [
   },
 ];
 
-export function SiteSkinPresetSection({
+export function SiteSkinPresetSection({section='all'}:{section?:'all'|'shared'|'presets';settings:AppearanceSettings;setSettings:(next:AppearanceSettings)=>void}) {
+ return section==='presets'?null:<section className="wc-card appearance-section"><h2 className="appearance-section-title"><Sparkles size={18}/>海岛手账</h2><p className="appearance-hint">当前唯一启用的前台外观。历史配置保留，访客无需重新选择。</p></section>;
+}
+// Preserved rollback renderer; no active UI imports this legacy choice.
+export function LegacySiteSkinPresetSection({
   settings,
   setSettings,
   section='all',
@@ -538,6 +543,11 @@ export function IslandThemeSettingsSection({
       </div>
 
       <div className="appearance-field" style={{ marginBottom: 14 }}>
+        <label>播放器外观（侧栏与音乐馆共享）</label>
+        <IslandMusicStyleControls value={island.musicPlayerStyle} onChange={musicPlayerStyle=>patchIsland({musicPlayerStyle})}/>
+      </div>
+
+<div className="appearance-field" style={{ marginBottom: 14 }}>
         <label>图表提示框（可单卡覆盖）</label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 8 }}>
           {ISLAND_CHART_TOOLTIP_MODES.map((m) => {
@@ -612,40 +622,7 @@ export function IslandThemeSettingsSection({
           </label>
         ))}
 
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 10,
-            padding: '10px 12px',
-            borderRadius: 12,
-            border: settings.layout.dashboardDemoData
-              ? '1.5px solid var(--primary-600, #7751b4)'
-              : '1px solid var(--hairline, #e5e5ef)',
-            background: settings.layout.dashboardDemoData
-              ? 'color-mix(in srgb, var(--primary-600, #7751b4) 7%, var(--bg-primary, #fff))'
-              : 'var(--bg-secondary, #faf9fc)',
-            cursor: 'pointer',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={Boolean(settings.layout.dashboardDemoData)}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                layout: { ...settings.layout, dashboardDemoData: e.target.checked },
-              })
-            }
-            style={{ marginTop: 3 }}
-          />
-          <span style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ fontSize: 13 }}>统计图表使用本地示例数据（公网不生效）（开发调试）</strong>
-            <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-              本地无访客时开启，可立即预览曲线图、环图、玫瑰图、中国地图与 7×24 热力图（双主题生效，上线后关闭即可）
-            </span>
-          </span>
-        </label>
+        <p style={{fontSize:12,color:'var(--text-secondary)'}}>本地模拟数据开关已移至访客分析 → 站点管理；不会修改真实统计。</p>
       </div>
     </section>
   );
@@ -771,7 +748,7 @@ export function CreativeAtmosphereSection({
       </div>
 
       <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--hairline, #e8e5ef)' }}>
-        <strong style={{ fontSize: 13.5, display: 'block', marginBottom: 8 }}>原生评论与留言板设置（MySQL 自建，零第三方依赖）</strong>
+        <strong style={{ fontSize: 13.5, display: 'block', marginBottom: 8 }}>评论与留言板设置</strong>
         <div className="appearance-grid-3">
           <div className="appearance-field">
             <label>评论与留言板总开关</label>
@@ -793,6 +770,13 @@ export function CreativeAtmosphereSection({
             </select>
           </div>
           <div className="appearance-field">
+            <label>评论提供方式</label>
+            <select className="appearance-select" value={settings.extras.comments.provider==='waline'?'waline':'native'} onChange={(e)=>setSettings({...settings,extras:{...settings.extras,comments:{...settings.extras.comments,provider:e.target.value==='waline'?'waline':'native'}}})}>
+              <option value="native">原生评论（MySQL）</option>
+              <option value="waline">Waline（独立评论与登录）</option>
+            </select>
+          </div>
+          {settings.extras.comments.provider!=='waline'&&<div className="appearance-field">
             <label>访客发言审核策略</label>
             <select
               className="appearance-select"
@@ -811,7 +795,7 @@ export function CreativeAtmosphereSection({
               <option value="review">先审后发（需后台通过后展示）</option>
             </select>
           </div>
-          <div className="appearance-field">
+          }{settings.extras.comments.provider!=='waline'&&<div className="appearance-field">
             <label>敏感/广告拦截词（逗号分隔）</label>
             <input
               type="text"
@@ -828,7 +812,8 @@ export function CreativeAtmosphereSection({
               }
               placeholder="例如：代开发票, 赌博, 广告词"
             />
-          </div>
+          </div>}
+          {settings.extras.comments.provider==='waline'&&<p style={{margin:0,alignSelf:'center',fontSize:12,color:'var(--text-secondary)'}}>服务地址由部署环境管理；审核和防垃圾规则在 Waline 中设置。原生留言不会删除。</p>}
         </div>
         <div className="appearance-field" style={{ marginTop: 8 }}>
           <label>留言板顶部欢迎语</label>

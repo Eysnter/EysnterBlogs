@@ -2,18 +2,14 @@
 import { getTagUrl } from "@utils/url-utils";
 import { i18n } from "@i18n/translation";
 import I18nKey from "@i18n/i18nKey";
-import PublicAnalyticsDashboard from "@components/molecules/PublicAnalyticsDashboard.astro";
-import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer.astro";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
+import {islandWideNativeData} from "@components/island-journal/island-wide-native-data";
+import {parseIslandDisplayPrefs,ISLAND_DISPLAY_COOKIE} from "@components/island-journal/island-display-prefs";
 import { IslandDashboardView } from "@components/island-journal/IslandDashboardView";
-import { resolveSiteTheme } from "@utils/site-theme";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-import { mergeAppearance, resolveIslandPageWidgets, resolvePageWidgets } from "@utils/appearance";
-import { wc3GridModifier } from "@utils/page-widgets";
-import { resolveIslandCenterItems } from "@utils/island-center-layout";
-import { widgetItemHostAttrs } from "@utils/widget-card-bg";
-import { articleIndex, requestProfile } from "@utils/preview";
+import { mergeAppearance, resolveIslandPageWidgets } from "@utils/appearance";
+import { isIslandWideNativeId, resolveIslandCenterItems } from "@utils/island-center-layout";
+import { articleIndex, requestProfile,requestArticles } from "@utils/preview";
 import { period, readPublicDashboard } from "@utils/public-analytics-dashboard";
 import { sectionForWidget } from "@utils/widget-sections";
 
@@ -39,21 +35,22 @@ const appearance = mergeAppearance(profile?.appearance_settings);
 const dashboard = await readPublicDashboard(days, Astro.request, {
 	useLocalDemo: appearance.layout.dashboardDemoData === true,
 });
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
-const idx = siteTheme === "island-journal"
-	? await articleIndex(Astro.request).catch(() => ({
+const idx = await articleIndex(Astro.request).catch(() => ({
 			tags: [] as { name: string; count: number }[],
 			categories: [] as { name: string; count: number; url: string }[],
 			stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
-		}))
-	: null;
-const widgets = siteTheme === "island-journal" ? resolveIslandPageWidgets(appearance, "dashboard") : resolvePageWidgets(appearance, "dashboard");
-const gridMod = wc3GridModifier(widgets);
+		}));
+const widgets = resolveIslandPageWidgets(appearance, "dashboard");
 const sideWidgetIds = [...widgets.left, ...widgets.right].map((w) => w.id);
+const centerItems=resolveIslandCenterItems(widgets,"dashboard",appearance.island.dashboardSections);
+const nativeActive=centerItems.some(x=>isIslandWideNativeId(x.id));
+const nativePosts=centerItems.some(x=>x.id==="calendar")?await requestArticles(Astro.request).catch(()=>[]):[];
+const wideNativePreview=Boolean(activeAppearancePreview());
+const islandLanguage=wideNativePreview||appearance.island.allowVisitorDisplaySettings===false?"zh-CN":parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value).language||"zh-CN";
+const wideNativeData=nativeActive&&idx?islandWideNativeData({request:Astro.request,appearance,profile,categories:idx.categories,stats:idx.stats,posts:nativePosts,design,preview:wideNativePreview,language:islandLanguage}):undefined;
 const title = i18n(I18nKey.siteDashboard);
 ---
 
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={title} description="探索本站的访问脉冲、创作节奏与匿名统计" pageScope="dashboard">
 		<IslandDashboardView
 			client:load
@@ -69,52 +66,14 @@ const title = i18n(I18nKey.siteDashboard);
 			categories={(idx?.categories || []).map((c) => ({ name: c.name, count: c.count }))}
 			tags={(idx?.tags || []).map((t) => ({ ...t, url: getTagUrl(t.name) }))}
 			sections={appearance.island.dashboardSections}
-			centerItems={resolveIslandCenterItems(widgets,"dashboard",appearance.island.dashboardSections)}
+			centerItems={centerItems}
+			wideNativeData={wideNativeData}
+			wideNativePreview={wideNativePreview}
+			wideNativeNow={Date.now()}
 			sideWidgetIds={sideWidgetIds}
 			contentActivity={siteSummary.content_activity ?? []}
 			designPreview={design}
 			chartTooltipMode={appearance.island.chartTooltipMode}
 		/>
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={title} description="探索本站的访问脉冲、创作节奏与匿名统计" page="dashboard">
-	<div class={`wc3-grid wd-page ${gridMod}`.trim()}>
-		{(["left", "center", "right"] as const).map((side) =>
-			side === "center" ? (
-				<div class="wc3-col wc3-center">
-					<PublicAnalyticsDashboard
-						state={dashboard}
-						days={days}
-						avatar={profile?.profile_image}
-						contentActivity={siteSummary.content_activity ?? []}
-						articleCount={siteSummary.article_count ?? 0}
-						diaryCount={siteSummary.diary_count ?? 0}
-						sideWidgetIds={sideWidgetIds}
-						sections={appearance.layout.dashboardSections}
-					/>
-				</div>
-			) : (
-				widgets[side].length > 0 && (
-					<div class={`wc3-col wc3-${side}`}>
-						{[
-							{ cls: "wc3-top-group", list: widgets[side].filter((w) => w.slot !== "sticky") },
-							{ cls: "wc3-sticky-group", list: widgets[side].filter((w) => w.slot === "sticky") },
-						].map(
-							(group) =>
-								group.list.length > 0 && (
-									<div class={group.cls}>
-										{group.list.map((item) => (
-											<div data-design-widget={design ? item.id : undefined} {...widgetItemHostAttrs(item)}>
-												<UniversalWidgetRenderer item={item} useWitchProfile={true} />
-											</div>
-										))}
-									</div>
-								),
-						)}
-					</div>
-				)
-			),
-		)}
-	</div>
-</MainGridLayout>
-)}
+

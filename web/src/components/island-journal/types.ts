@@ -1,12 +1,6 @@
 import type { PageWidgetId, PageWidgetItem } from "@utils/page-widgets";
 
-export interface IslandNavItem {
-	name: string;
-	url?: string;
-	pageKey?: string;
-	external?: boolean;
-	children?: IslandNavItem[];
-}
+export type IslandNavItem = import('@utils/island-navigation').IslandNavigationItem;
 
 export interface IslandPostSummary {
 	id: number;
@@ -30,6 +24,8 @@ export interface IslandProfileInfo {
 	bio: string;
 	avatar: string;
 	announcement: string;
+	announcementClosable?:boolean;
+	announcementDuration?:number;
 	socialLinks: { name: string; url: string; icon: string }[];
 	siteStartDate: string;
 	greetingSignature?: string;
@@ -44,6 +40,7 @@ export interface IslandSiteStats {
 }
 
 export interface IslandRecentComment {
+	provider?: "waline";
 	id: number;
 	nickname: string;
 	avatar?: string;
@@ -131,6 +128,7 @@ export interface IslandDedicatedData {
 		playlists: { id: string; title: string; cover?: string; count: number }[];
 		recentTracks: IslandMusicTrack[];
 	};
+	anime?: import("../../data/anime").AnimeItem[];
 	skills?: {
 		total: number;
 		totalDays: number;
@@ -177,7 +175,10 @@ export interface IslandDedicatedData {
 }
 
 export interface IslandSidebarData {
+ localDemoData?:boolean;
 	language?: import("./island-locale").IslandLanguage;
+	tagSortMode?: import("./island-discovery").TagSort;
+	tagFitWidth?:number;
 	profile: IslandProfileInfo;
 	stats: IslandSiteStats;
 	categories: { name: string; count: number; url: string }[];

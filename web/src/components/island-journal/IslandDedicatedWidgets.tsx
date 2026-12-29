@@ -1,6 +1,8 @@
 import { translateIsland, type IslandLanguage } from "./island-locale";
 import React, { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Card, CountUp, NoData, Progress, Tag, type TagColor } from "animal-island-ui";
+import { IslandSkillWidget } from "./IslandSkillWidgets";
+import { IslandAnimeWidget } from "./IslandAnimeWidgets";
 import { IslandIcon } from "./IslandIcon";
 import { IslandSidebarStats } from "./IslandSidebarStats";
 import { IslandMusicDedicatedWidget } from "./IslandMusicWidgets";
@@ -216,7 +218,7 @@ export function renderIslandDedicatedWidget(
 		case "friend-rss-mini":
 			return <FriendRecentLetters key={id} friends={friends} title={title} item={w} t={t}/>;
 		case "friend-status":
-			return <FriendHealth key={id} friends={friends} title={title} isPreview={isPreview} t={t}/>;
+			return <FriendHealth key={id} friends={friends} title={title} isPreview={isPreview} simulated={data.localDemoData===true} t={t}/>;
 
 		case "friend-tags":
 			return (
@@ -316,156 +318,17 @@ export function renderIslandDedicatedWidget(
 			return <IslandMusicDedicatedWidget key={id} item={w} data={data} preview={isPreview} t={t} />;
 
 		/* ================= 4. 技能树 5 卡 ================= */
+		case "anime-status":
+		case "anime-genres":
+		case "anime-watching":
+			return <IslandAnimeWidget id={id} items={data.dedicated?.anime||[]} title={title} limit={w.collapseAfter}/>;
 		case "skill-summary":
-			return (
-				<Card key={id} pattern="app-green" className="ij-widget-card ij-has-sticker">
-					<img className="ij-corner-sticker" src="/images/island-stickers/skills-coding.webp" alt="" loading="lazy" aria-hidden="true" />
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="skills" size={18} />
-							<span>{title || "技能树总览"}</span>
-						</span>
-						<Tag size="small" variant="solid" color="app-green">
-							平均 {skills?.avgYears ?? "0.0"} 年
-						</Tag>
-					</div>
-					<IslandChartBox
-						type="column"
-						compact
-						isPreview={isPreview}
-						height={180}
-						legend={false}
-						categories={["技能项", "领域", "项目"]}
-						series={[
-							{
-								name: "数量",
-								data: [
-									{ name: "技能项", value: skills?.total ?? 0, color: "#19c8b9" },
-									{ name: "领域", value: skills?.categories.length ?? 0, color: "#f59e0b" },
-									{ name: "项目", value: skills?.projectCount ?? 0, color: "#f472b6" },
-								],
-							},
-						]}
-					/>
-					<div className="ij-metric-ribbon">
-						<span>累计深耕 <strong>{(skills?.totalDays ?? 0).toLocaleString("zh-CN")}</strong> 天</span>
-						<a href="/skills/">完整技能树 →</a>
-					</div>
-				</Card>
-			);
-
-		case "skill-levels": {
-			const levels = skills?.levels || [];
-			return (
-				<Card key={id} pattern="app-yellow" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="trophy" size={18} />
-							<span>{title || "熟练度雷达"}</span>
-						</span>
-					</div>
-					{levels.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无技能分布" />
-					) : (
-						<>
-							<IslandChartBox
-								type={levels.length >= 3 ? "radar" : "bar"}
-								compact
-								isPreview={isPreview}
-								height={190}
-								legend={false}
-								categories={levels.map((l) => l.label)}
-								series={[{ name: "技能项", data: levels.map((l) => l.count), color: "#f59e0b" }]}
-							/>
-							<IslandColorLegend
-								rows={levels.map((l) => ({ name: l.label, count: l.count }))}
-								palette={ISLAND_WARM_PALETTE}
-								showCount
-							/>
-						</>
-					)}
-				</Card>
-			);
-		}
-
+		case "skill-levels":
 		case "skill-learning":
-			return (
-				<Card key={id} pattern="app-teal" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="clock" size={18} />
-							<span>{title || "长期深耕技能"}</span>
-						</span>
-					</div>
-					{!skills || skills.topLearning.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无学习记录" />
-					) : (
-						<RankedBarList
-							rows={skills.topLearning.slice(0, 5).map((sk) => ({
-								name: sk.name,
-								count: sk.days,
-								href: `/skills/${sk.id}/`,
-							}))}
-							limit={5}
-						/>
-					)}
-				</Card>
-			);
-
-		case "skill-categories": {
-			const cats = skills?.categories || [];
-			return (
-				<Card key={id} pattern="app-pink" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="folder" size={18} />
-							<span>{title || "技术领域玫瑰图"}</span>
-						</span>
-					</div>
-					{cats.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无技能分类" />
-					) : (
-						<IslandPolarChart
-							variant="rose"
-							rows={cats}
-							palette={ISLAND_PALETTE}
-							centerTitle="技能"
-							unit="项"
-							isPreview={isPreview}
-						/>
-					)}
-				</Card>
-			);
-		}
-
+		case "skill-categories":
 		case "skill-projects":
-			return (
-				<Card key={id} pattern="default" className="ij-widget-card">
-					<div className="ij-widget-head">
-						<span className="ij-widget-head-title">
-							<IslandIcon name="projects" size={18} />
-							<span>{title || "代表项目集"}</span>
-						</span>
-						<a href="/projects/" className="ij-widget-jump">
-							全部
-						</a>
-					</div>
-					{!skills || skills.projects.length === 0 ? (
-						<NoData variant="simple" size="small" title="暂无展示项目" />
-					) : (
-						<div style={{ display: "grid", gap: 8 }}>
-							{skills.projects.slice(0, 4).map((p, idx) => (
-								<a key={p.name + idx} href={p.url || "/projects/"} className="ij-proj-mini">
-									<span className="ij-proj-mini__title">{p.name}</span>
-									{p.desc && <span className="ij-proj-mini__desc">{p.desc}</span>}
-								</a>
-							))}
-						</div>
-					)}
-				</Card>
-			);
+			return <IslandSkillWidget id={id} data={skills} title={title} limit={w.collapseAfter} isPreview={isPreview}/>;
 
-		/* ================= 5. 仪表盘 & 全站数据分析 12 卡（全面图表化、拒绝千篇一律） ================= */
 		case "visit-stats": {
 			const hasReport = Boolean(analytics?.hasReport);
 			const recentTrend = (analytics?.trend || []).slice(-10);

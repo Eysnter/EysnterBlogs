@@ -1,0 +1,21 @@
+/* Reading feed content has its own intrinsic-width limits; shell sizes remain unchanged. */
+.ij-featured-copy{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:10px;}
+.ij-featured-copy :is(h2,p,.ij-post-title-link){min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.ij-featured-copy>div:first-child>*{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ij-home-categories>.ij-home-category-button{max-width:min(100%,24ch);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:4px 10px;}
+.ij-home-categories>.ij-home-category-button:focus-visible{outline:2px solid var(--ij-ink-strong);outline-offset:-2px;}
+.ij-home-feed-heading,.ij-home-feed-heading>*{min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.ij-home-feed-heading>div{flex-wrap:wrap;}
+
+.ij-featured-slide .ij-featured-cover.ij-media-cover{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--ij-paper-deep);}
+.ij-featured-slide .ij-featured-cover.ij-media-cover>img{object-fit:cover;}
+
+/* The carousel is an excerpt, rather than a second full article. */
+.ij-featured-copy h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+.ij-featured-copy p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+
+.ij-welcome-row>div:first-child{min-width:0;max-width:100%;}
+.ij-welcome-title{min-width:0;}
+.ij-welcome-title>svg{flex:none;}
+.ij-welcome-title>span{min-width:0;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+.ij-welcome-sub{max-width:100%;overflow-wrap:anywhere;}

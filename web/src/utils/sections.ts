@@ -8,7 +8,8 @@ import type { CompassShelf } from "@/data/compass";
 import type { AlbumGroup, AlbumIndexItem } from "@/types/album";
 import type { PublicMomentItem } from "./content-utils";
 import { activeAppearancePreview } from "./appearance-preview-context";
-import { demoFriends, demoCircle, demoMusic, demoMoments, demoSkills, demoDashboard } from "./design-preview-fixtures";
+import { cachedPublicRequest } from "./public-request-cache";
+import { demoFriends, demoCircle, demoMusic, demoMoments, demoSkills, demoDashboard, demoAnime } from "./design-preview-fixtures";
 
 export interface FriendHealthInfo {
  status: "online" | "slow" | "offline" | "restricted" | "unknown" | "blocked";
@@ -125,18 +126,23 @@ type Sections = {
 };
 
 export const publicOrigin = (process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001")+"/public/";
+/** Map each design fixture to its exact public section return contract.
+ * Indexed access remains type-safe without casting a narrowed generic key
+ * to the intersection of unrelated section payloads. */
+const designSections: { [K in keyof Sections]?: () => Sections[K] } = {
+ friends: demoFriends, circle: demoCircle, music: demoMusic, moments: demoMoments,
+ anime: demoAnime, skills: demoSkills, dashboard: demoDashboard,
+};
 export async function section<K extends keyof Sections>(page:K): Promise<Sections[K]> {
  if(activeAppearancePreview()?.purpose==="design"){
-  if(page==="friends")return demoFriends() as Sections[K];
-  if(page==="circle")return demoCircle() as Sections[K];
-  if(page==="music")return demoMusic() as Sections[K];
-  if(page==="moments")return demoMoments() as unknown as Sections[K];
-  if(page==="skills")return demoSkills() as Sections[K];
-  if(page==="dashboard")return demoDashboard() as Sections[K];
+  const provider=designSections[page];
+  if(provider)return provider();
  }
- const response = await fetch(publicOrigin+page,{cache:"no-store",signal:AbortSignal.timeout(5000)});
- if(!response.ok) throw new Error("Section unavailable: "+page);
- return response.json();
+ return cachedPublicRequest("section:"+page, async()=>{
+  const response = await fetch(publicOrigin+page,{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!response.ok) throw new Error("Section unavailable: "+page);
+  return response.json() as Promise<Sections[K]>;
+ });
 }
 export async function album(id:string): Promise<AlbumGroup|null> {
  if(!/^\d+$/.test(id)) return null;

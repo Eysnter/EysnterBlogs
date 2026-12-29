@@ -1,21 +1,26 @@
 ---
+import { announcementConfig } from "@/config/announcementConfig";
 import { islandMusicLibrary, islandLibraryTrack } from "@components/island-journal/island-music-library";
 import "@components/island-journal/island-journal.css";
 import "@components/island-journal/island-visitor-display.css";
 import "../styles/textures.css";
 import "../styles/widget-min-height.css";
 import "@components/island-journal/island-palette.css";
+import "@components/island-journal/island-color-intensity.css";
 import { islandPaletteInline } from "@components/island-journal/island-palette";
 import { islandAmbientTexture } from "@components/island-journal/island-display-prefs";
 import "../styles/ui-links.css";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseIslandDisplayPrefs, ISLAND_DISPLAY_COOKIE, type IslandDisplayPrefs } from "@components/island-journal/island-display-prefs";
+import { islandWideGridCss } from "@components/island-journal/island-wide-grid";
 import { IslandHeader } from "@components/island-journal/IslandHeader";
+import {resolveNavigationSettings,normalizeIslandNavigation} from '@utils/island-navigation';
 import { IslandPortfolioIntro } from "@components/island-journal/IslandPortfolioIntro";
 import { ISLAND_INTRO_OPTIONS } from "@components/island-journal/island-intro-options";
 import { IslandWallpaperHero } from "@components/island-journal/IslandWallpaperHero";
 import type { IslandHeading } from "@components/island-journal/IslandSideWidgets";
+import IslandOriginalToc from "@components/island-journal/IslandOriginalToc.astro";
 import IslandWidgetColumn from "@components/island-journal/IslandWidgetColumn.astro";
 import { resolveIslandSidebarPlan } from "@components/island-journal/island-sidebar-plan";
 import { centerCardBackgroundCss,centerCardMinHeightCss } from "@utils/widget-card-bg";
@@ -30,7 +35,7 @@ import type {
 	IslandSeriesItem,
 	IslandSidebarData,
 } from "@components/island-journal/types";
-import { navBarConfig } from "@/config/navBarConfig";
+import { navBarConfig, unavailableFeatureRoutes } from "@/config/navBarConfig";
 import { expressiveCodeConfig, profileConfig, siteConfig } from "@/config";
 import {
 	buildIslandTypographyCss,
@@ -42,16 +47,21 @@ import {
 	type PageWidgetScope,
 } from "@utils/appearance";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import { readWalineRecent } from "@utils/waline-managed";
 import { resolveAsset, resolveImageAsset } from "@utils/asset-utils";
-import { getListedPostsList, getSeriesCatalog } from "@utils/content-utils";
-import { resolveNavBarLinks } from "@utils/nav-utils";
-import { articleIndex, requestArticles, requestProfile } from "@utils/preview";
+import { getSeriesCatalog } from "@utils/content-utils";
+import { resolveNavBarLinks, pruneUnavailableNavLinks, pruneSubscriptionGuideLinks } from "@utils/nav-utils";
+import { articleIndex, requestArticles, requestProfile,readArticles } from "@utils/preview";
+import {isLocalDemoData} from "@utils/local-demo-data";
+import LocalDemoNotice from "@components/molecules/LocalDemoNotice.astro";
 import { readPublicDashboard,period } from "@utils/public-analytics-dashboard";
 import { section, type FriendCirclePayload, type RichFriendItem } from "@utils/sections";
-import { normaliseSeriesSlug } from "@utils/series-utils";
+import { publicSeriesMembers } from "@utils/series-utils";
 import { getTagUrl, toAbsoluteUrl, url } from "@utils/url-utils";
 import { visitEventKeys } from "@utils/visit-analytics-tracker";
+import { skillSummary } from "@components/island-journal/island-skill-data";
 import { sectionForWidget } from "@utils/widget-sections";
+import { canonicalSiteRoot } from "@utils/public-discovery";
 
 interface Props {
 	title?: string;
@@ -82,40 +92,50 @@ const apiOrigin = process.env.BLOG_API_ORIGIN || "http://127.0.0.1:18001";
 const adminPreview = activeAppearancePreview();
 const design = adminPreview?.purpose === "design";
 
-const [profile, posts, idx, recentCommentsRaw, musicRaw, momentsRaw, seriesCatalog, localListedPosts] = await Promise.all([
-	requestProfile(Astro.request).catch(() => null),
-	requestArticles(Astro.request).catch(() => []),
-	articleIndex(Astro.request).catch(() => ({
-		tags: [],
-		totalPosts: 0,
-		categories: [],
-		stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
-	})),
-	design ? Promise.resolve([
-		{id:1,nickname:"示例岛民",content:"这是一条设计预览的留言。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-20T09:00:00Z"},
-		{id:2,nickname:"纸上星光",content:"欢迎一起记录日常。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-18T09:00:00Z"},
-	]) : fetch(`${apiOrigin}/public/comments/recent?limit=50`, { cache: "no-store", signal: AbortSignal.timeout(2500) })
-		.then((r) => (r.ok ? r.json() : []))
-		.catch(() => []),
-	section("music").catch(() => []),
-	section("moments").catch(() => []),
-	design ? Promise.resolve(new Map()) : getSeriesCatalog().catch(() => new Map()),
-	design ? Promise.resolve([]) : getListedPostsList().catch(() => []),
+const profilePromise=requestProfile(Astro.request).catch(()=>null);
+const [profile, posts, idx] = await Promise.all([
+ profilePromise,
+ requestArticles(Astro.request).catch(() => []),
+ articleIndex(Astro.request).catch(() => ({
+  tags: [], totalPosts: 0, categories: [],
+  stats: { posts: 0, words: 0, tags: 0, categories: 0, days: 1, lastActivity: null },
+ })),
 ]);
-
+const localDemo=isLocalDemoData(profile,Astro.request)&&!adminPreview;
 const appearance = mergeAppearance(profile?.appearance_settings);
 const islandCfg = appearance.island;
-const resolvedWidgets = resolveIslandPageWidgets(appearance, isPostPage ? "post" : pageScope);
-const allActiveWidgetIds = new Set([...resolvedWidgets.left, ...resolvedWidgets.right].map((w) => w.id));
-const needFriends = [...allActiveWidgetIds].some((id) => id.startsWith("friend-"));
-const needCircle = [...allActiveWidgetIds].some((id) => id.startsWith("circle-") || id === "friend-rss-mini");
-const needSkills = [...allActiveWidgetIds].some((id) => id.startsWith("skill-"));
-const needAnalytics = [...allActiveWidgetIds].some((id) => id.startsWith("dash-") || id === "visit-stats");
-
+const effectiveScope = isPostPage ? "post" : pageScope;
+const resolvedWidgets = resolveIslandPageWidgets(appearance,effectiveScope);
+const collapseEmpty = islandCfg.collapseEmptySidebars === true;
+const plan = resolveIslandSidebarPlan(resolvedWidgets,effectiveScope,{
+ design,enabled:islandCfg.sidebarEnable,arrangement:islandCfg.sidebarArrangement,side:islandCfg.sidebarSide,
+ collapseEmpty,headings:headings.length>0,represented:Astro.props.representedWidgets
+});
+const {left:leftWidgetsClean,right:rightWidgetsClean,hasLeft:hasLeftSidebar,hasRight:hasRightSidebar}=plan;
+const allActiveWidgetIds = new Set([...leftWidgetsClean,...rightWidgetsClean].map(w=>w.id));
+const needFriends = [...allActiveWidgetIds].some(id=>id.startsWith("friend-"));
+const needCircle = [...allActiveWidgetIds].some(id=>id.startsWith("circle-") || id === "friend-rss-mini");
+const needAnime = [...allActiveWidgetIds].some(id=>id.startsWith("anime-"));
+const needSkills = [...allActiveWidgetIds].some(id=>id.startsWith("skill-"));
+const needAnalytics = [...allActiveWidgetIds].some(id=>id.startsWith("dash-") || id === "visit-stats");
+const needMusic = [...allActiveWidgetIds].some(id=>id==="music"||id.startsWith("music-"));
+const needComments = allActiveWidgetIds.has("recent-comments");
+const needMoments = allActiveWidgetIds.has("latest-moments");
+const needSeries = allActiveWidgetIds.has("series");
+const [recentCommentsRaw,musicRaw,momentsRaw,seriesCatalog] = await Promise.all([
+ needComments ? (design ? Promise.resolve([
+   {id:1,nickname:"示例岛民",content:"这是一条设计预览的留言。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-20T09:00:00Z"},
+   {id:2,nickname:"纸上星光",content:"欢迎一起记录日常。",page_key:"guestbook",page_title:"留言板",created_at:"2026-01-18T09:00:00Z"},
+ ]) : appearance.extras.comments.provider==="waline"?readWalineRecent(50):fetch(`${apiOrigin}/public/comments/recent?limit=50`, { cache: "no-store", signal: AbortSignal.timeout(2500) })
+ .then(async(r)=>{const data=r.ok?await r.json():[];return Array.isArray(data)?data:Array.isArray(data.items)?data.items:[];}).catch(()=>[])) : Promise.resolve([]),
+ needMusic ? sectionForWidget(Astro.request,"music").catch(()=>[]) : Promise.resolve([]),
+ needMoments ? sectionForWidget(Astro.request,"moments").catch(()=>[]) : Promise.resolve([]),
+ needSeries&&!design ? getSeriesCatalog().catch(()=>new Map()) : Promise.resolve(new Map()),
+]);
 const [friendsRaw, circleRaw, skillsRaw, projectsRaw, dashboardState, siteSummaryRaw] = await Promise.all([
-	needFriends && !design ? section("friends").catch(() => [] as RichFriendItem[]) : Promise.resolve([] as RichFriendItem[]),
+	needFriends && !design ? sectionForWidget(Astro.request,"friends").catch(() => [] as RichFriendItem[]) : Promise.resolve([] as RichFriendItem[]),
 	needCircle && !design
-		? section("circle").catch(
+		? sectionForWidget(Astro.request,"circle").catch(
 				() =>
 					({
 						stats: { total_friends: 0, subscribed_friends: 0, total_articles: 0, recent_week_articles: 0, last_sync_at: null },
@@ -125,8 +145,8 @@ const [friendsRaw, circleRaw, skillsRaw, projectsRaw, dashboardState, siteSummar
 					}) as FriendCirclePayload,
 			)
 		: Promise.resolve(null),
-	needSkills && !design ? section("skills").catch(() => []) : Promise.resolve([]),
-	needSkills && !design ? section("projects").catch(() => []) : Promise.resolve([]),
+	needSkills ? sectionForWidget(Astro.request,"skills").catch(() => []) : Promise.resolve([]),
+	needSkills && !design ? sectionForWidget(Astro.request,"projects").catch(() => []) : Promise.resolve([]),
 	needAnalytics
 		? readPublicDashboard(pageScope==="dashboard"?period(Astro.url.searchParams.get("range")):30, Astro.request, { useLocalDemo: appearance.layout.dashboardDemoData === true }).catch(
 				() => ({ kind: "unavailable" as const }),
@@ -152,7 +172,7 @@ if (rawAvatar) {
 	avatarSrc = typeof resolved === "string" ? resolved : resolved.src;
 }
 
-const canonicalUrl = new URL(canonical ?? Astro.url.pathname, Astro.site ?? Astro.url);
+const canonicalUrl = new URL(canonical ?? Astro.url.pathname, canonicalSiteRoot(Astro.site));
 const candidateOgImage = ogImage || siteConfig.ogImage || appearance.banner.desktopImages[0] || "";
 const resolvedOgImage = candidateOgImage ? await resolveAsset(candidateOgImage).catch(() => candidateOgImage) : "";
 const absoluteOgImage = resolvedOgImage ? toAbsoluteUrl(resolvedOgImage, canonicalUrl) : "";
@@ -211,7 +231,7 @@ const desktopWallpapers=[...new Set([...originalIslandWallpapers,...(referencePa
 const mobileWallpapers=[...new Set([...originalIslandWallpapers,...(referencePack?[refMobile[0],...refDesktop.slice(1),...resolvedMobileWallpapers,...refMobile.slice(1)].filter(Boolean):resolvedMobileWallpapers)])];
 const wallpaperOptions=desktopWallpapers.map((src,i)=>({src,preview:privatePath(referencePack?.thumbnails?.[src])?referencePack!.thumbnails[src]:src,label:src===islandTwilightWallpaper?"原创海岛 · 星夜灯塔":src===islandMeadowWallpaper?"原创海岛 · 森林茶会":referencePack&&refDesktop.includes(src)?"参考壁纸 "+(refDesktop.indexOf(src)+1):"我的壁纸 "+(i-originalIslandWallpapers.length+1)}));
 const initialMode:NonNullable<IslandDisplayPrefs["wallpaperMode"]> = referencePack?"fullscreen":islandCfg.wallpaperStyle==="none"?"none":islandCfg.wallpaperStyle==="glass-overlay"?"overlay":islandCfg.wallpaperStyle==="banner-waves"?"banner":"fullscreen";
-const displayDefaults:IslandDisplayPrefs={paperPattern:islandCfg.paperPattern,colorStyle:islandCfg.colorStyle,textureOpacity:islandCfg.textureOpacity,textureMotion:islandCfg.textureMotion,cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:((islandCfg.homeCardStyle==="auto"||islandCfg.homeCardStyle==="rain-postcard")?false:referencePack?true:appearance.banner.carouselEnable),mobileCompactHero:islandCfg.mobileCompactHero,excludeFeatured:islandCfg.excludeFeatured,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
+const displayDefaults:IslandDisplayPrefs={paperPattern:islandCfg.paperPattern,colorStyle:islandCfg.colorStyle,colorIntensity:islandCfg.colorIntensity,musicPlayerStyle:islandCfg.musicPlayerStyle,textureOpacity:islandCfg.textureOpacity,textureMotion:islandCfg.textureMotion,cardStyle:islandCfg.homeCardStyle!=="auto"?islandCfg.homeCardStyle:"rain-postcard",language:"zh-CN",font:"original",hue:({mint:174,peach:348,amber:35,matcha:126,lavender:260})[islandCfg.accent],decoration:"soft",navbarBehavior:"static",navPosition:referencePack&&!adminPreview?"wallpaper":islandCfg.wallpaperNavPosition,wallpaperMode:initialMode,carousel:((islandCfg.homeCardStyle==="auto"||islandCfg.homeCardStyle==="rain-postcard")?false:referencePack?true:appearance.banner.carouselEnable),mobileCompactHero:islandCfg.mobileCompactHero,excludeFeatured:islandCfg.excludeFeatured,title:appearance.banner.homeTextEnable!==false,waves:islandCfg.wallpaperWaves,gradient:true,dim:referencePack?.desktopImages.length?0.2:islandCfg.wallpaperDim,blur:islandCfg.wallpaperGlassBlur,cardOpacity:referencePack?0.62:islandCfg.wallpaperGlassOpacity,entrance:true,introCharacter:"character-03",introTop:"wuthering",introBottom:"wuthering",sakura:Boolean(referencePack),layout:islandCfg.listMode};
 const visitorDisplay={...displayDefaults,...(!adminPreview&&islandCfg.allowVisitorDisplaySettings!==false?parseIslandDisplayPrefs(Astro.cookies.get(ISLAND_DISPLAY_COOKIE)?.value):{})};
 const wpStyle = visitorDisplay.wallpaperMode==="none"?"none":visitorDisplay.wallpaperMode==="overlay"?"glass-overlay":visitorDisplay.wallpaperMode==="banner"?"banner-waves":islandCfg.wallpaperStyle==="journal-hero"?"journal-hero":"aemeath-hero";
 // Original matte picture-book Island mascots for hero decor.
@@ -232,19 +252,14 @@ const wallpaperSubtitles =
 				? [siteConfig.banner.homeText.subtitle]
 				: [siteBio];
 
-const resolvedLinks = resolveNavBarLinks(navBarConfig.links);
-const navLinks: IslandNavItem[] = resolvedLinks.map((l) => ({
-	name: l.name,
-	url: l.url ? (l.external ? l.url : url(l.url)) : undefined,
-	pageKey: l.pageKey,
-	external: l.external,
-	children: l.children?.map((c) => ({
-		name: c.name,
-		url: c.url ? (c.external ? c.url : url(c.url)) : undefined,
-		pageKey: c.pageKey,
-		external: c.external,
-	})),
-}));
+const effectiveNavigation=resolveNavigationSettings(islandCfg,Astro.url.pathname.startsWith('/archive')?'archive':pageScope);
+const defaultNavLinks = resolveNavBarLinks(navBarConfig.links);
+// Only validate requested DB article links in the owner design context. Do not
+// issue arbitrary external requests or confuse evidence from synthetic preview articles.
+const navUnavailable=new Set<string>([...unavailableFeatureRoutes,'/rss','/subscribe']);
+if(adminPreview){const items=[...(effectiveNavigation.navigationLinks??[]),...(effectiveNavigation.navigationOptions.shortcuts??[])].flatMap(r=>r.children??[r]);const articlePaths=items.flatMap(r=>{const path=r.url?.split(/[?#]/)[0].replace(/\/+$/,'');return path&&/^\/posts\/article-[1-9]\d{0,9}$/.test(path)?[path]:[]});if(articlePaths.length){const real=await readArticles().catch(()=>null);if(Array.isArray(real)){const paths=new Set(real.map(p=>'/posts/article-'+p.id));for(const path of articlePaths)if(!paths.has(path))navUnavailable.add(path)}}}
+const resolvedLinks = effectiveNavigation.navigationLinks===null?defaultNavLinks:pruneSubscriptionGuideLinks(pruneUnavailableNavLinks(resolveNavBarLinks(effectiveNavigation.navigationLinks),unavailableFeatureRoutes)).filter(l=>!l.children||l.children.length>0);
+const navLinks: IslandNavItem[] = (effectiveNavigation.navigationLinks===null?resolvedLinks.map(l=>({name:l.name,url:l.url,pageKey:l.pageKey,external:l.external,newTab:l.newTab,children:l.children?.map(c=>({name:c.name,url:c.url,pageKey:c.pageKey,external:c.external,newTab:c.newTab}))})):normalizeIslandNavigation(resolvedLinks)??[]).map(l=>({...l,url:l.url?(l.external?l.url:url(l.url)):undefined,children:l.children?.map(c=>({...c,url:c.url?(c.external?c.url:url(c.url)):undefined}))}));
 
 const searchablePosts: IslandPostSummary[] = posts.map((p) => ({
 	id: p.id,
@@ -270,15 +285,16 @@ const recentComments: IslandRecentComment[] = Array.isArray(recentCommentsRaw)
 			page_key: String(c.page_key || "guestbook"),
 			page_title: typeof c.page_title === "string" ? c.page_title : undefined,
 			created_at: String(c.created_at || ""),
+			provider: c.provider==="waline"?"waline":undefined,
 		}))
 	: [];
 
-const islandLibraries = islandMusicLibrary(Array.isArray(musicRaw) ? musicRaw : [], design);
+const islandLibraries = needMusic ? islandMusicLibrary(Array.isArray(musicRaw) ? musicRaw : [], design) : [];
 const musicTracks: IslandMusicTrack[] = islandLibraries
 	.flatMap(lib=>(lib.tracks||[]).map(t=>islandLibraryTrack(t,lib,design)))
 .filter(t=>design||Boolean(t.url));
 
-const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 50).map((m) => ({
+const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).filter(m=>!m.encrypted).slice(0, 50).map((m) => ({
 	id: m.id,
 	date: String(m.published || "").replace("T", " ").slice(0, 16),
 	text: String((m as { markdown?: string }).markdown || m.html || "")
@@ -291,9 +307,7 @@ const latestMoments = (Array.isArray(momentsRaw) ? momentsRaw : []).slice(0, 50)
 const seriesItems: IslandSeriesItem[] = design ? [{name:"示例专栏",slug:"design-preview-markdown",count:3},{name:"写作与学习",slug:"design-preview-learning",count:2}] : [];
 if (seriesCatalog instanceof Map && seriesCatalog.size > 0) {
 	for (const [slug, entity] of seriesCatalog.entries()) {
-		const count = Array.isArray(localListedPosts)
-			? localListedPosts.filter((p) => normaliseSeriesSlug(p.data?.series) === slug).length
-			: 0;
+		const count = publicSeriesMembers(posts).filter(p=>p.series===slug).length;
 		seriesItems.push({
 			name: entity?.data?.title || slug,
 			slug,
@@ -302,13 +316,7 @@ if (seriesCatalog instanceof Map && seriesCatalog.size > 0) {
 	}
 }
 
-const collapseEmpty = islandCfg.collapseEmptySidebars === true;
-const effectiveScope = isPostPage ? "post" : pageScope;
-const plan = resolveIslandSidebarPlan(resolvedWidgets,effectiveScope,{
- design,enabled:islandCfg.sidebarEnable,arrangement:islandCfg.sidebarArrangement,side:islandCfg.sidebarSide,
- collapseEmpty,headings:headings.length>0,represented:Astro.props.representedWidgets
-});
-const {left:leftWidgetsClean,right:rightWidgetsClean,hasLeft:hasLeftSidebar,hasRight:hasRightSidebar}=plan;
+const originalTocPlacement = isPostPage && appearance.article.tocStyle==="tree" ? [...leftWidgetsClean,...rightWidgetsClean].find(item=>item.id==="toc") : undefined;
 
 const stageClass = [
 	"ij-stage",
@@ -325,6 +333,7 @@ const stageClass = [
 
 const siteOrigin = (siteConfig.site || Astro.url.origin).replace(/\/+$/, "");
 const dedicated: IslandDedicatedData = {
+	...(needAnime?{anime:await sectionForWidget(Astro.request,"anime").catch(()=>[])}:{}),
 	siteUrl: `${siteOrigin}/`,
 	siteRss: `${siteOrigin}/rss.xml`,
 };
@@ -451,75 +460,9 @@ if (islandLibraries.length) {
 }
 
 if (needSkills) {
-	if (design) {
-		dedicated.skills = {
-			total: 18,
-			totalDays: 4200,
-			avgYears: "2.4",
-			projectCount: 6,
-			levels: [
-				{ label: "精通", count: 6, pct: 33 },
-				{ label: "熟练", count: 8, pct: 44 },
-				{ label: "进阶", count: 4, pct: 23 },
-			],
-			categories: [{ name: "前端工程", count: 7 }, { name: "后端服务", count: 6 }, { name: "UI 设计", count: 5 }],
-			topLearning: [
-				{ id: 1, name: "TypeScript", days: 780, level: "精通" },
-				{ id: 2, name: "Astro / React", days: 520, level: "精通" },
-				{ id: 3, name: "FastAPI", days: 410, level: "熟练" },
-			],
-			projects: [{ name: "EysnterBlog", desc: "双主题现代全栈博客系统", url: "/projects/" }],
-		};
-	} else {
-		const srows = (Array.isArray(skillsRaw) ? skillsRaw : []) as {
-			id: number;
-			name: string;
-			category?: string;
-			level?: string;
-			learning_days?: number;
-			project_ids?: number[];
-		}[];
-		const totalSkills = srows.length;
-		const totalDays = srows.reduce((sum, s) => sum + (s.learning_days || 0), 0);
-		const levelMap = new Map<string, number>();
-		const catMap = new Map<string, number>();
-		for (const s of srows) {
-			const lv = s.level || "熟练";
-			levelMap.set(lv, (levelMap.get(lv) || 0) + 1);
-			const ct = s.category || "综合";
-			catMap.set(ct, (catMap.get(ct) || 0) + 1);
-		}
-		const projRows = (Array.isArray(projectsRaw) ? projectsRaw : []) as {
-			title?: string;
-			name?: string;
-			description?: string;
-			url?: string;
-			demo_url?: string;
-			repo_url?: string;
-		}[];
-		dedicated.skills = {
-			total: totalSkills,
-			totalDays,
-			avgYears: totalSkills > 0 ? (totalDays / totalSkills / 365).toFixed(1) : "0.0",
-			projectCount: new Set(srows.flatMap((s) => s.project_ids || [])).size || projRows.length,
-			levels: [...levelMap.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => ({
-				label,
-				count,
-				pct: totalSkills > 0 ? Math.round((count / totalSkills) * 100) : 0,
-			})),
-			categories: [...catMap.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
-			topLearning: srows
-				.slice()
-				.sort((a, b) => (b.learning_days || 0) - (a.learning_days || 0))
-				.slice(0, 5)
-				.map((s) => ({ id: s.id, name: s.name, days: s.learning_days || 0, level: s.level })),
-			projects: projRows.slice(0, 4).map((p) => ({
-				name: p.title || p.name || "项目",
-				desc: p.description || "",
-				url: p.url || p.demo_url || p.repo_url || "/projects/",
-			})),
-		};
-	}
+	const srows=Array.isArray(skillsRaw)?skillsRaw:[];
+	const demoProjects=design?[{key:"1",title:"示例 · 界面练习",summary:"仅用于工作台预览",repository:"/projects/"},{key:"2",title:"示例 · 版本管理练习",summary:"仅用于工作台预览",repository:"/projects/"}]:[];
+	dedicated.skills=skillSummary(srows,design?demoProjects:Array.isArray(projectsRaw)?projectsRaw:[]);
 }
 
 if (needAnalytics) {
@@ -607,6 +550,8 @@ if (needAnalytics) {
 }
 
 const sidebarData: IslandSidebarData = {
+ localDemoData:localDemo,
+ tagSortMode:appearance.sidebar.tagSortMode,
 	language: visitorDisplay.language,
 	profile: {
 		cardStyle: islandCfg.profileCardStyle,
@@ -614,6 +559,8 @@ const sidebarData: IslandSidebarData = {
 		bio: siteBio,
 		avatar: avatarSrc,
 		announcement: profile?.site_announcement || (design ? "欢迎来到本站！这是设计预览中的公告示例。" : ""),
+		announcementClosable: appearance.sidebar.announcementClosable,
+		announcementDuration: Number(announcementConfig.closeDuration??86400),
 		socialLinks: appearance.sidebar.socialLinks || [],
 		siteStartDate: appearance.extras.siteStartDate || "2025-03-20",
 		greetingSignature: appearance.extras.greetingSignature || siteBio,
@@ -656,8 +603,6 @@ const sidebarData: IslandSidebarData = {
 const pageTitle = title ? `${title} · ${siteName}` : siteName;
 const pageDescription = description || siteBio;
 const defaultMode = appearance.theme.defaultMode || "auto";
-const allowThemeSwitch = appearance.theme.allowVisitorSiteThemeSwitch !== false;
-const siteThemeVersion = Math.max(1, Number(appearance.theme.siteThemeVersion || 1));
 const lightCodeTheme = appearance.article.codeLightTheme || expressiveCodeConfig.lightTheme || "github-light";
 const darkCodeTheme = appearance.article.codeDarkTheme || expressiveCodeConfig.darkTheme || "github-dark";
 const showLineNumbers = appearance.article.showLineNumbers !== false;
@@ -699,6 +644,8 @@ const cursorClasses =
 	data-ij-accent={islandCfg.accent}
 	data-ij-paper={visitorDisplay.paperPattern}
 	data-ij-color-style={visitorDisplay.colorStyle}
+	data-ij-intensity={visitorDisplay.colorIntensity}
+	data-ij-music-player={visitorDisplay.musicPlayerStyle}
 	data-texture-preset={islandAmbientTexture(visitorDisplay.paperPattern)}
 	data-ij-texture-motion={String(visitorDisplay.textureMotion!==false)}
 	data-ij-wallpaper={activeWallpaperMode}
@@ -713,13 +660,14 @@ const cursorClasses =
 	data-ij-custom-hue={visitorDisplay.hue!==undefined ? "true" : undefined}
 	data-ij-decoration={visitorDisplay.decoration}
 	data-ij-navbar-behavior={visitorDisplay.navbarBehavior}
+	data-ij-nav-width={effectiveNavigation.navigationWidth}
 	data-ij-list={visitorDisplay.layout}
 	data-ij-card-mode={islandCfg.cardPatternMode}
 	data-ij-tape={String(islandCfg.showWashiTape)}
 	data-ij-torn={String(islandCfg.showTornEdge)}
 	data-ij-marker={String(islandCfg.showHighlighter)}
 	data-ij-cursor={islandCfg.cursor}
-	style={[islandGeometryStyle,"--texture-opacity:"+visitorDisplay.textureOpacity+";",islandPaletteInline(visitorDisplay.hue??190,visitorDisplay.colorStyle??"native"),showGlassOverlay ? `--ij-glass-opacity:${visitorDisplay.cardOpacity};` : "",visitorDisplay.hue!==undefined?`--ij-visitor-hue:${visitorDisplay.hue};`:""].join("") || undefined}
+	style={[islandGeometryStyle,effectiveNavigation.navigationOptions.height?`--ij-owner-nav-clearance:${effectiveNavigation.navigationOptions.height+26}px;`:"","--texture-opacity:"+visitorDisplay.textureOpacity+";",islandPaletteInline(visitorDisplay.hue??190,visitorDisplay.colorStyle??"native"),showGlassOverlay ? `--ij-glass-opacity:${visitorDisplay.cardOpacity};` : "",visitorDisplay.hue!==undefined?`--ij-visitor-hue:${visitorDisplay.hue};`:""].join("") || undefined}
 >
 	<head>
 		<!-- First-paint cursor: mirror Animal Island UI's native SVG before external CSS loads. -->
@@ -753,6 +701,7 @@ const cursorClasses =
 		{profile?.site_icon && <link rel="icon" href={profile.site_icon} />}
 		{externalFontLinks.map((href) => <link rel="stylesheet" href={href} />)}
 		{islandTypographyCss && <style is:inline set:html={islandTypographyCss} />}
+		<style is:inline data-swup-optional set:html={islandWideGridCss(islandCfg)} />
 		{centerCss && <style is:inline data-swup-optional set:html={"html[data-site-theme=\"island-journal\"] #swup-container{--card-bg:var(--ij-paper)}"+centerCss} />}
 		{customCss && <style is:inline set:html={customCss} />}
 		<script is:inline define:vars={{ defaultMode, lightCodeTheme, darkCodeTheme }}>
@@ -781,6 +730,7 @@ const cursorClasses =
 		)}
 
 
+        {originalTocPlacement&&headings.length>0&&!adminPreview&&<IslandOriginalToc floating headings={headings} settings={appearance.article} item={originalTocPlacement}/>}
 		{activeWallpaperMode !== "none" && (
 			<IslandWallpaperHero
 				client:load
@@ -820,40 +770,46 @@ const cursorClasses =
 			client:load
 			siteName={siteName}
 			avatar={avatarSrc}
-			currentPath={Astro.url.pathname}
+			currentPath={Astro.url.pathname+Astro.url.search}
 			navLinks={navLinks}
+			customNavigation={effectiveNavigation.navigationLinks!==null}
+			navigationWidth={effectiveNavigation.navigationWidth}
+			options={effectiveNavigation.navigationOptions}
+			defaultNavigation={adminPreview?(normalizeIslandNavigation(defaultNavLinks)??[]):undefined}
+			unavailableNavigationRoutes={adminPreview?[...navUnavailable]:undefined}
+			disabledRoutes={[...unavailableFeatureRoutes,'/rss','/subscribe']}
 			searchablePosts={searchablePosts}
-			allowThemeSwitch={allowThemeSwitch}
-			siteThemeVersion={siteThemeVersion}
 			lightCodeTheme={lightCodeTheme}
 			darkCodeTheme={darkCodeTheme}
 			displayDefaults={displayDefaults}
 			initialLanguage={visitorDisplay.language}
+			passportPreview={Boolean(adminPreview)} designNavigationPreview={adminPreview?.purpose==="design"}
 			allowDisplaySettings={islandCfg.allowVisitorDisplaySettings!==false}
 			wallpaperOptions={wallpaperOptions}
 			introOptions={introOptions}
 		/>
 
-		<div id="island-home-content" class={stageClass}>
+		<div id="island-home-content" class={stageClass} data-ij-home-grid={isHomePage ? "true" : undefined}>
 			{hasLeftSidebar && (
 				<aside class="ij-col-left" aria-label="左侧海岛信息栏">
-					<IslandWidgetColumn items={leftWidgetsClean} data={sidebarData} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} />
+					<IslandWidgetColumn items={leftWidgetsClean} data={{...sidebarData,tagFitWidth:Math.max(100,islandCfg.sidebarLeftWidth-37)}} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} articleAppearance={appearance.article} />
 				</aside>
 			)}
 
 			<main
 				id="swup-container"
 				class="ij-col-main"
-				data-visit-analytics={analyticsEnabled ? "true" : undefined}
-				data-visit-performance={analyticsPerf ? "true" : undefined}
+				data-visit-analytics={analyticsEnabled && !localDemo ? "true" : undefined}
+				data-visit-performance={analyticsPerf && !localDemo ? "true" : undefined}
 				data-visit-event-keys={analyticsEventKeys}
 			>
+				<LocalDemoNotice enabled={localDemo}/>
 				<slot />
 			</main>
 
 			{hasRightSidebar && (
 				<aside class="ij-col-right" aria-label="右侧海岛工具栏">
-					<IslandWidgetColumn items={rightWidgetsClean} data={sidebarData} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} />
+					<IslandWidgetColumn items={rightWidgetsClean} data={{...sidebarData,tagFitWidth:Math.max(100,islandCfg.sidebarRightWidth-37)}} design={design} preview={Boolean(adminPreview)} isPostPage={isPostPage} headings={headings} articleAppearance={appearance.article} />
 				</aside>
 			)}
 		</div>
@@ -862,9 +818,7 @@ const cursorClasses =
 			client:load
 			siteName={siteName}
 			days={idx.stats.days}
-			allowThemeSwitch={allowThemeSwitch}
 			initialLanguage={visitorDisplay.language}
-			siteThemeVersion={siteThemeVersion}
 		/>
 
 		{footerCustomHtml && (

@@ -345,7 +345,8 @@
 .ws-paper[data-site-theme=island-journal][data-island-paper=sprinkles]{background-image:radial-gradient(circle at 12px 12px,rgba(25,200,185,.15) 2px,transparent 2.4px),radial-gradient(circle at 34px 28px,rgba(247,205,103,.24) 2.2px,transparent 2.6px),radial-gradient(circle at 52px 10px,rgba(248,166,178,.22) 2px,transparent 2.4px);background-size:64px 44px;background-position:0 0}
 .ws-paper[data-site-theme=island-journal][data-island-paper=plain]{background-image:none}
 .ws-paper[data-site-theme=island-journal] .ws-site-inner{max-width:none}
-.ws-paper[data-site-theme=island-journal] .ws-site-inner>div[inert]{max-width:var(--ws-page-limit);margin-inline:auto}
+.ws-paper[data-site-theme=island-journal] .ws-site-inner>.ws-header-preview{max-width:var(--ws-page-limit);margin-inline:auto}
+.ws-paper[data-site-theme=island-journal][data-island-wide-grid=true] .ws-site-inner>.ws-header-preview{max-width:var(--ws-wide-stage-width)}
 .ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint][data-island-sides] .ws-page-grid{display:grid;max-width:var(--ws-page-limit);margin-inline:auto;grid-template-columns:min(var(--ws-island-sidebar-left,268px),28%) minmax(0,1fr) min(var(--ws-island-sidebar-right,276px),28%);grid-template-areas:'left body right';gap:var(--ws-island-gap,22px);padding:14px 16px 40px;align-items:start}
 .ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint][data-island-sides] .ws-column{display:flex}
 .ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint][data-island-sides] .ws-widget{background:transparent}
@@ -367,3 +368,35 @@
 
 /* The drag label lives at studio root, outside scroll and zoom clipping. */
 .ws-studio{position:relative}.ws-studio>.ws-pointer-ghost{position:absolute;z-index:100;display:flex;align-items:center;gap:6px;pointer-events:none;max-width:220px;padding:8px 12px;color:#fff;background:#5b3e80;border:1px solid #bca5d8;border-radius:8px;box-shadow:0 6px 20px #251a4040;font-size:13px;font-weight:700;white-space:nowrap}.ws-studio>.ws-pointer-ghost svg{flex:none}.ws-studio>.ws-pointer-ghost span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* On narrow Island viewports, use the visitor-facing DOM order when main-first is disabled. */
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=narrow][data-island-sides=both][data-island-main-first=false] .ws-page-grid{grid-template-areas:'left' 'body' 'right'}
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=narrow][data-island-sides=left][data-island-main-first=false] .ws-page-grid{grid-template-areas:'left' 'body'}
+/* Wide Island feed adds space to the stage, never to its header or sidebar cards. */
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=wide][data-island-sides][data-island-wide-grid=true] .ws-page-grid{box-sizing:border-box;max-width:var(--ws-wide-stage-width);grid-template-columns:var(--ws-wide-sidebar-left) minmax(0,1fr) var(--ws-wide-sidebar-right)}
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=wide][data-island-sides=left][data-island-wide-grid=true] .ws-page-grid{grid-template-columns:var(--ws-wide-sidebar-left) minmax(0,1fr)}
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=wide][data-island-sides=right][data-island-wide-grid=true] .ws-page-grid{grid-template-columns:minmax(0,1fr) var(--ws-wide-sidebar-right)}
+.ws-studio .ws-viewport .ws-paper[data-site-theme=island-journal][data-island-breakpoint=wide][data-island-sides=none][data-island-wide-grid=true] .ws-page-grid{grid-template-columns:minmax(0,1fr)}
+.ws-copy-notice{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 10px;font-size:12px;color:var(--ws-ink);background:color-mix(in srgb,#e2a23d 15%,var(--ws-bg));border-block:1px solid color-mix(in srgb,#ce923d 35%,var(--ws-line));line-height:1.5}.ws-copy-hint{display:block;color:var(--ws-muted);font-size:12px;line-height:1.5}
+
+/* The same central layout controls are available from the visual workbench. */
+.ws-inspector .ws-central-layout{border:1px solid var(--hairline,rgba(148,163,184,.3));border-radius:10px;margin:0 0 10px;padding:6px 8px;min-width:0}
+.ws-inspector .ws-central-layout>summary{font-weight:700;font-size:13px;padding:6px 2px;cursor:pointer}
+.ws-inspector .ws-central-layout .pwm-column{padding:6px 0;border:0;background:none;min-width:0}
+.ws-inspector .ws-central-layout .pwm-card-compact{flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+.ws-inspector .ws-central-layout .pwm-compact-left{flex-wrap:wrap;min-width:0}
+.ws-inspector .ws-central-layout .pwm-compact-name{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.ws-inspector .ws-central-layout .pwm-compact-right{width:100%;justify-content:flex-end;display:flex;flex-wrap:wrap}
+.ws-inspector .ws-central-layout .pwm-center-add{margin:6px 0}
+.ws-inspector .ws-central-layout .pwm-compact-right :is(.pwm-mini-btn,.pwm-remove-btn){width:34px;min-width:34px;min-height:34px;flex:0 0 auto}
+@media(pointer:coarse) and (max-width:1024px){.ws-inspector .ws-central-layout .pwm-compact-right :is(.pwm-mini-btn,.pwm-remove-btn){width:44px;min-width:44px;min-height:44px}}
+/* The native scriptless header remains a literal preview. A separate button
+   is the selection target; no iframe link can navigate the editor. */
+.ws-header-preview{position:relative}
+.ws-header-preview[data-nav-width=full]{max-width:none!important;width:100%}
+.ws-header-select{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;border-radius:8px;cursor:pointer;padding:0;color:var(--ws-ink);z-index:3}
+.ws-header-select span{display:flex;gap:4px;align-items:center;position:absolute;top:2px;right:8px;padding:3px 7px;border-radius:6px;background:var(--ws-panel-bg,#fff);border:1px solid var(--ws-border,#ddd);font-size:11px;opacity:0}
+.ws-header-select:hover,.ws-header-select:focus-visible,.ws-header-select[aria-pressed=true]{outline:2px solid #8964bd;outline-offset:-2px}
+.ws-header-select:hover span,.ws-header-select:focus-visible span,.ws-header-select[aria-pressed=true] span{opacity:1}
+
+.ws-header-preview[data-nav-width=custom] .ws-header-select{width:min(100%,var(--nav-preview-selection-width));left:50%;right:auto;transform:translateX(-50%)}

@@ -91,7 +91,7 @@ export const articleDefaultPaths={
  home:['layout.pageSize','layout.listMode','layout.coverPosition','layout.cardWidth','layout.coverStyle','layout.coverHoverTrigger','layout.coverCategoryBadgeMode','layout.cardMetaStyle','fonts.cardTitleSize'],
  post:['layout.articleMaxWidth','article.entranceMotion','article.lastUpdatedEnable','article.lastUpdatedMinDays','article.discoveryEnable','article.relatedCount','article.randomCount','article.shareEnable','article.licenseEnable'],
 } as const;
-export const islandArticleCardDefaultPaths=['island.fonts.cardTitleSize','island.postCardMetaStyle','island.postCardDensity','island.postCardCoverFit','island.postCardCoverRatio','island.postCardCoverWidth','island.postCardExcerptLines','island.postCardTagLimit','island.postCardShowTags','island.postCardShowDate','island.postCardShowCategory','island.postCardShowStats'] as const;
+export const islandArticleCardDefaultPaths=['island.fonts.cardTitleSize','island.postCardTemplate','island.postCardMetaStyle','island.postCardDensity','island.postCardCoverFit','island.postCardCoverRatio','island.postCardCoverWidth','island.postCardExcerptLines','island.postCardTagLimit','island.postCardShowTags','island.postCardShowDate','island.postCardShowCategory','island.postCardShowStats'] as const;
 export const islandArticleDefaultPaths={home:['island.pageSize','island.listMode','island.showCategoryBar',...islandArticleCardDefaultPaths],post:['island.articleMaxWidth']} as const;
 export function resetArticleDefaults(settings:AppearanceSettings,factory:AppearanceSettings,target:'home'|'post',theme:WidgetTheme='shirone'){
  return resetInspectorFields(settings,factory,theme==='island-journal'?islandArticleDefaultPaths[target]:articleDefaultPaths[target]);

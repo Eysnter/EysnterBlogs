@@ -1,5 +1,6 @@
-import {widgetType,islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem} from '../utils/islandCenterLayout';
+import {widgetType,islandCenterCatalog,isIslandCenterPortable,resolveIslandCenterItems,moveIslandCenterItem,islandWidgetDestinationAllowed} from '../utils/islandCenterLayout';
 import IslandCenterLayoutEditor from './IslandCenterLayoutEditor';
+import StudioLibrary,{type LibraryDestination} from './StudioLibrary';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -12,7 +13,6 @@ import {
   BookOpen,
   Brain,
   Calendar,
-  Check,
   Clock,
   CloudSun,
   Compass,
@@ -50,9 +50,8 @@ import {
   DEFAULT_ISLAND_PAGE_WIDGETS,
   DEFAULT_PAGE_WIDGETS,
   PAGE_SCOPE_LIST,
-  WIDGET_CATALOG_MAP,
-  WIDGET_CATALOG,
-  getAvailableWidgetsForScope,
+  resolveWidgetCatalogEntry,
+  copyCompatibleSidebarLayout,
   normalizeAdminIslandPageWidgets,
   normalizeAdminPageWidgets,
   type CustomWidgetDef,
@@ -127,7 +126,7 @@ function renderWidgetIcon(key: string, size = 16) {
 }
 
 export default function PageWidgetsManager({
-  initialTheme,
+  initialTheme:_initialTheme,
   value,
   islandValue,
   onIslandChange,
@@ -142,17 +141,18 @@ export default function PageWidgetsManager({
   const confirmation=useAppearanceConfirmation();
   const [mode,setMode]=useState<'visual'|'list'>('visual');
   const [activeTheme, setActiveTheme] = useState<'shirone' | 'island-journal'>(() =>
-    initialTheme ?? (appearance.theme.siteTheme === 'island-journal' ? 'island-journal' : 'shirone'),
+    'island-journal',
   );
   const [activeScope, setActiveScope] = useState<PageWidgetScope>('home');
+  const [defaultPreviewPage,setDefaultPreviewPage]=useState<'about'|'archive'>('about');
   const isIslandTheme = activeTheme === 'island-journal';
+  useEffect(()=>{if(!isIslandTheme&&activeScope==='anime')setActiveScope('default')},[isIslandTheme,activeScope]);
   const themeLabel = isIslandTheme ? '海岛手账风' : '清新风';
-  const activeConfig = isIslandTheme ? (islandValue ?? value) : value;
+  const activeConfig = isIslandTheme ? (islandValue ?? DEFAULT_ISLAND_PAGE_WIDGETS) : value;
   const activeDefaults = isIslandTheme ? DEFAULT_ISLAND_PAGE_WIDGETS : DEFAULT_PAGE_WIDGETS;
-  const commitConfig = (next:PageWidgetsConfig)=>isIslandTheme?(onIslandChange??onChange)(Object.fromEntries(Object.entries(next).map(([key,layout])=>[key,{...layout,clockPlacementVersion:1 as const}])) as PageWidgetsConfig):onChange(next);
-  const [pickerCol, setPickerCol] = useState<'left' | 'right' | null>(null);
-  const [pickerFilter, setPickerFilter] = useState<'all' | 'dedicated' | 'global'>('all');
-  const [pickerQuery, setPickerQuery] = useState('');
+  const commitConfig = (next:PageWidgetsConfig)=>isIslandTheme?(onIslandChange??(()=>{}))(Object.fromEntries(Object.entries(next).map(([key,layout])=>[key,{...layout,clockPlacementVersion:1 as const}])) as PageWidgetsConfig):onChange(next);
+  const [pickerCol, setPickerCol] = useState<LibraryDestination | null>(null);
+  const [pickerSide,setPickerSide]=useState<'left'|'right'>('left');
   const [dragState, setDragState] = useState<{ id: string; fromCol: 'left' | 'center' | 'right' } | null>(null);
   const [dropCol, setDropCol] = useState<'left' | 'right' | null>(null);
   const [dropTarget, setDropTarget] = useState<{ col: 'left' | 'right'; index: number } | null>(null);
@@ -183,49 +183,46 @@ export default function PageWidgetsManager({
     });
   };
 
-  const openPicker = (col: 'left' | 'right') => {
-    setPickerCol(col);
-    setPickerQuery('');
-    setPickerFilter('all');
+  const openPicker=(dest:LibraryDestination)=>{
+    setPickerCol(dest);if(dest!=='center')setPickerSide(dest);
   };
-
-  const pickerId=(id:PageWidgetId)=>{
+  const centerRows=resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections);
+  const pickerId=(id:string)=>{
     if(!isIslandTheme)return id;
-    const placed=[...currentLayout.left,...currentLayout.right,...resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections)];
+    const placed=[...currentLayout.left,...currentLayout.right,...centerRows];
     if(placed.some(item=>item.id===id))return id;
-    return (placed.find(item=>widgetType(item.id)===id)?.id??id) as PageWidgetId;
+    return placed.find(item=>widgetType(item.id)===id)?.id??id;
   };
-  const handleAddOrToggleFromPicker = (typeId: PageWidgetId) => {
-    const widgetId=pickerId(typeId);
-    if (!pickerCol) return;
-    if(isIslandTheme&&isIslandCenterPortable(widgetId)&&resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections).some(item=>item.id===widgetId)){commitConfig({...activeConfig,[activeScope]:moveIslandCenterItem(currentLayout,activeScope,widgetId,pickerCol,currentLayout[pickerCol].length,islandCenterConfig?.dashboardSections)});return;}
-    const otherCol = pickerCol === 'left' ? 'right' : 'left';
-    const meta = WIDGET_CATALOG_MAP[typeId];
-    const inTarget = currentLayout[pickerCol].some((w) => w.id === widgetId);
-    const inOther = currentLayout[otherCol].some((w) => w.id === widgetId);
-
-    updateCurrentLayout((prev) => {
-      if (inTarget) {
-        prev[pickerCol] = prev[pickerCol].filter((w) => w.id !== widgetId);
-        return prev;
-      }
-      if (inOther) {
-        const moved = prev[otherCol].find((w) => w.id === widgetId);
-        prev[otherCol] = prev[otherCol].filter((w) => w.id !== widgetId);
-        if (moved) prev[pickerCol].push(moved);
-        return prev;
-      }
-      const nextItem: PageWidgetItem = {
-        id: widgetId,
-        slot: widgetId === 'toc' ? 'sticky' : 'top',
-        ...(widgetId==='island-clock'?{clockStyle:'digital' as const}:{}),
-        ...(meta?.collapsible && meta.defaultCollapseAfter
-          ? { collapseAfter: meta.defaultCollapseAfter }
-          : {}),
-      };
-      prev[pickerCol].push(nextItem);
+  const pickerWhere=(id:string):LibraryDestination|null=>{
+    const instance=pickerId(id);
+    return centerRows.some(x=>x.id===instance)?'center':currentLayout.left.some(x=>x.id===instance)?'left':currentLayout.right.some(x=>x.id===instance)?'right':null;
+  };
+  const allowDestination=(id:string,dest:LibraryDestination)=>{
+    if(!isIslandTheme||islandWidgetDestinationAllowed(currentLayout,activeScope,id,dest,islandCenterConfig?.dashboardSections))return true;
+    const name=dest==='left'?'左栏':dest==='right'?'右栏':'中央栏';
+    onNotify?.(`${name}已有同类组件，请选择其他栏位。`);
+    return false;
+  };
+  const handleLibraryPick=(key:string,dest:LibraryDestination,moveExisting=false)=>{
+    const id=pickerId(key),from=pickerWhere(key);
+    const locate=(region:LibraryDestination)=>{
+      setPickerCol(null);
+      requestAnimationFrame(()=>document.querySelector<HTMLElement>(region==='center'?'[data-center-layout-item="'+id+'"]':'[data-pwm-widget="'+id+'"]')?.scrollIntoView({block:'nearest'}));
+    };
+    if(from&&(!moveExisting||from===dest)){locate(from);return;}
+    if(!allowDestination(id,dest))return;
+    if(dest==='center'||from==='center'){
+      const next=moveIslandCenterItem(currentLayout,activeScope,id,dest,dest==='center'?0:currentLayout[dest].length,islandCenterConfig?.dashboardSections);
+      if(next===currentLayout)return;
+      commitConfig({...activeConfig,[activeScope]:next});locate(dest);return;
+    }
+    const meta=resolveWidgetCatalogEntry(id as PageWidgetId,customWidgets);
+    updateCurrentLayout(prev=>{
+      const existing=from?prev[from].find(w=>w.id===id):undefined;
+      if(from)prev[from]=prev[from].filter(w=>w.id!==id);
+      prev[dest].push(existing??{id:id as PageWidgetId,slot:id==='toc'?'sticky':'top',...(id==='island-clock'?{clockStyle:'digital' as const}:{}),...(meta?.defaultCollapseAfter?{collapseAfter:meta.defaultCollapseAfter}:{})});
       return prev;
-    });
+    });locate(dest);
   };
 
   const handleRemove = (col: 'left' | 'right', id: PageWidgetId) => {
@@ -237,6 +234,7 @@ export default function PageWidgetsManager({
 
   const handleSwapCol = (fromCol: 'left' | 'right', id: PageWidgetId) => {
     const toCol = fromCol === 'left' ? 'right' : 'left';
+    if(!allowDestination(id,toCol))return;
     updateCurrentLayout((prev) => {
       const item = prev[fromCol].find((w) => w.id === id);
       if (!item) return prev;
@@ -267,7 +265,7 @@ export default function PageWidgetsManager({
 
   const handleResetScope = async () => {
     // Restore membership, column, order and docking; keep retained widgets' own settings.
-    const existing=new Map([...currentLayout.left,...currentLayout.right].map(it=>[it.id,it]));
+    const existing=new Map([...currentLayout.left,...currentLayout.right,...(isIslandTheme?resolveIslandCenterItems(currentLayout,activeScope,islandCenterConfig?.dashboardSections):[])].map(it=>[it.id,it]));
     const restoreItem=(factory:PageWidgetItem):PageWidgetItem=>{
       const old=existing.get(factory.id);
       return old ? {...old, id:factory.id, slot:factory.slot} : {...factory};
@@ -275,11 +273,12 @@ export default function PageWidgetsManager({
     const next={
       left: activeDefaults[activeScope].left.map(restoreItem),
       right: activeDefaults[activeScope].right.map(restoreItem),
+      ...(isIslandTheme?{center:resolveIslandCenterItems(activeDefaults[activeScope],activeScope).map(item=>{const old=existing.get(item.id);return old?{...old,id:item.id,slot:item.slot}:item}),clockPlacementVersion:1 as const}:{}),
     };
     if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.(`「${themeLabel} · ${scopeMeta.label}」已是默认布局`);return;}
     if(!await confirmation.request({
       title:`恢复「${themeLabel}」当前页默认布局？`,
-      message:`将仅恢复「${themeLabel} · ${scopeMeta.label}」的默认组件列表、左右位置、顺序和停靠，不会影响另一套主题或其他页面。`,
+      message:`将仅恢复「${themeLabel} · ${scopeMeta.label}」的默认组件列表、三栏位置、顺序和停靠，不会影响另一套主题或其他页面。`,
       detail:'这只是本次编辑草稿，可以撤销，点击保存后才会生效。',
       confirmText:'恢复默认',cancelText:'保留现状',danger:true,
     }))return;
@@ -293,7 +292,7 @@ export default function PageWidgetsManager({
     const otherLabel = isIslandTheme ? '清新风' : '海岛手账风';
     const src = otherConfig[activeScope] || otherDefaults[activeScope];
     const next = {
-      ...(isIslandTheme&&currentLayout.center?{center:currentLayout.center.filter(x=>![...src.left,...src.right].some(w=>w.id===x.id))}:{}),
+      ...(isIslandTheme&&currentLayout.discoveryPlacementVersion===1?{discoveryPlacementVersion:1 as const}:{}),...(isIslandTheme&&currentLayout.center?{center:currentLayout.center.filter(x=>![...src.left,...src.right].some(w=>w.id===x.id))}:{}),
       left: src.left.filter(w=>isIslandTheme||widgetType(w.id)===w.id).map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
       right: src.right.filter(w=>isIslandTheme||widgetType(w.id)===w.id).map((w) => ({ ...w, ...(w.cardBg ? { cardBg: { ...w.cardBg } } : {}), ...(w.visibility ? { visibility: { ...w.visibility } } : {}) })),
     };
@@ -309,21 +308,15 @@ export default function PageWidgetsManager({
 
   const handleCopyFromScope = async (sourceScope: PageWidgetScope) => {
     if (!sourceScope || sourceScope === activeScope) return;
-    const allowed = new Set(getAvailableWidgetsForScope(activeScope,[],activeTheme).map((w) => w.id));
     const src = activeConfig[sourceScope] || activeDefaults[sourceScope];
-    const seen = new Set<string>();
-    const copyList = (arr: PageWidgetItem[]) =>
-      arr
-        .filter((w) => allowed.has((isIslandTheme?widgetType(w.id):w.id) as PageWidgetId) && !seen.has(w.id) && (seen.add(w.id), true))
-        .map((w) => structuredClone(w));
-    const next={left:copyList(src.left),right:copyList(src.right),...(isIslandTheme&&currentLayout.center?{center:currentLayout.center.filter(x=>![...src.left,...src.right].some(w=>w.id===x.id))}:{})};
+    const next=copyCompatibleSidebarLayout(currentLayout,src,activeScope,activeTheme,customWidgets,islandCenterConfig?.dashboardSections);
     const srcLabel = PAGE_SCOPE_LIST.find((s) => s.key === sourceScope)?.label || sourceScope;
     if(JSON.stringify(next)===JSON.stringify(currentLayout)){onNotify?.('两个页面的兼容组件布局已一致');return;}
     const retained=next.left.length+next.right.length,skipped=src.left.length+src.right.length-retained;
     if(!await confirmation.request({
       title:'复制页面布局？',
-      message:`将「${srcLabel}」的 ${retained} 个兼容组件复制到「${scopeMeta.label}」，并替换当前页面的组件位置和顺序。`,
-      detail:(skipped>0?`其中 ${skipped} 个不适用于目标页面的组件将跳过。`:'')+'这只是本次编辑草稿，可以撤销，保存后才会生效。',
+      message:`将「${srcLabel}」的 ${retained} 个兼容侧栏组件复制到「${scopeMeta.label}」，保留本页中央组件，只替换左右侧栏。`,
+      detail:(skipped>0?`其中 ${skipped} 个组件因不适用或与本页中央及其他栏位冲突而跳过。`:'')+'这只是本次编辑草稿，可以撤销，保存后才会生效。',
       confirmText:'复制并替换',cancelText:'保留现状',danger:true,
     }))return;
     commitConfig({...activeConfig,[activeScope]:next});
@@ -333,6 +326,7 @@ export default function PageWidgetsManager({
   const handleDropToPosition = (toCol: 'left' | 'right', toIndex: number) => {
     if (!dragState) return;
     const { id, fromCol } = dragState;
+    if(!allowDestination(id,toCol)){setDragState(null);setDropCol(null);setDropTarget(null);return;}
     if(fromCol==='center'){if(isIslandTheme&&isIslandCenterPortable(id))commitConfig({...activeConfig,[activeScope]:moveIslandCenterItem(currentLayout,activeScope,id,toCol,toIndex,islandCenterConfig?.dashboardSections)});setDragState(null);setDropCol(null);setDropTarget(null);return;}
     updateCurrentLayout((prev) => {
       const fromIdx = prev[fromCol].findIndex((w) => w.id === id);
@@ -351,37 +345,18 @@ export default function PageWidgetsManager({
     setDropTarget(null);
   };
 
-  const availableForPicker = useMemo(() => {
-    const list = WIDGET_CATALOG.filter(item=>isIslandTheme||!item.islandOnly);
-    const kw = pickerQuery.trim().toLowerCase();
-    return list
-      .filter((entry) => {
-        if (pickerFilter === 'dedicated' && entry.category === 'global') return false;
-        if (pickerFilter === 'global' && entry.category !== 'global') return false;
-        if (kw) {
-          const hay = `${entry.name} ${entry.desc} ${entry.categoryLabel} ${entry.id}`.toLowerCase();
-          if (!hay.includes(kw)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        const aDed = a.category === activeScope ? 0 : a.category === 'global' ? 1 : 2;
-        const bDed = b.category === activeScope ? 0 : b.category === 'global' ? 1 : 2;
-        return aDed - bDed;
-      });
-  }, [activeScope, pickerFilter, pickerQuery,isIslandTheme]);
-
   const handleApplyPreset = async (presetId: string) => {
     const preset = BUILTIN_LAYOUT_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
+    const next=copyCompatibleSidebarLayout(currentLayout,preset.build(activeTheme)[activeScope],activeScope,activeTheme,customWidgets,islandCenterConfig?.dashboardSections,true);
     if (!await confirmation.request({
       title: `应用布局方案「${preset.name}」？`,
       message: preset.desc,
-      detail: '将更新各页面的组件编排草稿（支持撤销），点击保存配置后才正式生效。',
+      detail: '仅替换当前页面的左右栏布局，保留中央组件及仍在侧栏的组件设置，其他页面不受影响。点击保存配置后才生效。',
       confirmText: '应用方案',
       cancelText: '取消',
     })) return;
-    commitConfig(preset.build());
+    commitConfig({...activeConfig,[activeScope]:next});
     onNotify?.(`已为「${themeLabel}」应用「${preset.name}」布局方案草稿`);
   };
 
@@ -458,19 +433,21 @@ export default function PageWidgetsManager({
         <Layers size={15} aria-hidden="true" />
         <select className="pwm-scope-select" aria-label="页面组件作用域" value={activeScope}
           onChange={e=>{setActiveScope(e.target.value as PageWidgetScope);setPickerCol(null);setDragState(null);setDropCol(null);setDropTarget(null)}}>
-          {PAGE_SCOPE_LIST.map(scope=><option key={scope.key} value={scope.key}>{scope.label}</option>)}
+          {PAGE_SCOPE_LIST.filter(scope=>isIslandTheme||scope.key!=='anime').map(scope=><option key={scope.key} value={scope.key}>{scope.label}</option>)}
         </select>
       </label>
+      {activeScope==='default'&&isIslandTheme&&mode==='visual'&&<label className="pwm-scope-select-wrap"><select className="pwm-scope-select" aria-label="全站默认预览页面" value={defaultPreviewPage} onChange={e=>setDefaultPreviewPage(e.currentTarget.value==='archive'?'archive':'about')}><option value="about">关于页预览</option><option value="archive">归档页预览</option></select></label>}
       <div className="ws-modes pwm-mode-toggle" aria-label="编辑方式">
         <button type="button" aria-pressed={mode==='visual'} onClick={()=>setMode('visual')}>可视画布</button>
         <button type="button" aria-pressed={mode==='list'} onClick={()=>setMode('list')}>列表编排</button>
       </div>
+      {mode==="list"&&<button type="button" className="wc-btn wc-btn-secondary pwm-reset-btn" aria-label="组件库" onClick={()=>openPicker(islandCenterCatalog(activeScope).length?"center":pickerSide)}><Layers size={15}/>组件库</button>}
       <details className="pwm-layout-menu">
         <summary aria-label="布局选项" title="布局选项"><Settings2 size={15} aria-hidden="true"/><span>布局</span></summary>
         <div className="pwm-layout-popup">
           <strong>{themeLabel} · 独立布局</strong>
           <small>{scopeMeta.label} · 左{currentLayout.left.length} · 右{currentLayout.right.length}</small>
-          <button
+          {false && <button
             type="button"
             className="wc-btn wc-btn-secondary pwm-reset-btn"
             onClick={(e) => {
@@ -479,7 +456,7 @@ export default function PageWidgetsManager({
             }}
           >
             <Copy size={13} aria-hidden="true" /> 从{isIslandTheme ? '清新风' : '海岛手账'}复制本页
-          </button>
+          </button>}
           <label className="pwm-copy-wrap">
             <Copy size={13} aria-hidden="true" />
             <select className="pwm-copy-select" value="" aria-label="复制其他页面布局"
@@ -529,15 +506,14 @@ export default function PageWidgetsManager({
         <div className="pwm-list-navigation">
           {navigation}
           <div className="ws-modes" role="group" aria-label="列表主题切换">
-            <button type="button" aria-pressed={!isIslandTheme} onClick={() => setActiveTheme('shirone')}>清新风 独立组件</button>
             <button type="button" aria-pressed={isIslandTheme} onClick={() => setActiveTheme('island-journal')}>海岛手账独立组件</button>
           </div>
         </div>
       )}
       {/* 3. 左栏 | 右栏 宽敞双栏拖拽编排画布 */}
-      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} layout={currentLayout} canvasTheme={activeTheme} onCanvasThemeChange={setActiveTheme} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={isIslandTheme ? islandCenterConfig : centerConfig} appearance={appearance} island={island} onChangeIsland={onChangeIsland} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>commitConfig({...activeConfig,[activeScope]:layout})}/> : <div className={'pwm-board'+(isIslandTheme&&islandCenterCatalog(activeScope).length?' pwm-board-three':'')}>
+      {mode==='visual' ? <WidgetStudio fullscreenActions={fullscreenActions} navigation={navigation} scope={activeScope} previewPage={activeScope==='default'&&isIslandTheme&&defaultPreviewPage==='archive'?'archive':undefined} layout={currentLayout} canvasTheme={activeTheme} onCanvasThemeChange={()=>setActiveTheme('island-journal')} customWidgets={customWidgets} onCustomWidgetsChange={onCustomWidgetsChange} onSyncStyleToAllPages={handleSyncStyleToAllPages} onApplyBgToScope={handleApplyBgToScope} centerConfig={isIslandTheme ? islandCenterConfig : centerConfig} appearance={appearance} island={island} onChangeIsland={onChangeIsland} renderQuick={renderQuick} renderContext={renderContext} icon={renderWidgetIcon} onConfigure={onConfigure} onLayout={layout=>commitConfig({...activeConfig,[activeScope]:layout})}/> : <div className={'pwm-board'+(isIslandTheme&&islandCenterCatalog(activeScope).length?' pwm-board-three':'')}>
         {(['left', ...(isIslandTheme&&islandCenterCatalog(activeScope).length?['center' as const]:[]), 'right'] as const).map((colKey) => {
-          if(colKey==='center')return <div key="center" className="pwm-col-shell pwm-col-center"><IslandCenterLayoutEditor layout={currentLayout} scope={activeScope} sections={islandCenterConfig?.dashboardSections} onLayout={layout=>commitConfig({...activeConfig,[activeScope]:layout})} onDragStart={(e,id)=>{e.dataTransfer.setData('application/x-blog-center-module',id);e.dataTransfer.effectAllowed='move';setDragState({id,fromCol:'center'});}} onDragEnd={()=>{setDragState(null);setDropCol(null);setDropTarget(null)}} dragged={dragState?.id??null}/></div>;
+          if(colKey==='center')return <div key="center" className="pwm-col-shell pwm-col-center"><IslandCenterLayoutEditor layout={currentLayout} scope={activeScope} defaultLayout={activeDefaults[activeScope]} sections={islandCenterConfig?.dashboardSections} onLayout={layout=>commitConfig({...activeConfig,[activeScope]:layout})} onDragStart={(e,id)=>{e.dataTransfer.setData('application/x-blog-center-module',id);e.dataTransfer.effectAllowed='move';setDragState({id,fromCol:'center'});}} onDragEnd={()=>{setDragState(null);setDropCol(null);setDropTarget(null)}} dragged={dragState?.id??null}/></div>;
           const items = currentLayout[colKey] || [];
           const isLeft = colKey === 'left';
           return (
@@ -573,14 +549,14 @@ export default function PageWidgetsManager({
                     <div className="pwm-col-empty">暂无组件（清空后自动隐藏）</div>
                   ) : (
                     items.map((item, idx) => {
-                      const meta = WIDGET_CATALOG_MAP[widgetType(item.id) as PageWidgetId];
+                      const meta = resolveWidgetCatalogEntry(item.id,customWidgets);
                       const isDedicated = meta && meta.category !== 'global';
                       const isDragging = dragState?.id === item.id;
                       const isDropBefore =
                         dropTarget?.col === colKey && dropTarget.index === idx;
                       return (
                         <div
-                          key={item.id}
+                          key={item.id} data-pwm-widget={item.id}
                           draggable
                           title={meta?.desc || undefined}
                           onDragStart={(e) => {
@@ -620,7 +596,7 @@ export default function PageWidgetsManager({
                             <span className={`pwm-icon-box ${isDedicated ? 'is-ded' : ''}`} data-widget-origin={meta?.category||'global'}>
                               {renderWidgetIcon(meta?.iconKey || 'layers', 14)}
                             </span>
-                            <strong className="pwm-compact-name">{item.customTitle || meta?.name || item.id}{item.id!==widgetType(item.id)?' · 副本':''}</strong>
+                            <strong className="pwm-compact-name">{item.customTitle ? item.customTitle+(item.id!==widgetType(item.id)?' · 副本':'') : meta.name}</strong>
                             {isDedicated && <span className="pwm-tag pwm-tag-ded">{meta?.categoryLabel}</span>}
                             {item.cardBg && item.cardBg.mode !== 'default' && (
                               <span className="pwm-tag" title="已配置独立卡片背景">背景</span>
@@ -708,139 +684,13 @@ export default function PageWidgetsManager({
       </div>
 
       }
-      {/* 4. 二级对话框：全站/本页组件库（通过 Portal 挂载到 body，避免被毛玻璃容器裁切溢出） */}
-      {pickerCol &&
-        createPortal(
-          <div
-            className="pwm-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label="添加页面组件"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setPickerCol(null);
-            }}
-          >
-            <div className="pwm-modal">
-              <div className="pwm-modal-head">
-                <div>
-                  <h3>
-                    添加组件 · {scopeMeta.label}{pickerCol === 'left' ? '左栏' : '右栏'}
-                  </h3>
-                  <p>点击组件即可加入或移入当前栏，支持连续多选</p>
-                </div>
-                <button
-                  type="button"
-                  className="pwm-modal-close"
-                  onClick={() => setPickerCol(null)}
-                  aria-label="关闭组件库"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="pwm-modal-toolbar">
-                <div className="pwm-modal-search">
-                  <Search size={15} className="pwm-modal-search-ico" />
-                  <input
-                    type="search"
-                    value={pickerQuery}
-                    onChange={(e) => setPickerQuery(e.target.value)}
-                    placeholder="搜索组件名称或功能介绍..."
-                    autoFocus
-                  />
-                </div>
-                <div className="pwm-modal-filters">
-                  {(
-                    <button
-                      type="button"
-                      className={`pwm-filter-pill ${pickerFilter === 'dedicated' ? 'active' : ''}`}
-                      onClick={() => setPickerFilter('dedicated')}
-                    >
-                      页面特色
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`pwm-filter-pill ${pickerFilter === 'global' ? 'active' : ''}`}
-                    onClick={() => setPickerFilter('global')}
-                  >
-                    全站通用
-                  </button>
-                  <button
-                    type="button"
-                    className={`pwm-filter-pill ${pickerFilter === 'all' ? 'active' : ''}`}
-                    onClick={() => setPickerFilter('all')}
-                  >
-                    全部组件
-                  </button>
-                </div>
-              </div>
-
-              <div className="pwm-modal-grid">
-                {availableForPicker.length === 0 ? (
-                  <div className="pwm-modal-empty">没有找到匹配的组件，换个关键词或切换分类试试</div>
-                ) : (
-                  availableForPicker.map((entry) => {
-                    const otherCol = pickerCol === 'left' ? 'right' : 'left';
-                    const inTarget = currentLayout[pickerCol].some((w) => w.id === pickerId(entry.id));
-                    const inOther = currentLayout[otherCol].some((w) => w.id === pickerId(entry.id));
-                    const isDedicated = entry.category !== 'global';
-                    const blocked = !!entry.onlyScopes && !entry.onlyScopes.includes(activeScope);
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        data-picker-widget={entry.id}
-                        disabled={blocked}
-                        data-picker-status={blocked?'context-required':inTarget?'added':'available'}
-                        className={`pwm-pick-card ${inTarget ? 'is-added' : inOther ? 'is-other' : ''}`}
-                        onClick={() => handleAddOrToggleFromPicker(entry.id)}
-                      >
-                        <div className="pwm-pick-top">
-                          <span className={`pwm-pick-ico ${isDedicated ? 'is-ded' : ''}`} data-widget-origin={entry.category}>
-                            {renderWidgetIcon(entry.iconKey, 18)}
-                          </span>
-                          <div className="pwm-pick-title-wrap">
-                            <div className="pwm-pick-title-row">
-                              <strong>{entry.name}</strong>
-                              <span className={`pwm-tag ${isDedicated ? 'pwm-tag-ded' : 'pwm-tag-global'}`}>
-                                {entry.categoryLabel}
-                              </span>
-                            </div>
-                            <span className={`pwm-pick-status ${inTarget ? 'added' : inOther ? 'other' : ''}`}>
-                              {blocked ? <>需要当前文章正文</> : inTarget ? (
-                                <>
-                                  <Check size={12} /> 已在{pickerCol === 'left' ? '左栏' : '右栏'}（点击移除）
-                                </>
-                              ) : inOther ? (
-                                <>已在{otherCol === 'left' ? '左栏' : '右栏'} · 点击移至此处</>
-                              ) : (
-                                <>
-                                  <Plus size={12} /> 点击添加
-                                </>
-                              )}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="pwm-pick-desc">{entry.desc}</p>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-
-              <div className="pwm-modal-foot">
-                <span className="pwm-modal-summary">
-                  当前「{scopeMeta.label}」：左栏 {currentLayout.left.length} 个 · 右栏 {currentLayout.right.length} 个
-                </span>
-                <button type="button" className="wc-btn wc-btn-primary" onClick={() => setPickerCol(null)}>
-                  完成添加
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {/* 列表编排与可视画布共用同一套组件库，中央组件不单独提供添加按钮。 */}
+      {pickerCol&&createPortal(
+        <div className="pwm-modal-backdrop" role="dialog" aria-modal="true" aria-label="添加页面组件" onClick={e=>{if(e.target===e.currentTarget)setPickerCol(null)}}>
+          <div className="pwm-list-library-modal">
+            <StudioLibrary id="pwm-list-library" onClose={()=>setPickerCol(null)} scope={activeScope} column={pickerSide} onColumn={setPickerSide} preferredDestination={pickerCol} where={pickerWhere} icon={renderWidgetIcon} isIsland={isIslandTheme} customWidgets={customWidgets} onChoose={handleLibraryPick} onDragStart={e=>e.preventDefault()} onDragEnd={()=>{}}/>
+          </div>
+        </div>,document.body)}
     </div>
   );
 }

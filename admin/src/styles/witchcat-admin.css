@@ -1537,3 +1537,10 @@
   margin-right: 0.25rem;
   cursor: pointer;
 }
+
+/* Wrap user-provided titles without widening the shell or clipping page actions. */
+.wc-page,.wc-page-header,.wc-page-heading,.wc-page-heading>div,.wc-page-actions{min-width:0;max-width:100%}
+.wc-page{max-width:var(--admin-content-max-width,1640px)}
+.wc-page-title,.wc-page-subtitle{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+.wc-page-actions>.wc-btn{min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:700px),(pointer:coarse){.wc-page-actions>.wc-btn{min-height:44px}}

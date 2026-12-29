@@ -20,6 +20,11 @@ export type AnimeStatus =
 	| "dropped";
 
 export interface AnimeItem {
+	id?: number;
+	category?:string;
+	isFavorite?:boolean;
+	progressPercent?:number;
+	episodeProgressKnown?:boolean;
 	title: string;
 	/** 封面图地址（相对 /public 或绝对 URL）；省略 = 渐变占位 */
 	cover?: string;

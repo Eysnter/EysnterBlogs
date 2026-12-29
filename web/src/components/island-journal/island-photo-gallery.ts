@@ -15,6 +15,7 @@ export async function openIslandPhotoGallery(
 	photos: IslandPhoto[],
 	index: number,
 	trigger: HTMLElement,
+	context?: "diary",
 ) {
 	if (!photos[index]?.src) return;
 	try {
@@ -26,7 +27,7 @@ export async function openIslandPhotoGallery(
 			thumbSrc: photo.thumbnail || photo.src,
 			type: "image",
 		}));
-		await openFancyboxGallery(slides, index, trigger);
+		await openFancyboxGallery(slides, index, trigger, context);
 	} catch (error) {
 		console.warn("Island gallery enhancement unavailable", error);
 		if (trigger.isConnected) {

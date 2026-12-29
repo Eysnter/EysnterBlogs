@@ -38,7 +38,7 @@ class DiaryService:
     def _generate_diary_path(self, diary_id: int, user_id: Optional[int] = None) -> str:
         """生成日记存储路径 - 使用新的 diary-imagesV2 文件夹"""
         date_str = datetime.now().strftime("%Y/%m")
-        # 所有日记图片都存储在新的公开路径下
+        # Keep the legacy key format for compatibility; access is controlled by diary visibility.
         return f"{DIARY_IMAGES_V2_PREFIX}public/{date_str}/{diary_id}"
 
     def _get_image_dimensions(self, image_data: bytes) -> Tuple[int, int]:
@@ -251,7 +251,8 @@ class DiaryService:
         thumbnail_minio_object_name: Optional[str] = None,
     ) -> DiaryImage:
         """保存日记图片信息"""
-        db_diary = self.get_diary_by_id(db, diary_id)
+        # Both upload endpoints authorize the caller before entering this method.
+        db_diary = db.query(Diary).filter(Diary.id == diary_id).first()
         if not db_diary:
             raise HTTPException(status_code=404, detail="日记不存在")
 
@@ -274,12 +275,6 @@ class DiaryService:
         db.commit()
         db.refresh(db_image)
 
-        # 验证图片权限
-        if not self._verify_diary_image_permissions(minio_object_name):
-            logger.warning(f"图片权限验证失败，已尝试修复: {minio_object_name}")
-        else:
-            logger.info(f"图片权限验证通过: {minio_object_name}")
-
         return db_image
 
     def get_image_url(self, object_name: str, is_thumbnail: bool = False) -> str:
@@ -287,12 +282,6 @@ class DiaryService:
         from app.services.minio_service import build_proxy_url
 
         return build_proxy_url(object_name)
-
-    def _verify_diary_image_permissions(self, object_name: str) -> bool:
-        """验证日记图片是否可公开访问（委托桶策略唯一权威判定）"""
-        from app.services.minio_policy_service import minio_policy_service
-
-        return minio_policy_service.check_permissions(object_name)
 
     def _delete_diary_image(self, image: DiaryImage) -> None:
         """删除日记图片文件"""

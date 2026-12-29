@@ -9,6 +9,7 @@ const nativeIds = new Set<string>([
 	"circle-stats","circle-sources","circle-rank","circle-unsub",
 	"music-overview","music-player","music-categories","music-playlists","music-recent",
 	"skill-summary","skill-levels","skill-learning","skill-categories","skill-projects",
+	"anime-status","anime-genres","anime-watching",
 	"dash-status","dash-content","dash-today","dash-traffic","dash-activity","dash-popular",
 	"dash-sources","dash-devices","dash-browsers","dash-regions","dash-rhythm",
 ]);
@@ -43,6 +44,7 @@ export function islandDataForItem(data:IslandSidebarData, item:IslandWidgetPlace
   ...((id.startsWith("circle-")||id==="friend-rss-mini")&&ded.circle?{circle:ded.circle}:{}),
   ...(id.startsWith("music-")&&ded.music?{music:ded.music}:{}),
   ...(id.startsWith("skill-")&&ded.skills?{skills:ded.skills}:{}),
+  ...(id.startsWith("anime-")&&ded.anime?{anime:ded.anime}:{}),
   ...((id.startsWith("dash-")||id==="visit-stats")&&ded.analytics?{analytics:ded.analytics}:{}),
  }:undefined;
  return {...data,categories:id==="categories"?data.categories:[],tags:id==="tags"?data.tags:[],

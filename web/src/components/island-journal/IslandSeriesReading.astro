@@ -1,0 +1,23 @@
+---
+import { getSeriesUrl } from "@utils/url-utils";
+import type {SeriesPostContext} from "@utils/series-utils";
+interface Props {context:SeriesPostContext;}
+const {context}=Astro.props;
+---
+<section class="ij-series-reading" data-series-card aria-label="系列阅读导航">
+ <header><span class="ij-series-seal">册</span><div><a href={getSeriesUrl(context.slug)}>{context.title}</a><small>第 {context.index} / {context.total} 篇 · {context.status==="completed"?"已完结":"连载中"}</small></div><span class="ij-series-count">{context.index}/{context.total}</span></header>
+ <div class="ij-series-progress" aria-hidden="true"><i style={{width:`${100*context.index/context.total}%`}}/></div>
+ <div class="ij-series-neighbours">
+ {context.prev?.url&&<a href={context.prev.url}><small>← 系列上一篇</small><strong>{context.prev.title}</strong></a>}
+ {context.next?.url&&<a href={context.next.url}><small>系列下一篇 →</small><strong>{context.next.title}</strong></a>}
+ </div>
+</section>
+<style>
+.ij-series-reading{display:grid;gap:10px;border-top:1.5px dashed var(--ij-border);padding-top:18px;margin-top:24px;min-width:0;color:var(--ij-ink)}
+.ij-series-reading header{display:flex;align-items:center;gap:10px;min-width:0}
+.ij-series-seal{background:var(--ij-mint-soft);color:var(--ij-ink-strong);border:1px solid var(--ij-border);border-radius:12px;display:grid;place-items:center;font-weight:900;width:36px;height:36px;flex:none}
+.ij-series-reading header div{display:grid;min-width:0;gap:3px}.ij-series-reading header a{font-weight:850;overflow-wrap:anywhere}.ij-series-reading small{color:var(--ij-ink-soft);font-size:12px}.ij-series-count{margin-left:auto;font-weight:850;color:var(--ij-mint);white-space:nowrap}
+.ij-series-progress{height:5px;background:var(--ij-paper-deep);border-radius:999px;overflow:hidden}.ij-series-progress i{display:block;height:100%;background:var(--ij-mint);border-radius:999px}
+.ij-series-neighbours{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}.ij-series-neighbours:empty{display:none}.ij-series-neighbours a{display:grid;gap:5px;border:1px solid var(--ij-border);border-radius:13px;padding:11px 13px;background:var(--ij-paper-warm);min-width:0}.ij-series-neighbours strong{overflow-wrap:anywhere;font-size:13px}
+.ij-series-reading a:is(:hover,:focus-visible){color:var(--ij-mint);outline-offset:3px}
+</style>

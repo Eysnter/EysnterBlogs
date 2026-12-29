@@ -19,7 +19,7 @@ import type {
 	NavBarLinkOverride,
 } from "@/types/navBarConfig";
 import { getUserConfig } from "../utils/config-overlay.ts";
-import { pruneUnavailableNavLinks } from "../utils/nav-utils.ts";
+import { pruneUnavailableNavLinks, pruneSubscriptionGuideLinks } from "../utils/nav-utils.ts";
 
 /**
  * 导航栏配置（统一单一来源）。
@@ -229,7 +229,7 @@ function resolveName(name: string): string {
  * 功能关闭时对应页面会 `Astro.redirect("/404/")`，因此这些路由不得再出现在导航里。
  * 关闭判定只看配置，与导航结构无关，因此默认结构与内容仓声明式条目共用同一张表。
  */
-const unavailableFeatureRoutes: ReadonlySet<string> = new Set([
+export const unavailableFeatureRoutes: ReadonlySet<string> = new Set([
 	...(friendsConfig.enable ? [] : ["/friends"]),
 	...(momentsConfig.enable ? [] : ["/moments"]),
 	...(animeConfig.enable ? [] : ["/anime"]),
@@ -296,12 +296,12 @@ const userNavBar = getUserConfig("navBar") as NavBarConfigOverride | undefined;
  * 不会留下点进去 404 的死链。
  */
 export const navBarConfig: NavBarConfig = {
-	links: pruneUnavailableNavLinks(
+	links: pruneSubscriptionGuideLinks(pruneUnavailableNavLinks(
 		resolveNavBarLinks(
 			userNavBar ? userNavBar.links : defaultNavBarConfig.links,
 		),
 		unavailableFeatureRoutes,
-	),
+	)),
 };
 
 // Preserve custom nav structure and the original topbar width: attach this
@@ -312,6 +312,4 @@ if(!hasChatRoute(navBarConfig.links)){
  if(group?.children)group.children=[...group.children,LinkPresets.Chat];
  else navBarConfig.links.push(LinkPresets.Chat);
 }
-if (!navBarConfig.links.some(link=>link.url==="/rss/")) {
- navBarConfig.links.push({name:"订阅",url:"/rss/",icon:"material-symbols:rss-feed-rounded",pageKey:"rss"});
-}
+// The feed guide remains available via its original URL and friend/feed links.

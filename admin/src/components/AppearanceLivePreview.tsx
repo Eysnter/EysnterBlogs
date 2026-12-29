@@ -7,7 +7,7 @@ import {PUBLIC_PREVIEW_INVALIDATED} from '../utils/previewMemoryCache';
 import styles from './AppearanceLivePreview.css?inline';
 import './AppearanceLivePreview.css';
 
-const pages={home:'首页',post:'文章详情（最近发布）',default:'关于',friends:'友人账',circle:'朋友圈',music:'音乐馆',skills:'技能',dashboard:'站点仪表盘'};
+const pages={home:'首页',post:'文章详情（最近发布）',default:'关于',friends:'友人账',circle:'朋友圈',music:'音乐馆',anime:'追番手账',skills:'技能',dashboard:'站点仪表盘'};
 const devices={desktop:{w:1366,h:820,label:'桌面'},tablet:{w:820,h:1024,label:'平板'},mobile:{w:390,h:844,label:'手机'}};
 type Device=keyof typeof devices;type Page=keyof typeof pages;type Mode='auto'|'light'|'dark';type SiteThemePreview='auto'|'shirone'|'island-journal';
 type Snapshot={doc:string;path:string;device:Device;seq:number;family:string};
@@ -20,9 +20,8 @@ function SnapshotFrame({shot}:{shot:Snapshot}){
 }
 /** A named popup contains only the shell we create. The blog HTML always goes into a
  * scriptless opaque-origin credentialless iframe, never the authenticated admin DOM. */
-export default function AppearanceLivePreview({settings,triggerLabel="实时预览",initialSiteTheme="auto"}:{settings:unknown;triggerLabel?:string;initialSiteTheme?:SiteThemePreview}){
- const [open,setOpen]=useState(false),[popup,setPopup]=useState<Window|null>(null),[page,setPage]=useState<Page>('home'),[device,setDevice]=useState<Device>('desktop'),[mode,setMode]=useState<Mode>('auto'),[siteTheme,setSiteTheme]=useState<SiteThemePreview>(initialSiteTheme),[darkOS,setDarkOS]=useState(()=>matchMedia('(prefers-color-scheme:dark)').matches);
- useLayoutEffect(()=>{setSiteTheme(initialSiteTheme)},[initialSiteTheme]);
+export default function AppearanceLivePreview({settings,triggerLabel="实时预览",initialSiteTheme:_initialSiteTheme="auto"}:{settings:unknown;triggerLabel?:string;initialSiteTheme?:SiteThemePreview}){
+ const [open,setOpen]=useState(false),[popup,setPopup]=useState<Window|null>(null),[page,setPage]=useState<Page>('home'),[device,setDevice]=useState<Device>('desktop'),[mode,setMode]=useState<Mode>('auto'),[darkOS,setDarkOS]=useState(()=>matchMedia('(prefers-color-scheme:dark)').matches);
  const [shot,setShot]=useState<Snapshot|null>(null),[state,setState]=useState<'busy'|'ready'|'error'>('busy'),[problem,setProblem]=useState(''),[hint,setHint]=useState(''),[retry,setRetry]=useState(0),[min,setMin]=useState(false),[edge,setEdge]=useState<'left'|'right'>('right');
  const ref=useRef<HTMLButtonElement>(null),seq=useRef(0),popupRef=useRef<Window|null>(null),closeRef=useRef<HTMLButtonElement>(null);
  // The detached window is an admin control surface. Only its toolbar typography
@@ -36,9 +35,8 @@ export default function AppearanceLivePreview({settings,triggerLabel="实时预�
  },[popup]);
  const projection=useMemo(()=>open?JSON.stringify(liveAppearanceDraft(settings)):'',[settings,open]);
  const settingMode=(settings as {theme?:{defaultMode?:string}})?.theme?.defaultMode;
- const settingSiteTheme=(settings as {theme?:{siteTheme?:string}})?.theme?.siteTheme;
  const effective=mode!=='auto'?mode:settingMode==='dark'||settingMode==='light'?settingMode:darkOS?'dark':'light';
- const effectiveSiteTheme:'shirone'|'island-journal'=siteTheme!=='auto'?siteTheme:settingSiteTheme==='island-journal'?'island-journal':'shirone';
+ const effectiveSiteTheme:'shirone'|'island-journal'='island-journal';
  const family=JSON.stringify([location.origin,previewOrigin(),page,device,effective,effectiveSiteTheme]);
  const shownShot=shot?.family===family?shot:null;
  useEffect(()=>{
@@ -78,7 +76,7 @@ export default function AppearanceLivePreview({settings,triggerLabel="实时预�
     {!popup&&!min&&<button type="button" aria-label={edge==='right'?'停靠到左侧':'停靠到右侧'} title={edge==='right'?'停靠到左侧':'停靠到右侧'} onClick={()=>setEdge(v=>v==='right'?'left':'right')}><ArrowLeftRight size={16}/></button>}
     {!popup&&<button type="button" aria-label={min?'展开预览':'收起预览'} title={min?'展开预览':'收起预览'} onClick={()=>setMin(v=>!v)}><PanelRightClose size={16}/></button>}
     <button type="button" ref={closeRef} onClick={close} aria-label="关闭实时预览" title="关闭"><X size={17}/></button></header>
-   {!min&&<><div className="alp-controls"><label>页面<select aria-label="预览页面" value={page} onChange={e=>setPage(e.target.value as Page)}>{Object.entries(pages).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label>风格<select aria-label="预览风格" value={siteTheme} onChange={e=>setSiteTheme(e.target.value as SiteThemePreview)}><option value="auto">跟随草稿</option><option value="shirone">清新风</option><option value="island-journal">海岛手账风</option></select></label>
+   {!min&&<><div className="alp-controls"><label>页面<select aria-label="预览页面" value={page} onChange={e=>setPage(e.target.value as Page)}>{Object.entries(pages).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><span>海岛手账</span>
    <label>设备<select aria-label="预览设备" value={device} onChange={e=>setDevice(e.target.value as Device)}>{Object.entries(devices).map(([id,v])=><option key={id} value={id}>{v.label} · {v.w}px</option>)}</select></label>
    <label>明暗<select aria-label="预览明暗" value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value="auto">跟随草稿</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div>
    {shownShot&&<SnapshotFrame shot={shownShot}/>}

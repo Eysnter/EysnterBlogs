@@ -5,6 +5,7 @@ import { IslandIcon } from "./IslandIcon";
 import { openIslandPhotoGallery } from "./island-photo-gallery";
 import { decryptProtectedContent } from "@utils/password-protection";
 import type { AlbumGroup, AlbumIndexItem, AlbumPhoto } from "@/types/album";
+import "./island-life-layout.css";
 import type { ProtectedPayload } from "@/types/protectedContent";
 
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = ["default", "app-pink", "app-teal", "app-yellow", "app-green", "app-orange"];
@@ -28,7 +29,7 @@ export const IslandAlbumsIndexView: React.FC<{
 	}, [albums, query]);
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -110,7 +111,7 @@ export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }
 
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -144,7 +145,7 @@ export const IslandAlbumDetailView: React.FC<{ album: AlbumGroup }> = ({ album }
 					<NoData variant="default" size="small" title="这本相册里还没有照片" />
 				</Card>
 			) : (
-				<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 16 }}>
+				<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gap: 16 }}>
 					{album.photos.map((photo, idx) => (
 						<button
 							key={photo.id || idx}
@@ -244,7 +245,7 @@ export const IslandProtectedAlbumView: React.FC<IslandProtectedAlbumViewProps> =
 	}
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "24px 26px" }}>

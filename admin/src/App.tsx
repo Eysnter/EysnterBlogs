@@ -21,6 +21,7 @@ import ResourceLinkEdit from './pages/ResourceLinkEdit';
 import Timelines from './pages/Timelines';
 import TimelineEdit from './pages/TimelineEdit';
 import Users from './pages/Users';
+import PublicIdentityAdmin from './pages/PublicIdentityAdmin';
 import UserEdit from './pages/UserEdit';
 import Skills from './pages/Skills';
 import SkillEdit from './pages/SkillEdit';
@@ -104,6 +105,7 @@ function AdminRoutes() {
                   <Route path="/bills" element={<Bills />} />
                   <Route path="/comments" element={<Comments />} />
                   <Route path="/chat-admin" element={<SuperAdminRoute><ChatRoomAdmin/></SuperAdminRoute>} />
+                  <Route path="/island-passports" element={<SuperAdminRoute><PublicIdentityAdmin /></SuperAdminRoute>} />
                   <Route path="/users" element={<SuperAdminRoute><Users /></SuperAdminRoute>} />
                   <Route path="/users/new" element={<SuperAdminRoute><UserEdit /></SuperAdminRoute>} />
                   <Route path="/users/:id/edit" element={<SuperAdminRoute><UserEdit /></SuperAdminRoute>} />

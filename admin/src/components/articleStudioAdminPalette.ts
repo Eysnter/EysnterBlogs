@@ -6,7 +6,7 @@ type Theme='light'|'dark';
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 /** Keep authoring geometry while applying admin colors locally; explicit blog mode uses the real theme. */
 export function articleStudioSeedAppearance(appearance:unknown,followAdminTheme=true):unknown {
- return followAdminTheme?{...record(appearance),theme:{...record(record(appearance).theme),siteTheme:'shirone'}}:appearance;
+ return followAdminTheme?{...record(appearance),theme:{...record(record(appearance).theme),siteTheme:'island-journal'}}:appearance;
 }
 type Palette={theme:Theme;css:string};
 const safeColor=/^(?:#[\da-f]{3,8}|rgba?\([\d.,% /\-]+\)|hsla?\([\d.,% /\-]+\)|oklch\([\d.,% /\-]+\))$/i;
@@ -25,7 +25,7 @@ function readPalette():Palette {
  const secondary=color(['--cozy-accent-2','--secondary'],accent);
  const high='color-mix(in srgb,'+accentSoft+' 66%,'+paper+')';
  const tokens:Record<string,string>={
-  'page-bg':page,'card-bg':paper,'surface':paper,'surface-bright':paper,'surface-dim':page,
+  'ij-paper':paper,'ij-paper-warm':paper,'ij-paper-deep':wash,'ij-ink':ink,'ij-ink-strong':ink,'ij-ink-soft':muted,'ij-border':edge,'ij-link':accent,'ij-mint':accent,'page-bg':page,'card-bg':paper,'surface':paper,'surface-bright':paper,'surface-dim':page,
   'surface-container-lowest':paper,'surface-container-low':wash,'surface-container':wash,
   'surface-container-high':high,'surface-container-highest':high,'surface-variant':high,
   'float-panel-bg':paper,'on-surface':ink,'on-surface-variant':muted,'outline':edge,'outline-variant':edge,
@@ -49,7 +49,7 @@ export function useArticleStudioAdminPalette(){
  const [palette,setPalette]=useState(readPalette);
  useLayoutEffect(()=>{
   const refresh=()=>{const next=readPalette();setPalette(old=>old.theme===next.theme&&old.css===next.css?old:next)};
-  refresh();const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-admin-style','data-admin-mode','data-cozy-palette','style','class']});
+  refresh();const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-admin-style','data-cozy-palette','style','class']});
   return()=>observer.disconnect();
  },[]);
  return palette;

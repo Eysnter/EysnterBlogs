@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+import { withPublicRequestCache } from "@utils/public-request-cache";
 import { GET as getWorkbenchFrame } from "./pages/_workbench-frame";
 import { LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT, workbenchIngress } from "./utils/workbench-ingress";
 import { activeAppearancePreview, projectAppearanceDraft, runAppearancePreview } from "@utils/appearance-preview-context";
@@ -9,7 +10,7 @@ import { inlineAppearancePreviewFonts, previewFontDelivery, absoluteAppearancePr
 const ROUTE="/_appearance-preview";
 const ORIGINS=new Set([...LOCAL_WORKBENCH_PARENTS, PUBLIC_WORKBENCH_PARENT]);
 
-const PAGES:Record<string,string>={home:"/",default:"/about/",friends:"/friends/",circle:"/circle/",music:"/music/",skills:"/skills/",dashboard:"/dashboard/"};
+const PAGES:Record<string,string>={home:"/",default:"/about/",archive:"/archive/",friends:"/friends/",circle:"/circle/",music:"/music/",skills:"/skills/",anime:"/anime/",dashboard:"/dashboard/"};
 const MAX_BYTES=64*1024;
 const MAX_HTML=8*1024*1024;
 const endpoint=(pathname:string)=>pathname===ROUTE||pathname===ROUTE+"/";
@@ -24,7 +25,7 @@ async function readBody(request:Request):Promise<unknown>{
  const data=new Uint8Array(total);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}
  return JSON.parse(new TextDecoder().decode(data));
 }
-export const onRequest=defineMiddleware(async(context,next)=>{
+export const onRequest=defineMiddleware(async(context,next)=>withPublicRequestCache(async()=>{
  const asset=serveWorkbenchFont(context.url.pathname,context.request.method)??serveWorkbenchStylesheet(context.url.pathname,context.request.method);if(asset)return asset;
  // Astro skips underscore-prefixed page files. The restricted broker is
  // deliberately dispatched here, just like the appearance preview endpoint.
@@ -71,7 +72,7 @@ export const onRequest=defineMiddleware(async(context,next)=>{
   const siteTheme=body.siteTheme==="shirone"||body.siteTheme==="island-journal"?body.siteTheme:undefined;
   // Astro's request rewrite re-renders the genuine page; ALS scopes the profile override to this call,
   // including all nested SSR components and concurrently arriving preview/live requests.
-  return await runAppearancePreview({draft,mode,viewport,scope:page,purpose,siteTheme},async()=>{
+  return await runAppearancePreview({draft,mode,viewport,scope:page==="archive"?"default":page,purpose,siteTheme},async()=>{
    const rewriteRequest=new Request(new URL(path,context.url.origin),{method:"GET",headers:{Accept:"text/html"}});
    const response=await context.rewrite(rewriteRequest);
    if(response.status!==200||!response.headers.get("content-type")?.includes("text/html"))return reply({error:"public page unavailable"},purpose==="design"&&response.status===503?503:502,origin);
@@ -86,4 +87,4 @@ export const onRequest=defineMiddleware(async(context,next)=>{
   if(error instanceof Error&&error.message==="size")return reply({error:"preview draft too large"},413,origin);
   return reply({error:"could not render preview"},400,origin);
  }
-});
+}));

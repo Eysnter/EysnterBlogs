@@ -1,0 +1,111 @@
+---
+import { Card } from "animal-island-ui";
+import { IslandIcon } from "./IslandIcon";
+import TocTreeList from "@components/atoms/blog/TocTreeList.astro";
+import "../../styles/toc.css";
+import type { IslandHeading } from "./IslandSideWidgets";
+import type { AppearanceSettings } from "@utils/appearance";
+import type { IslandWidgetPlacement } from "./types";
+interface Props { headings:IslandHeading[]; settings:AppearanceSettings["article"]; item:IslandWidgetPlacement; floating?:boolean; preview?:boolean; }
+const {headings,settings,item,floating=false,preview=false}=Astro.props;
+const title=item.customTitle||"本文目录索引";
+const treeProps={headings,maxDepth:settings.tocDepth,badgeStyle:settings.tocBadgeStyle,defaultExpand:settings.tocDefaultExpand,indicatorMode:settings.tocIndicatorMode,autoExpand:settings.tocAutoExpand,showToolbar:settings.tocShowToolbar};
+---
+{headings.length>0&&(floating?(
+ <island-original-outline class="ij-original-toc ij-original-toc-floating" data-hide-mobile={item.visibility?.mobile===false?"true":undefined} data-hide-tablet={item.visibility?.tablet===false?"true":undefined} data-mode={settings.tocIndicatorMode} data-auto-expand={String(settings.tocAutoExpand)} data-preview={preview?"true":undefined}>
+  <button type="button" data-outline-open class="ij-icon-pill ij-original-toc-trigger" aria-label="打开文章目录" aria-haspopup="dialog"><IslandIcon name="bookmark" size={16}/>目录</button>
+  <dialog class="ij-original-toc-dialog" aria-label={title}>
+   <header><strong><IslandIcon name="bookmark" size={18}/>{title}</strong><button type="button" data-outline-close aria-label="关闭目录">×</button></header>
+   <div class="ij-original-toc-scroll"><TocTreeList {...treeProps}/></div>
+  </dialog>
+ </island-original-outline>
+):(
+ <div class="ij-tape-wrap ij-original-toc-sidebar">
+  <span class="ij-washi-tape ij-washi-tape--peach" aria-hidden="true"/>
+  <Card pattern="app-yellow" className="ij-widget-card">
+   <div class="ij-widget-head"><span class="ij-widget-head-title"><IslandIcon name="bookmark" size={18}/><span>{title}</span></span></div>
+   <island-original-outline class="ij-original-toc" data-mode={settings.tocIndicatorMode} data-auto-expand={String(settings.tocAutoExpand)} data-preview={preview?"true":undefined}>
+    <div class="ij-original-toc-scroll"><TocTreeList {...treeProps}/></div>
+   </island-original-outline>
+  </Card>
+ </div>
+))}
+<style is:global>
+/* Only semantic colors and bounded scroll shell are Island-specific. The authored tree, badge geometry and controller remain untouched. */
+.ij-original-toc{display:block;min-width:0;--primary:var(--ij-mint);--on-primary:var(--ij-paper);--on-surface:var(--ij-ink-strong);--on-surface-variant:var(--ij-ink-soft);--surface-container-low:var(--ij-paper-warm);--surface-container-high:var(--ij-paper-deep);--outline-variant:var(--ij-border);--card-bg:var(--ij-paper);--secondary-container:var(--ij-mint-soft);--on-secondary-container:var(--ij-ink-strong)}
+/* Natural content for short outlines; long outlines have twice the previous desktop viewport. */
+.ij-original-toc-scroll{max-height:min(600px,max(120px,calc(100dvh - 155px)));overflow:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;max-width:100%}
+/* Explicit card heights consume the real inner flex remainder, not a hard-coded chrome estimate.
+   A small floor protects the header, reading progress and at least one row. */
+.ij-widget-host[data-widget-min-height="true"]:not([data-widget-collapsed="true"]) .ij-original-toc-sidebar>.ij-widget-card{display:flex;flex-direction:column;height:max(138px,var(--widget-min-height));min-height:max(138px,var(--widget-min-height));box-sizing:border-box}
+.ij-widget-host[data-widget-min-height="true"]:not([data-widget-collapsed="true"]) .ij-original-toc-sidebar .ij-widget-head{flex:0 0 auto}
+.ij-widget-host[data-widget-min-height="true"]:not([data-widget-collapsed="true"]) .ij-original-toc-sidebar island-original-outline{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.ij-widget-host[data-widget-min-height="true"]:not([data-widget-collapsed="true"]) .ij-original-toc-sidebar .ij-original-toc-scroll{flex:1 1 auto;min-height:0;max-height:none}
+.ij-original-toc .eysnter-toc-link{text-decoration:none!important}.ij-original-toc :is(a,button):focus-visible{outline:2px solid var(--ij-mint);outline-offset:-2px}
+.ij-original-toc-floating{display:none}
+.ij-original-toc-dialog{width:min(360px,calc(100vw - 32px));max-height:min(86dvh,680px);box-sizing:border-box;padding:16px;border:1.5px solid var(--ij-border-strong);border-radius:21px;background:var(--ij-paper);color:var(--ij-ink-strong);box-shadow:var(--ij-shadow-card);overflow:hidden;position:fixed;margin:auto;inset:0}
+.ij-original-toc-dialog::backdrop{background:#15272455}
+.ij-original-toc-dialog[open]{display:flex;flex-direction:column}
+.ij-original-toc-dialog>header{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px dashed var(--ij-border)}
+.ij-original-toc-dialog>header strong{display:flex;align-items:center;gap:8px;font-size:14px}
+.ij-original-toc-dialog>header button{height:32px;width:32px;border:1px solid var(--ij-border);color:var(--ij-ink-strong);border-radius:10px;background:var(--ij-paper-warm);cursor:pointer;font-size:19px}
+.ij-original-toc-dialog .ij-original-toc-scroll{flex:1 1 auto;min-height:0;max-height:min(600px,max(120px,calc(86dvh - 86px)))}
+@media(max-width:1023.98px){
+ .ij-original-toc-floating:not([data-preview="true"]){display:block}
+ .ij-original-toc-floating .ij-original-toc-trigger{position:fixed;z-index:70;left:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));height:38px;padding:0 13px;background:var(--ij-paper-warm);border:1.5px solid var(--ij-border-strong);box-shadow:var(--ij-shadow-card);font-size:12px;font-weight:850;white-space:nowrap}
+ html:not([data-appearance-preview]) .ij-widget-host:has(.ij-original-toc-sidebar){display:none!important}
+}
+@media(max-width:767.98px){.ij-original-toc-floating[data-hide-mobile="true"]{display:none}}
+@media(min-width:768px) and (max-width:1023.98px){.ij-original-toc-floating[data-hide-tablet="true"]{display:none}}
+@media(prefers-reduced-motion:reduce){.ij-original-toc .eysnter-toc *{transition-duration:0.01ms!important}}
+</style>
+<script>
+import {TreeTocController} from "@utils/toc-tree";
+class IslandOriginalOutline extends HTMLElement{
+ controller:TreeTocController|null=null;
+ observer:MutationObserver|null=null;
+ events:AbortController|null=null;
+ frame=0;
+ connectedCallback(){
+  this.disconnectedCallback();
+  if(this.dataset.preview==="true")return;
+  this.events=new AbortController();const signal=this.events.signal;
+  const scroll=this.querySelector<HTMLElement>(".ij-original-toc-scroll");
+  if(!scroll)return;
+  const dialog=this.querySelector<HTMLDialogElement>("dialog");
+  const trigger=this.querySelector<HTMLButtonElement>("[data-outline-open]");
+  const close=this.querySelector<HTMLButtonElement>("[data-outline-close]");
+  const updateAccessibility=()=>{
+   for(const item of this.querySelectorAll<HTMLElement>(".eysnter-toc-item.has-sub")){
+    const branch=item.querySelector<HTMLElement>(":scope > .eysnter-toc-sub-wrapper");
+    if(branch)branch.inert=!item.classList.contains("expanded");
+   }
+   for(const row of this.querySelectorAll<HTMLElement>(".eysnter-toc-row")){
+    const link=row.querySelector("a");if(row.classList.contains("active"))link?.setAttribute("aria-current","location");else link?.removeAttribute("aria-current");
+   }
+  };
+  const start=()=>{
+   cancelAnimationFrame(this.frame);
+   this.frame=requestAnimationFrame(()=>{
+    if(!this.isConnected)return;
+    this.controller?.cleanup();
+    this.controller=new TreeTocController({rootEl:this,scrollContainer:scroll,indicatorMode:this.dataset.mode==="single"?"single":"merged",autoExpandActive:this.dataset.autoExpand!=="false",scrollOffset:84,onNavigate:()=>{
+      if(dialog?.open){dialog.close();try{const h=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(h){if(!h.hasAttribute("tabindex"))h.tabIndex=-1;h.focus({preventScroll:true})}}catch{}}
+    }});
+    this.controller.init();updateAccessibility();
+   })
+  };
+  this.observer=new MutationObserver(updateAccessibility);
+  this.observer.observe(this,{subtree:true,attributes:true,attributeFilter:["class"]});
+  trigger?.addEventListener("click",()=>{if(dialog&&!dialog.open){dialog.showModal();start();close?.focus({preventScroll:true})}},{signal});
+  close?.addEventListener("click",()=>dialog?.close(),{signal});
+  dialog?.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}},{signal});
+  dialog?.addEventListener("close",()=>{this.controller?.cleanup();this.controller=null;trigger?.focus({preventScroll:true})},{signal});
+  if(!dialog)start();else updateAccessibility();
+ }
+ disconnectedCallback(){cancelAnimationFrame(this.frame);this.controller?.cleanup();this.controller=null;this.observer?.disconnect();this.observer=null;this.events?.abort();this.events=null;}
+}
+if(!customElements.get("island-original-outline"))customElements.define("island-original-outline",IslandOriginalOutline);
+</script>
+
+

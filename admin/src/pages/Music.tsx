@@ -180,11 +180,11 @@ export default function Music() {
           ) : null}
           <div>
             <h1 className="wc-page-title">
-              {selectedLibrary ? selectedLibrary.title : '音乐馆'}
+              {selectedLibrary ? '歌单曲目' : '音乐馆'}
             </h1>
             <p className="wc-page-subtitle">
               {selectedLibrary
-                ? selectedLibrary.description || `共 ${tracks.length} 首曲目`
+                ? `共 ${tracks.length} 首曲目`
                 : '基于网易云音乐，管理歌单与播放'}
             </p>
           </div>
@@ -367,8 +367,8 @@ export default function Music() {
               </div>
             )}
             <div className="music-detail-info">
-              <h2 className="music-detail-title">{selectedLibrary.title}</h2>
-              <p className="music-detail-desc">{selectedLibrary.description || '暂无详细描述'}</p>
+              <h2 className="music-detail-title" title={selectedLibrary.title}>{selectedLibrary.title}</h2>
+              <p className="music-detail-desc" title={selectedLibrary.description||undefined}>{selectedLibrary.description || '暂无详细描述'}</p>
               <div className="music-detail-meta">
                 <span className="wc-badge wc-badge-info">{tracks.length} 首歌曲</span>
                 {selectedLibrary.netease_url && (

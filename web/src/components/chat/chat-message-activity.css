@@ -1,0 +1,22 @@
+.ec-activity-modal{width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.ec-activity-modal .ec-modal-content{gap:14px}
+.ec-activity-tabs{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--chat-line);background:var(--chat-surface);border-radius:14px;padding:4px}
+.ec-activity-tabs button{flex:1;min-width:100px;display:flex;justify-content:center;align-items:center;gap:7px;border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--chat-muted);font:inherit;font-size:13px;cursor:pointer}
+.ec-activity-tabs button.is-selected{background:var(--chat-accent-soft);color:var(--chat-text);font-weight:700}
+.ec-activity-tabs button b{font-size:12px;color:var(--chat-muted);font-variant-numeric:tabular-nums}
+.ec-activity-content{display:grid;gap:12px;max-height:min(48dvh,430px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.ec-activity-list{display:grid;gap:0}
+.ec-activity-person{display:flex;gap:11px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--chat-line);min-width:0}
+.ec-activity-person>div{display:grid;gap:3px;min-width:0}
+.ec-activity-person strong{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.ec-activity-person small,.ec-activity-private{font-size:12px;color:var(--chat-muted);line-height:1.6}
+.ec-activity-private{padding:7px 4px;margin:0}
+.ec-activity-section h3{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--chat-muted);font-weight:650;margin:0;padding:5px 4px 2px}
+.ec-activity-section h3>span:first-child{font-size:18px}
+.ec-activity-empty{text-align:center;padding:24px 8px;color:var(--chat-muted);font-size:13px;line-height:1.65}
+.ec-activity-foot{display:flex;justify-content:flex-end}
+.ec-activity-foot button{display:flex;align-items:center;gap:5px}
+.ec-root button.ec-activity-trigger{border:0;background:transparent;color:var(--chat-muted);display:inline-flex;align-items:center;gap:3px;padding:3px 7px;border-radius:8px;font-size:11px;cursor:pointer;min-height:27px}
+.ec-root button.ec-activity-trigger:hover{background:var(--chat-accent-soft);color:var(--chat-text)}
+.ec-root button.ec-activity-trigger:focus-visible,.ec-activity-tabs button:focus-visible{outline:2px solid var(--chat-accent);outline-offset:1px}
+@media(max-width:600px){.ec-activity-modal{width:min(430px,calc(100vw - 18px))}.ec-activity-content{max-height:45dvh}}

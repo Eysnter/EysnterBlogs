@@ -162,3 +162,11 @@
   border-color:color-mix(in srgb,var(--primary-400) 78%,var(--article-thin-glass-border));
 }
 @media(prefers-reduced-motion:reduce){.md-files-page .wc-list.article-list-compact .wc-list-row{transition:none}}
+
+/* Keep metadata meaningful on narrow cards instead of cropping mid-token. */
+@media(max-width:540px){
+ .md-files-page .article-list-compact .wc-list-row-meta{flex-wrap:wrap;white-space:normal;overflow:visible;gap:.18rem .35rem;align-items:center}
+ .md-files-page .article-list-compact .wc-list-row-meta>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .md-files-page .article-list-compact .wc-list-row-meta>span:not(.wc-badge){font-size:.68rem}
+ .md-files-page .article-list-compact .wc-list-row-meta>span:last-child:not(.wc-badge){display:inline-block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

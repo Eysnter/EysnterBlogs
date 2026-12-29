@@ -146,6 +146,36 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
             draft = self.client.get("/site-config/appearance", headers=self.admin).json()["settings"]
             draft["islandPageWidgets"]["home"]["center"] = []
 
+    def test_new_native_center_widgets_roundtrip_with_no_duplicate_instances(self):
+        ids = ("announcement", "quote", "time-progress", "greeting-card",
+               "island-clock", "categories", "stats", "weather", "calendar",
+               "tags", "dash-rhythm", "dash-activity")
+        options = {
+            "weather": {"weatherStyle": "detailed", "weatherLocationMode": "region",
+                        "weatherRegion": "武汉"},
+            "calendar": {"calendarStyle": "lunar"},
+            "island-clock": {"clockStyle": "analog"},
+            "greeting-card": {"greetingStyle": "postcard"},
+            "time-progress": {"timeProgressStyle": "year-ring"},
+        }
+        items = [{"id": kind, "slot": "top", "minHeight": 180, **options.get(kind, {})}
+                 for kind in ids]
+        for dest in ("left", "center", "right"):
+            draft = deepcopy(self.baseline)
+            draft["islandPageWidgets"] = {
+                scope: {"left": [], "center": [], "right": [],
+                        "clockPlacementVersion": 1, dest: deepcopy(items)}
+                for scope in ("home", "dashboard")
+            }
+            response = self.client.put(
+                "/site-config/appearance", headers=self.admin, json={"settings": draft})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.saved(), draft)
+            self.assertEqual(self.client.get("/site-config/appearance", headers=self.admin)
+                             .json()["settings"], draft)
+            self.assertEqual(self.client.get("/site-config/public")
+                             .json()["appearance_settings"], draft)
+
     def test_invalid_copies_never_reach_storage(self):
         valid = {"id": "tags-copy-0123456789abcdef", "slot": "top"}
         invalid = [
@@ -167,6 +197,52 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
                 response = method(endpoint, headers=self.admin, json={field: settings})
                 self.assertEqual(response.status_code, 422, response.text)
                 self.assertEqual(self.saved(), self.baseline)
+
+    def test_copy_count_and_regions_are_validated_on_every_write(self):
+        item=lambda id:{"id":id,"slot":"top"}
+        original=item("tags")
+        one=item("tags-copy-1111111111111111")
+        two=item("tags-copy-2222222222222222")
+        valid={"left":[original],"right":[one],"center":[]}
+        invalid=[
+            {"left":[original,one],"right":[]},
+            {"left":[original,item("profile"),one],"right":[]},
+            {"left":[original],"center":[one,two]},
+            {"left":[one],"right":[two],"center":[]},
+            {"left":[original],"right":[one],"center":[two]},
+            {"left":[original],"right":[original],"center":[]},
+        ]
+        for layout in invalid:
+            for method,endpoint,field in ((self.client.put,"/site-config/appearance","settings"),(self.client.put,"/site-config/1","appearance_settings"),(self.client.post,"/site-config/","appearance_settings")):
+                r=method(endpoint,headers=self.admin,json={field:{"islandPageWidgets":{"home":layout}}})
+                self.assertEqual(r.status_code,422,r.text)
+                self.assertEqual(self.saved(),self.baseline)
+        draft={**self.baseline,"islandPageWidgets":{"home":valid,"dashboard":valid}}
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":draft}).status_code,200)
+        self.assertEqual(self.saved(),draft)
+
+    def test_legacy_copy_conflict_preserved_and_only_progressive_repair_allowed(self):
+        original={"id":"tags","slot":"top"}
+        one={"id":"tags-copy-1111111111111111","slot":"sticky","customTitle":"keep one"}
+        two={"id":"tags-copy-2222222222222222","slot":"top","customTitle":"keep two"}
+        old=deepcopy(self.baseline)
+        old["islandPageWidgets"]={"home":{"left":[original,one],"right":[],"center":[two]}}
+        with self.Session.begin() as db:db.get(SiteConfig,1).appearance_settings=deepcopy(old)
+        draft=deepcopy(old);draft["theme"]["defaultMode"]="dark"
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":draft}).status_code,200)
+        self.assertEqual(self.saved(),draft)
+        bad=deepcopy(draft);bad["islandPageWidgets"]["home"]["right"]=[{"id":"tags-copy-3333333333333333","slot":"top"}]
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":bad}).status_code,422)
+        bad=deepcopy(draft);bad["islandPageWidgets"]["home"]={"left":[],"right":[original,one],"center":[two]}
+        self.assertEqual(self.client.put("/site-config/1",headers=self.admin,json={"appearance_settings":bad}).status_code,422)
+        repaired=deepcopy(draft);repaired["islandPageWidgets"]["home"]={"left":[original],"right":[one],"center":[two]}
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":repaired}).status_code,200)
+        self.assertEqual(self.saved(),repaired)
+        repaired["islandPageWidgets"]["home"]["center"]=[]
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":repaired}).status_code,200)
+        # Former conflict cannot be recreated after explicit repair.
+        self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":draft}).status_code,422)
+        self.assertEqual(self.saved(),repaired)
 
     def test_authorization_and_read_are_non_mutating(self):
         for method in (self.client.get, self.client.put):
@@ -322,12 +398,24 @@ class AppearanceWidgetPortabilityTest(unittest.TestCase):
         self.assertEqual(generic.status_code,200,generic.text)
         self.assertEqual(self.saved()["adminUi"]["cozyPalette"],"mint")
         self.assertEqual(self.saved()["adminUi"]["layoutMode"],"paper-island")
-        # Legacy clients can still read the configuration and explicitly save adminUi in the old full API.
+        # Legacy clients can read old values, but stale whole-payload saves cannot replace confirmed adminUi.
         self.assertEqual(self.client.get("/site-config/appearance",headers=self.admin).json()["settings"]["adminUi"]["cozyPalette"],"mint")
         legacy=deepcopy(self.saved())
         legacy["adminUi"]["cozyPalette"]="latte"
         self.assertEqual(self.client.put("/site-config/appearance",headers=self.admin,json={"settings":legacy}).status_code,200)
-        self.assertEqual(self.saved()["adminUi"]["cozyPalette"],"latte")
+        self.assertEqual(self.saved()["adminUi"]["cozyPalette"],"mint")
+
+    def test_weather_location_modes_roundtrip_independent_scopes(self):
+        draft = deepcopy(self.baseline)
+        draft["islandPageWidgets"] = {
+            "home": {"left": [{"id":"weather", "slot":"top", "weatherStyle":"simple", "weatherLocationMode":"region", "weatherRegion":"武汉市"}], "right": []},
+            "friends": {"left": [], "right": [{"id":"weather", "slot":"sticky", "weatherStyle":"detailed", "weatherLocationMode":"region", "weatherRegion":"东京"}]},
+            "post": {"left": [{"id":"weather", "slot":"top", "weatherLocationMode":"current"}], "right": []},
+        }
+        stored = self.client.put("/site-config/appearance", headers=self.admin, json={"settings":draft})
+        self.assertEqual(stored.status_code, 200, stored.text)
+        self.assertEqual(self.client.get("/site-config/public").json()["appearance_settings"]["islandPageWidgets"], draft["islandPageWidgets"])
+        self.assertEqual(self.client.get("/site-config/appearance", headers=self.admin).json()["settings"]["islandPageWidgets"], draft["islandPageWidgets"])
 
     def test_admin_ui_patch_rejects_unauthorized_or_invalid_fields(self):
         endpoint="/site-config/admin-ui"

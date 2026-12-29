@@ -42,6 +42,7 @@ export default function SiteConfig() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState("");
   const [uploadingIcon, setUploadingIcon] = useState(false);
   const [uploadingProfile, setUploadingProfile] = useState(false);
   const [formData, setFormData] = useState<SiteConfigUpdate>({
@@ -75,6 +76,7 @@ export default function SiteConfig() {
     setLoading(true);
     setNoConfig(false);
     setLoadFailed(false);
+    setSaveNotice("");
     try {
       const response = await Service.readActiveSiteConfigApiV1SiteConfigActiveGet();
       setConfig(response);
@@ -157,57 +159,72 @@ export default function SiteConfig() {
   };
 
   const handleSave = async () => {
-    if (!config?.id) {
-      alert('配置ID不存在');
-      return;
-    }
-
+    if (!config?.id || saving) return;
     setSaving(true);
-    // 乐观更新：先更新 UI，让用户立即看到变化
-    const optimisticConfig: SiteConfig = {
-      ...config,
-      ...formData,
-      updated_at: new Date().toISOString(),
+    setSaveNotice("");
+    let savedSite: SiteConfig | null = null;
+    let brandingSaved = false;
+    const brandingChanged = (Object.keys(adminForm) as Array<keyof typeof adminForm>)
+      .some(key => adminForm[key] !== savedAdminForm[key]);
+
+    const saveBranding = async (siteSnapshot: SiteConfig) => {
+      const token = getAuthToken();
+      const response = await axios.put('/api/v1/site-config/admin-branding', adminForm, {
+        headers: token ? { Authorization: 'Bearer ' + token } : undefined,
+        withCredentials: true,
+      });
+      const saved = response.data?.admin || adminForm;
+      setAdminForm(saved);
+      setSavedAdminForm(saved);
+      broadcastAdminBranding({
+        ...saved,
+        siteIcon: siteSnapshot.site_icon || null,
+        profileImage: siteSnapshot.profile_image ?? null,
+      });
+      brandingSaved = true;
     };
-    setConfig(optimisticConfig);
-    setEditing(false);
 
     try {
-      const updatedConfig = await Service.updateSiteConfigApiV1SiteConfigConfigIdPut(
-        config.id,
-        formData
-      );
-      const token = getAuthToken();
-      const brandingRes = await axios.put(
-        '/api/v1/site-config/admin-branding',
-        adminForm,
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          withCredentials: true,
-        },
-      );
-      const savedAdmin = brandingRes.data?.admin || adminForm;
-      setAdminForm(savedAdmin);
-      setSavedAdminForm(savedAdmin);
-      broadcastAdminBranding({
-        ...savedAdmin,
-        siteIcon: updatedConfig.site_icon || config.site_icon,
-        profileImage: updatedConfig.profile_image ?? null,
-      });
-      // 用服务器返回的真实数据更新（包含正确的 updated_at）
-      setConfig(updatedConfig);
-      toast.success('网站与后台配置已保存并立即生效');
+      // Branding only targets an active record. Saving it after deactivating
+      // this site could implicitly create a different active configuration.
+      // Save changed branding first in that case, otherwise skip it entirely.
+      if (brandingChanged && formData.is_active === false) await saveBranding(config);
+      savedSite = await Service.updateSiteConfigApiV1SiteConfigConfigIdPut(config.id, formData);
+      setConfig(savedSite);
+      if (brandingChanged && !brandingSaved) await saveBranding(savedSite);
+      setEditing(false);
+      toast.success(brandingChanged ? '网站和后台配置已保存并实时生效' : '网站配置已保存');
     } catch (error) {
       console.error('更新配置失败:', error);
-      // 如果失败，恢复原始数据和编辑状态
-      setConfig(config);
+      // A failed response may arrive after commit. Reconcile the confirmed
+      // snapshot without discarding the user's unconfirmed draft.
+      let reconciled = false;
+      try {
+        const actual = await Service.readActiveSiteConfigApiV1SiteConfigActiveGet();
+        if (actual.id === config.id) {
+          setConfig(actual);
+          const branding = extractAdminBranding(actual as unknown as Record<string, unknown>);
+          setSavedAdminForm({brandName: branding.brandName, pageTitle: branding.pageTitle, loginSubtitle: branding.loginSubtitle});
+          reconciled = true;
+        }
+      } catch {
+        // A disabled site may have no active record. A successful response still
+        // establishes which request committed.
+      }
+      const message = savedSite
+        ? '网站配置已保存；后台品牌保存未获确认。请保留当前草稿并重试，或取消回到已保存状态。'
+        : brandingSaved
+          ? '后台品牌已保存；网站配置保存未获确认。请保留当前草稿并重试，或取消回到已保存状态。'
+          : reconciled
+            ? '保存未获确认，已重新读取实际网站配置；当前草稿保留，可重试或取消。'
+            : '保存未获确认，且无法重新读取实际配置，请刷新核对后再继续。';
+      setSaveNotice(message);
       setEditing(true);
-      toast.error('更新配置失败，请查看控制台');
+      toast.error(message);
     } finally {
       setSaving(false);
     }
   };
-
   const handleInputChange = (field: keyof SiteConfigUpdate, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
@@ -386,7 +403,7 @@ export default function SiteConfig() {
             <p className="wc-page-subtitle">管理网站名称、图标与公告</p>
           </div>
         </div>
-        {!editing ? (
+        {config && !loading && !loadFailed && !noConfig && (!editing ? (
           <div className="wc-page-actions">
             <button type="button" onClick={handleEdit} className="wc-btn wc-btn-primary">
               <Pencil size={16} /> 编辑配置
@@ -399,8 +416,9 @@ export default function SiteConfig() {
               {saving ? '保存中...' : <><Save size={16} /> 保存</>}
             </button>
           </div>
-        )}
+        ))}
       </div>
+      {saveNotice && <p role="alert" className="sc-save-notice">{saveNotice}</p>}
 
       {loading ? (
         <div className="wc-loading site-config-loading"><Loader2 size={18} className="wc-spinner" /> 加载中...</div>

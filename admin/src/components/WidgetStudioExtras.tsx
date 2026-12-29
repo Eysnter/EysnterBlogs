@@ -1,3 +1,4 @@
+import LiveHeightInput from './LiveHeightInput';
 import { useRef, useState, type ChangeEvent } from 'react';
 import axios from 'axios';
 import {
@@ -297,7 +298,7 @@ export function WidgetAppearanceTweaks({
 
   return (
     <div className="wbg-section">
-      <label className="wbg-select-field"><span>组件高度（像素）</span><input type="number" key={item.id+":"+(item.minHeight??"auto")} min={80} max={1200} step={10} defaultValue={item.minHeight??''} placeholder="自动 · 原始尺寸" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{const raw=e.currentTarget.value;const next=raw===""?undefined:Math.max(80,Math.min(1200,Math.round(Number(raw))));if(next!==item.minHeight){onPatch({minHeight:next})}else e.currentTarget.value=next===undefined?"":String(next)}} /></label>
+      <label className="wbg-select-field"><span>组件高度（像素）</span><LiveHeightInput key={item.id} value={item.minHeight} placeholder="自动 · 原始尺寸" onChange={minHeight=>onPatch({minHeight})}/></label>
       {item.minHeight!==undefined&&<button type="button" className="wbg-reset-btn" onClick={()=>onPatch({minHeight:undefined})}>恢复自动高度</button>}
       <small className="wbg-note">最小高度，不裁剪内容；仅作用于当前组件。</small>
       {widgetType(item.id)==='friend-rss-mini'&&<>
@@ -306,13 +307,13 @@ export function WidgetAppearanceTweaks({
       </>}
       <div className="wbg-label">设备级显隐控制</div>
       <div className="wbg-vis-row" role="group" aria-label="设备可见性">
-        <button type="button" className={vis.desktop ? 'is-on' : ''} onClick={() => toggleVis('desktop')}>
+        <button type="button" aria-pressed={vis.desktop} className={vis.desktop ? 'is-on' : ''} onClick={() => toggleVis('desktop')}>
           <Monitor size={12} /> 桌面
         </button>
-        <button type="button" className={vis.tablet ? 'is-on' : ''} onClick={() => toggleVis('tablet')}>
+        <button type="button" aria-pressed={vis.tablet} className={vis.tablet ? 'is-on' : ''} onClick={() => toggleVis('tablet')}>
           <Tablet size={12} /> 平板
         </button>
-        <button type="button" className={vis.mobile ? 'is-on' : ''} onClick={() => toggleVis('mobile')}>
+        <button type="button" aria-pressed={vis.mobile} className={vis.mobile ? 'is-on' : ''} onClick={() => toggleVis('mobile')}>
           <Smartphone size={12} /> 手机
         </button>
       </div>

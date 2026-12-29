@@ -903,7 +903,7 @@
   padding:0 8px;align-items:center;cursor:pointer;
 }
 .pwm-navigation .pwm-scope-select-wrap>svg{flex:0 0 15px}
-[data-admin-mode] .pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select,
+[data-admin-style='paper-island'] .pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select,
 .pwm-navigation .pwm-scope-select-wrap>.pwm-scope-select{
   display:block;flex:1 1 auto;width:auto;min-width:0;max-width:10rem;
   height:100%;min-height:0;box-sizing:border-box;margin:0;
@@ -911,7 +911,7 @@
   border-radius:0!important;color:var(--text-primary)!important;outline:none;
   padding:0 2px;font:650 13px/1.2 var(--font-sans,inherit);
 }
-[data-admin-mode] .pwm-navigation .pwm-scope-select-wrap:focus-within,
+[data-admin-style='paper-island'] .pwm-navigation .pwm-scope-select-wrap:focus-within,
 .pwm-navigation .pwm-scope-select-wrap:focus-within{
   border-color:var(--primary-600,var(--accent,#7c3aed));
   outline:2px solid var(--primary-600,var(--accent,#7c3aed));outline-offset:2px;
@@ -922,3 +922,7 @@
 }
 
 .pwm-board-three{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pwm-board-three .pwm-card-compact{flex-wrap:wrap;gap:6px}.pwm-board-three .pwm-compact-left{min-width:0;flex:1 1 100%}.pwm-board-three .pwm-compact-name{min-width:0}.pwm-board-three .pwm-compact-right{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}.pwm-center-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}.pwm-center-add select{width:100%;min-width:0;font:inherit}.pwm-center-add .pwm-add-btn{margin:0}.pwm-center-add .pwm-add-btn:disabled{opacity:.5;cursor:default}@media(max-width:1050px){.pwm-board-three{grid-template-columns:minmax(0,1fr)}}
+
+.pwm-list-library-modal{--ws-line:var(--hairline,#d6d2c1);--ws-muted:var(--text-secondary,#6d655b);--ws-ink:var(--text-primary,#39352d);--ws-bg:var(--bg-primary,#fffaf0);--ws-accent:var(--primary-600,#46775d);width:min(92vw,440px);max-height:90dvh;overflow:auto;border-radius:16px;background:var(--ws-bg);box-shadow:0 16px 50px #2d292533}
+.pwm-list-library-modal .ws-library{display:block;padding:14px;border:0;overflow:visible}
+.pwm-list-library-modal .ws-shelf{max-height:min(58dvh,520px);overflow:auto}

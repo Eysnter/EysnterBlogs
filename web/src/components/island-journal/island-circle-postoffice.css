@@ -108,3 +108,18 @@
 .ij-circle-blog-identity small{color:var(--ij-ink-soft);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .ij-circle-blog-count{font-size:13px;font-weight:850;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ij-ink-strong)}
 .ij-circle-blog-count small{font-size:10px;color:var(--ij-ink-soft);font-weight:600}
+
+/* Community UI audit: a remote source title must not decide the filter's intrinsic width. */
+.ij-postoffice-filter{grid-template-columns:minmax(0,1fr)}
+.ij-postoffice-folders,.ij-postoffice-filter-head{min-width:0}
+.ij-postoffice-folders .ij-source-filter{min-width:0;max-width:100%}
+.ij-postoffice-folder-name{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.ij-postoffice-folders .ij-source-filter>*:not(.ij-postoffice-folder-name){flex:none}
+.ij-postoffice-pager{min-width:0;max-width:100%;overflow-x:auto;justify-content:safe center}
+
+/* Keep sidebar sources inside the sidebar so they cannot intercept center-column clicks. */
+[data-island-widget="circle-sources"] .ij-cat-item{min-width:0;max-width:100%;gap:5px}
+[data-island-widget="circle-sources"] .ij-widget-card>div:not(.ij-widget-head){grid-template-columns:minmax(0,1fr);min-width:0}
+[data-island-widget="circle-sources"] .ij-cat-item>span:first-child{flex:1;min-width:0;overflow:hidden}
+[data-island-widget="circle-sources"] .ij-cat-item>span:first-child>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+[data-island-widget="circle-sources"] .ij-cat-item>span:last-child{flex:none}

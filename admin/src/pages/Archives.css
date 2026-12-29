@@ -76,3 +76,11 @@
   word-wrap: break-word;
   color: var(--text-primary);
 }
+
+/* Long archive filenames must not push the back action beyond the page. */
+.archives-page .wc-page-heading,
+.archives-page .wc-page-heading>div,.archives-content,
+.archives-detail-meta{min-width:0}
+.archives-page .wc-page-title,.archives-detail-meta span{overflow-wrap:anywhere;white-space:normal}
+.archives-detail-meta{flex-wrap:wrap}
+@media(max-width:600px){.archives-content-header{padding:.75rem;gap:.6rem;align-items:flex-start}.archives-preview{margin:.75rem;padding:.7rem;overflow-wrap:anywhere}}

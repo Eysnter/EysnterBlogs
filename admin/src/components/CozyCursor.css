@@ -5,12 +5,12 @@
 /* Never suppress a usable pointer without the live overlay. Both the
    native and image-cursor modes take precedence over the decorative ring. */
 @media (hover: hover) and (pointer: fine) {
-  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)),
-  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body,
-  html[data-admin-mode='cozy'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body *:not(iframe) {
+  html[data-admin-style='paper-island'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)),
+  html[data-admin-style='paper-island'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body,
+  html[data-admin-style='paper-island'][data-cozy-cursor-visible]:not([data-admin-cursor-mode]):not([data-chunyun-active]):not(:has(iframe:hover)) body *:not(iframe) {
     cursor: none !important;
   }
-  html[data-admin-mode='cozy'][data-cozy-cursor-visible] iframe { cursor: auto !important; }
+  html[data-admin-style='paper-island'][data-cozy-cursor-visible] iframe { cursor: auto !important; }
 }
 .cozy-cursor-layer {
   position: fixed;

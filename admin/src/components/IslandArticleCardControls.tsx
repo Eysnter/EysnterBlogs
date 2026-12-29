@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { IslandArticleCardSettings } from '../utils/islandArticleCardSettings';
+import { ISLAND_POST_CARD_TEMPLATE_CHOICES, ISLAND_POST_LIST_CHOICES, normalizeIslandPostList, type IslandArticleCardSettings } from '../utils/islandArticleCardSettings';
 import { InspectorDefault, InspectorSwitchField, useInspectorDefaults, resetInspectorFields, islandArticleCardDefaultPaths } from './InspectorDefaults';
 import { StyleChoices } from './StyleChoices';
 
@@ -8,6 +8,9 @@ const META_OPTIONS=[
  {value:'icons',label:'标题下图标胶囊'},
  {value:'top-text',label:'标题下纯文字'},
  {value:'bottom-text',label:'沉底纯文字'},
+ {value:'index-tab',label:'手帐目录签'},
+ {value:'postmark',label:'邮戳胶囊'},
+ {value:'paper-strip',label:'书页细标'},
 ] as const;
 const DENSITY_OPTIONS=[{value:'auto',label:'宽屏自适配'},{value:'compact',label:'紧凑'},{value:'comfortable',label:'舒展'}] as const;
 const FIT_OPTIONS=[{value:'cover',label:'填充裁切'},{value:'contain',label:'完整显示'}] as const;
@@ -29,14 +32,15 @@ export function IslandArticleCardControls({selectedCard=false}:{selectedCard?:bo
  return <section className="ws-ctx-controls" data-island-article-card-controls>
    <h5>文章卡片样式</h5>
    {selectedCard&&<><small>所有海岛文章卡片共用以下设置。</small>
-     <StyleChoices kind="island-post-list" label="文章列表布局" options={[{value:'grid',label:'双栏'},{value:'list',label:'单栏'},{value:'list-right',label:'封面在右'}]} value={i.listMode} onChange={v=>ctx.setSettings(p=>({...p,island:{...p.island,listMode:v}}))}/>
+     <StyleChoices kind="island-post-list" label="文章列表布局" options={ISLAND_POST_LIST_CHOICES} value={normalizeIslandPostList(i.listMode)} onChange={v=>ctx.setSettings(p=>({...p,island:{...p.island,listMode:v}}))}/>
      <InspectorDefault path="island.listMode" label="文章列表布局"/>
    </>}
-   <StyleChoices kind="island-post-meta" label="元信息样式" options={META_OPTIONS} value={i.postCardMetaStyle} onChange={v=>update('postCardMetaStyle',v)}/><InspectorDefault path="island.postCardMetaStyle" label="元信息样式" choices={META_OPTIONS}/>
+   <StyleChoices kind="island-post-template" label="卡片外观" options={ISLAND_POST_CARD_TEMPLATE_CHOICES} value={i.postCardTemplate} onChange={v=>update('postCardTemplate',v)}/><InspectorDefault path="island.postCardTemplate" label="卡片外观" choices={ISLAND_POST_CARD_TEMPLATE_CHOICES}/>
+   {i.postCardTemplate==='journal'&&<><StyleChoices kind="island-post-meta" label="元信息样式" options={META_OPTIONS} value={i.postCardMetaStyle} onChange={v=>update('postCardMetaStyle',v)}/><InspectorDefault path="island.postCardMetaStyle" label="元信息样式" choices={META_OPTIONS}/></>}
    <SelectField path="island.postCardDensity" label="列表高度" options={DENSITY_OPTIONS} value={i.postCardDensity} onChange={v=>update('postCardDensity',v)}/>
    <SelectField path="island.postCardCoverFit" label="封面裁切" options={FIT_OPTIONS} value={i.postCardCoverFit} onChange={v=>update('postCardCoverFit',v)}/>
    <SelectField path="island.postCardCoverRatio" label="封面宽高比" options={RATIO_OPTIONS} value={i.postCardCoverRatio} onChange={v=>update('postCardCoverRatio',v)}/>
-   {i.listMode==='list-right'&&<RangeField path="island.postCardCoverWidth" label="右侧封面宽度" min={25} max={50} value={i.postCardCoverWidth} onChange={v=>update('postCardCoverWidth',v)} unit="%"/>}
+   {normalizeIslandPostList(i.listMode)==='list-right'&&<RangeField path="island.postCardCoverWidth" label="右侧封面宽度" min={25} max={50} value={i.postCardCoverWidth} onChange={v=>update('postCardCoverWidth',v)} unit="%"/>}
    {selectedCard&&<RangeField path="island.fonts.cardTitleSize" label="卡片标题字号" min={14} max={28} step={.5} value={i.fonts.cardTitleSize} onChange={v=>ctx.setSettings(p=>({...p,island:{...p.island,fonts:{...p.island.fonts,cardTitleSize:v}}}))} unit="px"/>}
    <RangeField path="island.postCardExcerptLines" label="摘要最多行数" min={1} max={6} value={i.postCardExcerptLines} onChange={v=>update('postCardExcerptLines',v)} unit="行"/>
    <h5>卡片内容</h5>

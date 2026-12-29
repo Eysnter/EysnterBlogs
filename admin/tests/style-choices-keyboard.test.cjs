@@ -1,0 +1,13 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const ts=require('typescript');const fs=require('node:fs');const React=require('react');const {JSDOM}=require('jsdom');
+const out={};const js=ts.transpileModule(fs.readFileSync('src/components/StyleChoices.tsx','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+new Function('require','exports',js)(name=>name.endsWith('.css')?{}:name==='./StyleThumbnail'?{StyleThumbnail:()=>null}:name==='../utils/widgetStudioPublicPreview'?{useWidgetStudioPublicPreview:()=>({status:'unavailable'})}:require(name),out);
+test('choice keyboard wraps safely with collapsed auto-fit tracks and actual rows',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'});const before={window:global.window,document:global.document,getComputedStyle:global.getComputedStyle,IS_REACT_ACT_ENVIRONMENT:global.IS_REACT_ACT_ENVIRONMENT};Object.assign(global,{window:dom.window,document:dom.window.document,getComputedStyle:dom.window.getComputedStyle,IS_REACT_ACT_ENVIRONMENT:true});
+ const {createRoot}=require('react-dom/client');const root=createRoot(document.querySelector('#root'));const picked=[];
+ const render=async(values,rows)=>{await React.act(async()=>root.render(React.createElement(out.StyleChoices,{kind:'fixture',label:'choice',options:values.map(value=>({value,label:value})),value:values[0],onChange:v=>picked.push(v)})));const group=document.querySelector('.style-choices');group.style.gridTemplateColumns='744px 744px 0px 0px 0px 0px 0px 0px 0px';const buttons=[...group.querySelectorAll('button')];buttons.forEach((b,i)=>b.getBoundingClientRect=()=>({top:rows[i]}));return buttons};
+ const press=async(button,key)=>React.act(async()=>{button.focus();button.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));});
+ try{let buttons=await render(['a','b'],[0,0]);await press(buttons[0],'ArrowUp');assert.equal(picked.at(-1),'b');assert.equal(document.activeElement,buttons[1]);await press(buttons[1],'ArrowDown');assert.equal(picked.at(-1),'a');
+ buttons=await render(['a','b','c','d','e'],[0,0,30,30,60]);await press(buttons[0],'ArrowDown');assert.equal(picked.at(-1),'c');await press(buttons[0],'ArrowUp');assert.equal(picked.at(-1),'d');await press(buttons[4],'End');assert.equal(picked.at(-1),'e');await press(buttons[4],'Home');assert.equal(picked.at(-1),'a');
+ buttons=await render(['a'],[0]);await press(buttons[0],'ArrowUp');assert.equal(picked.at(-1),'a');
+ }finally{await React.act(async()=>root.unmount());Object.assign(global,before);dom.window.close();}
+});

@@ -1,7 +1,7 @@
 """Optional Matrix interoperability; only encrypted per-device credentials persist."""
 from datetime import datetime
 from typing import Optional
-from sqlalchemy import Boolean, DateTime, Integer, JSON, String, Text, LargeBinary, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, JSON, String, Text, LargeBinary, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects import mysql
 from app.models.base import BaseModel
@@ -44,7 +44,8 @@ class ChatMatrixEventMap(BaseModel):
 
 class ChatMatrixOutbox(BaseModel):
     __tablename__ = "chat_matrix_outbox"
-    __table_args__ = (UniqueConstraint("generation", "local_message_id", "kind", name="uq_chat_matrix_outbox_action"),)
+    __table_args__ = (UniqueConstraint("generation", "local_message_id", "kind", name="uq_chat_matrix_outbox_action"),
+                      Index("ix_chat_matrix_outbox_rate", "created_at", "kind"),)
     generation: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     local_message_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     room_id: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -107,6 +108,7 @@ class ChatMatrixRelation(BaseModel):
 class ChatMatrixAction(BaseModel):
     """Persisted secondary operations; no mutable transaction IDs on retries."""
     __tablename__="chat_matrix_actions"
+    __table_args__=(Index("ix_chat_matrix_actions_rate","created_at","kind"),)
     generation:Mapped[int]=mapped_column(Integer,nullable=False,index=True)
     room_id:Mapped[int]=mapped_column(Integer,nullable=False)
     matrix_room_id:Mapped[str]=mapped_column(String(255),nullable=False)

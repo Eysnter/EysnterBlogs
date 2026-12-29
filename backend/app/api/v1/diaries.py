@@ -365,32 +365,44 @@ async def upload_diary_image_direct(
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片大小不能超过 15MB")
 
-    raw_name = file.filename or f"image{allowed_mimes[mime]}"
-    ext = os.path.splitext(raw_name)[1].lower()
-    if ext not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp"}:
-        ext = allowed_mimes[mime]
-
+    from app.services.minio_service import IMAGE_FORMAT_METADATA
+    valid, img_format, _size = minio_service.validate_image_content(data)
+    if not valid or img_format not in IMAGE_FORMAT_METADATA:
+        raise HTTPException(status_code=400, detail="文件内容不是受支持的有效图片")
+    ext, mime = IMAGE_FORMAT_METADATA[img_format]
+    raw_name = file.filename or f"image{ext}"
+    if diary_id:
+        db_diary = diary_service.get_diary_by_id(db, diary_id, current_user.id)
+        if not db_diary or (db_diary.user_id != current_user.id and not current_user.is_superuser):
+            raise HTTPException(status_code=404, detail="日记不存在或无权操作")
     folder = f"diaries/{diary_id}" if diary_id else "diaries/uploads"
     object_name = f"{folder}/{uuid.uuid4().hex}{ext}"
 
-    minio_service.client.put_object(
-        minio_service.bucket_name,
-        object_name,
-        io.BytesIO(data),
-        length=len(data),
-        content_type=mime,
-    )
-
-    if diary_id:
-        db_diary = diary_service.get_diary_by_id(db, diary_id, current_user.id)
-        if db_diary and (db_diary.user_id == current_user.id or current_user.is_superuser):
+    uploaded = False
+    try:
+        minio_service.client.put_object(
+            minio_service.bucket_name,
+            object_name,
+            io.BytesIO(data),
+            length=len(data),
+            content_type=mime,
+        )
+        uploaded = True
+        if diary_id:
             image_create = DiaryImageCreate(
                 original_filename=raw_name[:255],
                 file_size=len(data),
                 mime_type=mime,
             )
             diary_service.save_diary_image(db, diary_id, image_create, object_name, None)
-
+    except Exception:
+        db.rollback()
+        if uploaded:
+            try:
+                minio_service.delete_file(object_name)
+            except Exception:
+                logger.warning("Unable to clean failed diary image upload")
+        raise HTTPException(status_code=500, detail="图片上传失败，请重试")
     return {
         "object_name": object_name,
         "image_url": f"/api/v1/proxy/oss/{object_name}",

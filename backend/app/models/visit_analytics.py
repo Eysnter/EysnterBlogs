@@ -19,6 +19,7 @@ class VisitAnalyticsSettings(Base):
     performance_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
     article_public_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
     dashboard_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
+    demo_data_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
 
 class VisitAnalyticsSession(Base):
     __tablename__ = "visit_analytics_sessions"

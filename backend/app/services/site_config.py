@@ -38,9 +38,12 @@ class SiteConfigService:
     def __init__(self):
         self.minio_service = _minio_singleton
 
-    def get_site_config(self, db: Session, config_id: int) -> Optional[SiteConfigModel]:
+    def get_site_config(self, db: Session, config_id: int, *, lock: bool = False) -> Optional[SiteConfigModel]:
         """获取单个站点配置"""
-        return db.query(SiteConfigModel).filter(SiteConfigModel.id == config_id).first()
+        query = db.query(SiteConfigModel).filter(SiteConfigModel.id == config_id)
+        if lock:
+            query = query.populate_existing().with_for_update()
+        return query.first()
 
     def get_active_site_config(self, db: Session, *, lock: bool = False) -> Optional[SiteConfigModel]:
         """获取当前激活的站点配置；JSON 写入者在同一事务内锁定并刷新。"""
@@ -85,10 +88,11 @@ class SiteConfigService:
             db_obj = db.query(SiteConfigModel).filter(SiteConfigModel.id == db_obj.id).populate_existing().with_for_update().one()
             previous = db_obj.appearance_settings if isinstance(db_obj.appearance_settings, dict) else {}
             incoming = update_data["appearance_settings"]
-            if isinstance(previous.get("adminUi"), dict):
-                incoming = dict(incoming) if isinstance(incoming, dict) else {}
-                incoming["adminUi"] = previous["adminUi"]
-                update_data["appearance_settings"] = incoming
+            incoming = {**previous, **incoming} if isinstance(incoming, dict) else dict(previous)
+            for partition in ("adminUi", "admin"):
+                if isinstance(previous.get(partition), dict):
+                    incoming[partition] = previous[partition]
+            update_data["appearance_settings"] = incoming
         if update_data.get("is_active", False):
             db.query(SiteConfigModel).filter(
                 and_(

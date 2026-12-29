@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Card } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import {getIslandObservance} from "./island-seasonal-time";
+import "./island-seasonal.css";
 import { translateIsland, type IslandLanguage } from "./island-locale";
 
 export interface IslandCalendarPostEvent {
@@ -14,6 +16,7 @@ interface IslandWritingCalendarProps {
 	title?: string;
 	isPreview?: boolean;
 	initialLanguage?: IslandLanguage;
+ calendarStyle?: "writing"|"lunar";
 }
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -107,6 +110,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 	title,
 	isPreview = false,
 	initialLanguage = "zh-CN",
+ calendarStyle="writing",
 }) => {
 	const language=initialLanguage;const t=(text:string)=>translateIsland(text,language);
 	const ymLabel=(year:number,month:number)=>language==="en"?new Intl.DateTimeFormat("en",{month:"short",year:"numeric"}).format(new Date(year,month,1)):`${year}年${month+1}月`;
@@ -320,6 +324,9 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 								const isSelected = !cell.outside && cell.key === selectedInCurrentMonth;
 								const isToday = cell.key === today.key;
 								const dotCount = Math.min(3, count);
+                                const obs=calendarStyle==="lunar"?getIslandObservance(cell.year,cell.month+1,cell.day):undefined;
+                                const obsLabel=obs?.term||obs?.festival||obs?.lunar;
+                                const obsTip=[obs?.fullLunar,obs?.term,obs?.festival].filter(Boolean).join(" · ");
 								const tip =
 									count > 0
 										? `${cell.key} · ${t("{count} 篇文章：").replace("{count}",String(count))}${dayPosts
@@ -334,12 +341,13 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 										type="button"
 										role="gridcell"
 										aria-selected={isSelected}
-										aria-label={tip}
-										title={tip}
+										aria-label={obsTip?tip+" · "+obsTip:tip}
+										title={obsTip?tip+" · "+obsTip:tip}
 										data-date={cell.key}
 										onClick={() => handleCellClick(cell)}
 										className={[
 											"ij-cal-cell",
+                                        calendarStyle==="lunar"&&"ij-cal-lunar-cell",
 											cell.outside && "is-outside",
 											isToday && "is-today",
 											count > 0 && "has-posts",
@@ -350,6 +358,7 @@ export const IslandWritingCalendar: React.FC<IslandWritingCalendarProps> = ({
 											.join(" ")}
 									>
 										<span className="ij-cal-num">{cell.day}</span>
+                                    {obsLabel&&<span className={"ij-cal-observance"+(obs?.term||obs?.festival?" is-special":"")} data-observance={obs?.term?"solar":obs?.festival?"festival":"lunar"}>{obsLabel}</span>}
 										<span className="ij-cal-dots" aria-hidden="true">
 											{dotCount > 0 &&
 												Array.from({ length: dotCount }, (_, i) => (

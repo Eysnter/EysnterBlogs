@@ -21,6 +21,8 @@ def fixture(tmp_path,monkeypatch):
     monkeypatch.setenv("BLOG_CHAT_UPLOAD_DIR",str(tmp_path/"chat"))
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     ensure_chat_schema(engine);ensure_chat_schema(engine)
+    from app.services.chat_guest_mail_budget import ensure_budget_schema
+    ensure_budget_schema(engine) # simulate explicit quota migration in fixture
     _RATE_BUCKETS.clear();chat_hub.peers.clear()
     app=FastAPI();app.include_router(router)
     def override():

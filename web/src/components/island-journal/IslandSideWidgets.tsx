@@ -9,9 +9,15 @@ import {
 	Tag,
 } from "animal-island-ui";
 import { IslandIcon } from "./IslandIcon";
+import { IslandWeatherWidget } from "./IslandWeatherWidget";
 import "./island-tag-hover.css";
+import "./island-seasonal.css";
+import { dailyQuoteIndex, islandTimeProgress } from "./island-seasonal-time";
+import { IslandSeasonPostcard, IslandYearRing } from "./IslandSeasonCards";
 import { IslandMusicPlayer } from "./IslandMusicWidgets";
-import { IslandSocialIcon, islandSocialIconKey } from "./IslandSocialIcon";
+import {IslandTagPack,IslandSocialOverflow,IslandAnnouncement} from "./IslandDiscoveryWidgets";
+import {commentHref} from "./island-discovery";
+import {chatItemUrl} from "../chat/chat-share";
 import { IslandChartModeProvider } from "./IslandDataVisuals";
 import { renderIslandDedicatedWidget } from "./IslandDedicatedWidgets";
 import { IslandWritingCalendar } from "./IslandWritingCalendar";
@@ -42,61 +48,14 @@ interface IslandSideWidgetsProps {
 	headings?: IslandHeading[];
 	isPostPage?: boolean;
 	isPreview?: boolean;
+ initialNow?: number;
 }
 
-const WeatherWidget: React.FC<{ title?: string; isPreview?: boolean; t:Translate }> = ({ title, isPreview, t }) => {
-	const [weather, setWeather] = useState<{ temp: string; desc: string; city: string } | null>(null);
-
-	useEffect(() => {
-		if (isPreview) return;
-		let cancelled = false;
-		fetch("https://wttr.in/?format=j1", { signal: AbortSignal.timeout(3500) })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((d) => {
-				if (cancelled || !d?.current_condition?.[0]) return;
-				const cur = d.current_condition[0];
-				const area = d.nearest_area?.[0]?.areaName?.[0]?.value || "海岛晴空";
-				setWeather({
-					temp: `${cur.temp_C}°C`,
-					desc: cur.lang_zh?.[0]?.value || cur.weatherDesc?.[0]?.value || "晴朗微风",
-					city: area,
-				});
-			})
-			.catch(() => {});
-		return () => {
-			cancelled = true;
-		};
-	}, [isPreview]);
-
-	return (
-		<Card pattern="app-blue" className="ij-widget-card">
-			<div className="ij-widget-head">
-				<span className="ij-widget-head-title">
-					<IslandIcon name="cloud-sun" size={18} />
-					<span>{title || t("岛屿晴雨表")}</span>
-				</span>
-				<Tag size="small" variant="soft" color="app-blue">
-					{weather ? weather.city : t("暖晴")}
-				</Tag>
-			</div>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-				<div>
-					<div style={{ fontSize: 24, fontWeight: 900, color: "var(--ij-ink-strong)", lineHeight: 1.2 }}>
-						{weather ? weather.temp : "22°C"}
-					</div>
-					<div style={{ fontSize: 12.5, color: "var(--ij-ink-soft)", marginTop: 2 }}>
-						{weather ? weather.desc : t("微风轻拂 · 适宜写字看书")}
-					</div>
-				</div>
-				<IslandIcon name="cloud-sun" size={38} />
-			</div>
-		</Card>
-	);
-};
-
-const QuoteWidget: React.FC<{ title?: string; t:Translate }> = ({ title,t }) => {
-	const [idx, setIdx] = useState(0);
-	const current = ISLAND_QUOTES[idx % ISLAND_QUOTES.length];
+const QuoteWidget: React.FC<{ title?: string; t:Translate; now:number }> = ({ title,t,now }) => {
+	const base=dailyQuoteIndex(new Date(now),ISLAND_QUOTES.length);
+ const [offset,setOffset]=useState(0);
+ useEffect(()=>setOffset(0),[base]);
+	const current = ISLAND_QUOTES[(base+offset)%ISLAND_QUOTES.length];
 	return (
 		<Card type="dashed" className="ij-widget-card">
 			<div className="ij-widget-head">
@@ -106,7 +65,7 @@ const QuoteWidget: React.FC<{ title?: string; t:Translate }> = ({ title,t }) => 
 				</span>
 				<button
 					type="button"
-					onClick={() => setIdx((p) => (p + 1) % ISLAND_QUOTES.length)}
+					onClick={() => setOffset(p=>(p+1)%ISLAND_QUOTES.length)}
 					style={{ border: "none", background: "transparent", cursor: "pointer", font: "inherit", fontSize: 12, color: "var(--ij-mint)", fontWeight: 800 }}
 				>
 					{t("换一句")}
@@ -122,49 +81,21 @@ const QuoteWidget: React.FC<{ title?: string; t:Translate }> = ({ title,t }) => 
 	);
 };
 
-const TimeProgressWidget: React.FC<{ title?: string; mounted: boolean; t:Translate }> = ({ title, mounted,t }) => {
-	const progress = useMemo(() => {
-		if (!mounted) return { day: 50, week: 50, month: 50, year: 50 };
-		const now = new Date();
-		const dayPct = Math.round(((now.getHours() * 60 + now.getMinutes()) / 1440) * 100);
-		const dow = (now.getDay() + 6) % 7;
-		const weekPct = Math.round(((dow + now.getHours() / 24) / 7) * 100);
-		const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-		const monthPct = Math.round((now.getDate() / daysInMonth) * 100);
-		const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
-		const endOfYear = new Date(now.getFullYear() + 1, 0, 1).getTime();
-		const yearPct = Math.round(((now.getTime() - startOfYear) / (endOfYear - startOfYear)) * 100);
-		return { day: dayPct, week: weekPct, month: monthPct, year: yearPct };
-	}, [mounted]);
-
-	return (
-		<Card pattern="app-yellow" className="ij-widget-card">
-			<div className="ij-widget-head">
-				<span className="ij-widget-head-title">
-					<IslandIcon name="clock" size={18} />
-					<span>{title || t("时光沙漏进度")}</span>
-				</span>
-			</div>
-			<div style={{ display: "grid", gap: 9 }}>
-				{[
-					{ label: "今日已过", pct: progress.day, tone: "mint" as const },
-					{ label: "本周进度", pct: progress.week, tone: "yellow" as const },
-					{ label: "本月进度", pct: progress.month, tone: "pink" as const },
-					{ label: "今年进度", pct: progress.year, tone: "green" as const },
-				].map((row) => (
-					<div key={row.label} style={{ display: "grid", gap: 3 }}>
-						<div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "var(--ij-ink-soft)" }}>
-							<span>{t(row.label)}</span>
-							<span>{row.pct}%</span>
-						</div>
-						<Progress percent={row.pct} size="small" tone={row.tone} showInfo={false} />
-					</div>
-				))}
-			</div>
-		</Card>
-	);
+const TimeProgressWidget: React.FC<{ title?: string; now:number; style?: "bars"|"year-ring"; t:Translate }> = ({ title, now, style,t }) => {
+	const progress=islandTimeProgress(new Date(now));
+	const rows=progress?[
+		{label:"今日已过",pct:progress.day,tone:"mint" as const},
+		{label:"本周进度",pct:progress.week,tone:"yellow" as const},
+		{label:"本月进度",pct:progress.month,tone:"pink" as const},
+		{label:"今年进度",pct:progress.year,tone:"green" as const},
+	]:[];
+	return <Card pattern="app-yellow" className="ij-widget-card">
+		<div className="ij-widget-head"><span className="ij-widget-head-title"><IslandIcon name="clock" size={18}/><span>{title||t("时光沙漏进度")}</span></span><small className="ij-season-timezone">UTC+8</small></div>
+		{!progress?<div className="ij-season-time-unavailable">—</div>:style==="year-ring"?<IslandYearRing year={progress.yearNumber} pct={progress.year} rows={rows.slice(0,3)} t={t}/>:<div style={{display:"grid",gap:9}}>
+			{rows.map(row=><div key={row.label} style={{display:"grid",gap:3}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11.5,fontWeight:700,color:"var(--ij-ink-soft)"}}><span>{t(row.label)}</span><span>{Math.round(row.pct)}%</span></div><Progress percent={row.pct} size="small" tone={row.tone} showInfo={false}/></div>)}
+		</div>}
+	</Card>;
 };
-
 const CustomWidgetCard: React.FC<{ def: IslandCustomWidget; customTitle?: string; mounted: boolean; t:Translate }> = ({
 	def,
 	customTitle,
@@ -228,10 +159,13 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 	headings = [],
 	isPostPage = false,
 	isPreview = false,
+ initialNow,
 }) => {
 	const language = useIslandLanguage((data as IslandSidebarData & { language?: IslandLanguage }).language);
 	const t:Translate = (text)=>translateIsland(text,language);
 	const [mounted, setMounted] = useState(false);
+ const [seasonNow,setSeasonNow]=useState(()=>initialNow??Date.now());
+ useEffect(()=>{if(!["quote","time-progress","greeting-card"].includes(item.id))return;const refresh=()=>setSeasonNow(Date.now());refresh();const timer=window.setInterval(refresh,15000);document.addEventListener("visibilitychange",refresh);return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}},[item.id]);
 	const [activeSlug, setActiveSlug] = useState<string>(headings[0]?.slug || "");
 
 	useEffect(() => {
@@ -304,9 +238,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 									{variant === "reference" && <Tag size="small" variant="soft" color="app-pink">{t("{count} 个标签").replace("{count}",String(data.stats.tags))}</Tag>}
 									<Tag size="small" variant="soft" color="app-yellow">{t("运行 {count} 天").replace("{count}",String(data.stats.days))}</Tag>
 								</div>}
-								{data.profile.socialLinks.length > 0 && <div className="ij-social-row">
-									{data.profile.socialLinks.slice(0,4).map(link => <a key={link.name+link.url} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={link.name} title={link.name} data-social-brand={islandSocialIconKey(link.icon,link.name).split(":").pop()} className="ij-social-btn"><IslandSocialIcon icon={link.icon} name={link.name}/></a>)}
-								</div>}
+								<IslandSocialOverflow links={data.profile.socialLinks} t={t}/>
 							</div>
 						</Card>
 					</div>
@@ -314,38 +246,23 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			}
 
 			case "announcement":
-				if (!data.profile.announcement) return null;
-				return (
-					<div key={id} className="ij-tape-wrap">
-						<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
-						<Card type="dashed" className="ij-widget-card">
-							<div className="ij-widget-head">
-								<span className="ij-widget-head-title">
-									<IslandIcon name="sticky-note" size={18} />
-									<span>{title || t("海岛公告贴士")}</span>
-								</span>
-							</div>
-							<div style={{ fontSize: 13, lineHeight: 1.75, color: "var(--ij-ink)", whiteSpace: "pre-line" }}>
-								{data.profile.announcement}
-							</div>
-						</Card>
-					</div>
-				);
+                return <IslandAnnouncement key={id} site={data.profile.siteName} text={data.profile.announcement} closable={data.profile.announcementClosable===true} duration={data.profile.announcementDuration} title={title} preview={isPreview} t={t}/>;
 
 			case "music":
 				return <IslandMusicPlayer key={id} tracks={data.musicTracks || []} title={title} preview={isPreview} t={t} />;
 
 			case "weather":
-				return <WeatherWidget key={id} title={title} isPreview={isPreview} t={t} />;
+				return <IslandWeatherWidget key={id} title={title} isPreview={isPreview} simulated={data.localDemoData===true} style={w.weatherStyle} locationMode={w.weatherLocationMode} selectedRegion={w.weatherRegion} t={t} />;
 
 			case "quote":
-				return <QuoteWidget key={id} title={title} t={t} />;
+				return <QuoteWidget key={id} title={title} t={t} now={seasonNow} />;
 
 			case "time-progress":
-				return <TimeProgressWidget key={id} title={title} mounted={mounted} t={t} />;
+				return <TimeProgressWidget key={id} title={title} now={seasonNow} style={w.timeProgressStyle} t={t} />;
 
 			case "greeting-card": {
-				const hour = mounted ? new Date().getHours() : 12;
+                 if(w.greetingStyle==="postcard")return <IslandSeasonPostcard key={id} now={seasonNow} title={title} signature={data.profile.greetingSignature||data.profile.bio} language={language} t={t}/>;
+				const hour = new Date(seasonNow+8*3600000).getUTCHours();
 				const greet =
 					hour < 6 ? "夜深了，早点休息" : hour < 12 ? "早安，海风正轻" : hour < 18 ? "午安，喝杯热茶" : "晚安，岛屿灯火已亮";
 				return (
@@ -404,7 +321,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			case "categories":
 				if (data.categories.length === 0) return null;
 				return (
-					<Card key={id} pattern="app-green" className="ij-widget-card">
+					<Card key={id} pattern="app-green" className="ij-widget-card ij-height-list-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="folder" size={18} />
@@ -432,7 +349,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			case "series":
 				if (!data.series || data.series.length === 0) return null;
 				return (
-					<Card key={id} pattern="purple" className="ij-widget-card">
+					<Card key={id} pattern="purple" className="ij-widget-card ij-height-list-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="book" size={18} />
@@ -458,7 +375,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 			case "tags":
 				if (data.tags.length === 0) return null;
 				return (
-					<Card key={id} pattern="default" className="ij-widget-card">
+					<Card key={id} pattern="default" className="ij-widget-card ij-height-list-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="tags" size={18} />
@@ -468,13 +385,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 								{t("全部")}
 							</a>
 						</div>
-						<div className="ij-tag-cloud">
-							{data.tags.slice(0, w.collapseAfter || 6).map((tag) => (
-								<a className="ij-sticker-tag" key={tag.name} href={tag.url}>
-									<span className="ij-filter-chip">#{tag.name} ({tag.count})</span>
-								</a>
-							))}
-						</div>
+						<IslandTagPack tags={data.tags} limit={w.collapseAfter} mode={data.tagSortMode} width={data.tagFitWidth} preview={isPreview}/>
 					</Card>
 				);
 
@@ -489,13 +400,14 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						events={data.calendarEvents}
 						title={title}
 						initialLanguage={language}
+                        calendarStyle={w.calendarStyle}
 						isPreview={isPreview}
 					/>
 				);
 
 			case "latest-moments":
 				return (
-					<Card key={id} pattern="app-pink" className="ij-widget-card">
+					<Card key={id} pattern="app-pink" className="ij-widget-card ij-height-list-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="notebook" size={18} />
@@ -508,11 +420,11 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						{data.latestMoments.length === 0 ? (
 							<NoData variant="simple" size="small" title={t("暂无日记")} />
 						) : (
-							<div style={{ display: "grid", gap: 8 }}>
+							<div className="ij-widget-height-body" style={{ display: "grid", gap: 8 }}>
 								{data.latestMoments.slice(0, w.collapseAfter || 3).map((m) => (
 									<a
 										key={m.id}
-										href="/moments/"
+										href={chatItemUrl("moment",m.id)}
 										style={{
 											display: "grid",
 											gap: 3,
@@ -535,7 +447,7 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 
 			case "recent-comments":
 				return (
-					<Card key={id} pattern="app-blue" className="ij-widget-card">
+					<Card key={id} pattern="app-blue" className="ij-widget-card ij-height-list-card">
 						<div className="ij-widget-head">
 							<span className="ij-widget-head-title">
 								<IslandIcon name="comment" size={18} />
@@ -548,10 +460,9 @@ export const IslandSideWidgets: React.FC<IslandSideWidgetsProps> = ({
 						{data.recentComments.length === 0 ? (
 							<NoData variant="simple" size="small" title={t("还没有新留言")} />
 						) : (
-							<div style={{ display: "grid", gap: 8 }}>
+							<div className="ij-widget-height-body" style={{ display: "grid", gap: 8 }}>
 								{data.recentComments.slice(0, w.collapseAfter || 4).map((c) => {
-									const cleanKey = c.page_key.replace(/^post:/, "");
-									const href = c.page_key === "guestbook" ? "/guestbook/" : `/posts/${cleanKey}/#island-comments`;
+									const href=commentHref(c);
 									return (
 										<a
 											key={c.id}

@@ -2,16 +2,11 @@
 import { archivePosts, articleIndex, requestProfile } from "@utils/preview";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
-import Card from "@components/atoms/display/Card.svelte";
-import PageHeader from "@components/atoms/display/PageHeader.astro";
-import TaxonomyIndexPanel from "@components/organisms/TaxonomyIndexPanel.svelte";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandArchiveView } from "@components/island-journal/IslandArchiveView";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
 
 const [{ categories }, posts, profile] = await Promise.all([
 	articleIndex(Astro.request),
@@ -19,13 +14,11 @@ const [{ categories }, posts, profile] = await Promise.all([
 	requestProfile(Astro.request).catch(() => null),
 ]);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 const totalPosts = categories.reduce((sum, category) => sum + category.count, 0);
 const categorySummary = `${categories.length} ${i18n(I18nKey.categoriesCount)} · ${totalPosts} ${i18n(I18nKey.postsCount)}`;
 const urlCat = Astro.url.searchParams.get("category") || "";
 ---
 
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={i18n(I18nKey.categories)} description={categorySummary}>
 		<IslandArchiveView
 			client:load
@@ -42,25 +35,6 @@ const urlCat = Astro.url.searchParams.get("category") || "";
 			}))}
 		/>
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={i18n(I18nKey.categories)} description={categorySummary} page="categories">
-	<Card color="var(--card-bg)" radius="l" class="category-index px-8 py-6">
-		<PageHeader
-			icon="material-symbols:folder-outline-rounded"
-			title={i18n(I18nKey.categories)}
-			subtitle={categorySummary}
-		/>
-		<TaxonomyIndexPanel mode="category" posts={posts} client:load />
-	</Card>
-</MainGridLayout>
-)}
 
-<style lang="stylus">
-@import "../styles/breakpoints.styl"
 
-.category-index
-	display: block
 
-	@media (max-width: bp-sm - 1px)
-		padding: 1rem 0.75rem
-</style>

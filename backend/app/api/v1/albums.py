@@ -34,7 +34,7 @@ from app.schemas.album import (
     PhotoUploadInfo,
 )
 from app.services.album_service import album_service
-from app.services.minio_service import minio_service
+from app.services.minio_service import IMAGE_FORMAT_METADATA, minio_service
 
 logger = get_logger(__name__)
 
@@ -246,13 +246,13 @@ async def upload_photo(
 
     # 读取文件内容并使用 Pillow 校验真实图片格式（防止伪装文件）
     file_content = await file.read()
-    is_valid, img_format, (width, height) = minio_service.validate_image_content(
+    is_valid, img_format, image_size = minio_service.validate_image_content(
         file_content
     )
-    if not is_valid:
+    if not is_valid or not image_size or img_format not in IMAGE_FORMAT_METADATA:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="文件内容不是有效图片或格式不被支持（仅允许 JPEG/PNG/GIF/WEBP/BMP）",
+            detail="文件内容不是有效图片或格式不被支持（仅允许 JPEG/PNG/GIF/WEBP/BMP/AVIF）",
         )
 
     # 准备照片信息
@@ -264,10 +264,12 @@ async def upload_photo(
         sort_order=sort_order,
     )
 
+    width, height = image_size
+    actual_ext, actual_mime = IMAGE_FORMAT_METADATA[img_format]
     upload_info = PhotoUploadInfo(
         original_filename=file.filename,
         file_size=len(file_content),
-        mime_type=file.content_type,
+        mime_type=actual_mime,
         width=width,
         height=height,
     )
@@ -278,16 +280,16 @@ async def upload_photo(
         import uuid
 
         # 扩展名白名单：对象名服务端可控，防止 .html/.svg 等危险后缀进入 OSS 代理回显链路
-        allowed_exts = {"jpg", "jpeg", "png", "gif", "webp", "bmp"}
+        allowed_exts = {"jpg", "jpeg", "png", "gif", "webp", "bmp", "avif"}
         filename = file.filename or ""
         file_ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
         if file_ext not in allowed_exts:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="不支持的图片扩展名（仅允许 jpg/jpeg/png/gif/webp/bmp）",
+                detail="不支持的图片扩展名（仅允许 jpg/jpeg/png/gif/webp/bmp/avif）",
             )
         minio_object_name = (
-            f"{ALBUMS_PREFIX}{album_id}/photos/{uuid.uuid4().hex}.{file_ext}"
+            f"{ALBUMS_PREFIX}{album_id}/photos/{uuid.uuid4().hex}{actual_ext}"
         )
 
         # 上传文件到MinIO
@@ -297,7 +299,7 @@ async def upload_photo(
             data=io.BytesIO(file_content),
             length=len(file_content),
             part_size=UPLOAD_PART_SIZE,
-            content_type=file.content_type,
+            content_type=actual_mime,
         )
 
         # 创建照片记录（直接在API中创建，避免在服务中重复生成MinIO对象名）
@@ -329,6 +331,8 @@ async def upload_photo(
 
         return _convert_photo_to_response(db_photo)
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"上传照片失败: {e}", exception=e)
         raise HTTPException(
@@ -476,7 +480,7 @@ def _convert_photo_to_response(photo) -> PhotoResponse:
     """将数据库照片对象转换为响应模型"""
     # 获取图片URL
     try:
-        from app.services.minio_service import minio_service
+        from app.services.minio_service import IMAGE_FORMAT_METADATA, minio_service
 
         image_url = (photo.minio_object_name if photo.minio_bucket == "external"
                      else minio_service.get_file_url(photo.minio_object_name))
@@ -519,7 +523,7 @@ def _convert_photo_to_info(photo) -> PhotoInfo:
     """将数据库照片对象转换为PhotoInfo模型"""
     # 获取图片URL
     try:
-        from app.services.minio_service import minio_service
+        from app.services.minio_service import IMAGE_FORMAT_METADATA, minio_service
 
         image_url = (photo.minio_object_name if photo.minio_bucket == "external"
                      else minio_service.get_file_url(photo.minio_object_name))

@@ -1,0 +1,356 @@
+/* Shared admin controls and reusable geometry. Visual tokens are defined only by paper-island-theme.css. */
+/* ---- 5. 背景层由 CozyShell 的 BloomTasks 漂浮柔光团承担，关闭旧壁纸 ---- */
+[data-admin-style='paper-island'] body::before,
+[data-admin-style='paper-island'] body::after {
+  background: var(--cozy-desk) !important;
+  background-image: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* ---- 6. 轻盈玻璃卡片与页面头 ---- */
+[data-admin-style='paper-island'] .wc-page {
+  display: grid;
+  gap: 14px;
+}
+
+[data-admin-style='paper-island'] .wc-page-header {
+  -webkit-backdrop-filter: blur(18px);
+  margin-bottom: 0;
+}
+
+[data-admin-style='paper-island'] .wc-accent-bar {
+  width: 4px;
+  border-radius: 999px;
+}
+
+[data-admin-style='paper-island'] .wc-page-title {
+  font-weight: 700;
+  color: var(--cozy-ink);
+}
+
+[data-admin-style='paper-island'] .wc-page-subtitle {
+  font-size: 0.8rem;
+  color: var(--cozy-ink-muted);
+}
+
+[data-admin-style='paper-island'] .wc-card,
+[data-admin-style='paper-island'] .bento-card,
+[data-admin-style='paper-island'] .settings-card,
+[data-admin-style='paper-island'] .card {
+  -webkit-backdrop-filter: blur(var(--admin-card-blur, 12px)) !important;
+}
+
+/* ---- 7. 轻巧优雅按钮（BloomTasks 柔粉渐变胶囊 + 细边次按钮） ---- */
+[data-admin-style='paper-island'] .wc-btn,
+[data-admin-style='paper-island'] .btn-primary,
+[data-admin-style='paper-island'] .btn-secondary {
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  gap: 6px !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
+}
+
+[data-admin-style='paper-island'] .wc-btn-primary,
+[data-admin-style='paper-island'] .btn-primary {
+  border: 1px solid transparent !important;
+}
+
+[data-admin-style='paper-island'] .wc-btn-primary:hover:not(:disabled),
+[data-admin-style='paper-island'] .btn-primary:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 7px 18px var(--cozy-shadow-lg) !important;
+}
+
+[data-admin-style='paper-island'] .wc-btn-primary:active:not(:disabled),
+[data-admin-style='paper-island'] .btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+[data-admin-style='paper-island'] .wc-btn-secondary:hover:not(:disabled),
+[data-admin-style='paper-island'] .btn-secondary:hover:not(:disabled) {
+  background: var(--cozy-accent-soft) !important;
+  border-color: var(--cozy-accent) !important;
+  color: var(--cozy-accent-deep) !important;
+}
+
+/* ---- 8. 全面瘦身去臃肿：单选胶囊 / 开关 / 滑块 / 选项卡片 ---- */
+
+/* 8.1 Segmented 单选按钮组：严禁拉满全屏，紧凑自适应文字宽度 */
+[data-admin-style='paper-island'] .admin-style-seg {
+  display: inline-flex !important;
+  flex-wrap: wrap;
+  width: fit-content !important;
+  max-width: 100%;
+  gap: 4px !important;
+  padding: 3px !important;
+  background: var(--cozy-surface-muted) !important;
+  border: 1px solid var(--cozy-border) !important;
+}
+
+[data-admin-style='paper-island'] .admin-style-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: var(--cozy-ink-muted) !important;
+  background: transparent;
+}
+
+[data-admin-style='paper-island'] .admin-style-seg-btn:hover {
+  color: var(--cozy-ink) !important;
+}
+
+/* 8.2 开关行与 Toggle 开关本体：紧凑精致 36x20（彻底消除又大又肥的紫开关） */
+[data-admin-style='paper-island'] .appearance-switch-row,
+[data-admin-style='paper-island'] .admin-style-toggle-row {
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
+  background: var(--cozy-paper-alt) !important;
+  border: 1px solid var(--cozy-border) !important;
+  gap: 10px !important;
+  min-height: 44px;
+}
+
+[data-admin-style='paper-island'] .appearance-switch-info strong,
+[data-admin-style='paper-island'] .admin-style-toggle-row strong {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--cozy-ink) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-switch-info span,
+[data-admin-style='paper-island'] .admin-style-toggle-row span {
+  font-size: 11.5px !important;
+  color: var(--cozy-ink-muted) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-toggle,
+[data-admin-style='paper-island'] .admin-style-switch {
+  width: 36px !important;
+  height: 20px !important;
+  border-radius: 999px !important;
+  background: var(--cozy-switch-off) !important;
+  border: none !important;
+  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-toggle.on,
+[data-admin-style='paper-island'] .admin-style-switch.on {
+  background: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2)) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-toggle::after,
+[data-admin-style='paper-island'] .admin-style-switch::after {
+  top: 3px !important;
+  left: 3px !important;
+  width: 14px !important;
+  height: 14px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-toggle.on::after,
+[data-admin-style='paper-island'] .admin-style-switch.on::after {
+  transform: translateX(16px) !important;
+}
+
+/* 8.3 Range: separate the visual track from the native control's hit area.
+   Inspector fields, article tools and touch screens set larger minimum heights;
+   drawing the rail on the input itself used to make it 24–44px thick. */
+[data-admin-style='paper-island'] input[type='range'] {
+  --slider-hit: 24px;
+  --slider-track-size: 5px;
+  --slider-thumb-size: 15px;
+  --slider-thumb-radius: 50%;
+  --slider-thumb-fill: var(--cozy-accent);
+  --slider-thumb-border: 2px solid #fff;
+  --slider-track-fill: var(--cozy-track);
+  --slider-thumb-shadow: 0 1px 4px var(--cozy-shadow-lg);
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  box-sizing: border-box;
+  height: var(--slider-hit) !important;
+  min-height: var(--slider-hit) !important;
+  max-width: 100%;
+  border: none !important;
+  padding: 0 !important;
+  margin-block: 0;
+  border-radius: 8px !important;
+  cursor: pointer;
+}
+[data-admin-style='paper-island'] input[type='range']:not(.appearance-hue-slider) { background: transparent !important; }
+[data-admin-style='paper-island'] input[type='range']::-webkit-slider-runnable-track {
+  height: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-track-fill);
+}
+[data-admin-style='paper-island'] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
+  margin-top: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-fill);
+  border: var(--slider-thumb-border);
+  box-shadow: var(--slider-thumb-shadow);
+  transition: transform .14s ease;
+}
+[data-admin-style='paper-island'] input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+[data-admin-style='paper-island'] input[type='range']::-moz-range-track {
+  height: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-track-fill);
+}
+[data-admin-style='paper-island'] input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-fill);
+  border: var(--slider-thumb-border);
+  box-shadow: var(--slider-thumb-shadow);
+}
+[data-admin-style='paper-island'] input[type='range']:focus-visible {
+  outline: 2px solid var(--cozy-accent) !important;
+  outline-offset: 2px;
+}
+[data-admin-style='paper-island'] input[type='range']:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+/* Hue is a distinct rainbow control, not the ordinary solid rail. Preserve
+   its authored gradient on the input, but size/center it within the hit area. */
+[data-admin-style='paper-island'] input.appearance-hue-slider[type='range'] {
+  --slider-track-size: 12px;
+  --slider-thumb-size: 20px;
+  --slider-thumb-fill: #fff;
+  --slider-thumb-border: 2.5px solid #1f2937;
+  --slider-track-fill: transparent;
+  --slider-thumb-shadow: 0 2px 6px rgba(0,0,0,.25);
+  background-color: transparent !important;
+  background-position: center !important;
+  background-size: 100% var(--slider-track-size) !important;
+  background-repeat: no-repeat !important;
+}
+@media(max-width:700px),(pointer:coarse) {
+  [data-admin-style='paper-island'] input[type='range'] { --slider-hit: 44px; }
+}
+
+/* 8.4 Appearance 表单分区 & 选项卡片瘦身紧凑排版 */
+[data-admin-style='paper-island'] .appearance-section {
+  padding: 16px 18px !important;
+  gap: 12px !important;
+}
+
+[data-admin-style='paper-island'] .appearance-grid-2 {
+  gap: 10px 14px !important;
+}
+
+[data-admin-style='paper-island'] .appearance-choice-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)) !important;
+  gap: 8px !important;
+}
+
+[data-admin-style='paper-island'] .appearance-choice-card {
+  padding: 8px 11px !important;
+  border-radius: 12px !important;
+  background: var(--cozy-paper-alt) !important;
+  border: 1px solid var(--cozy-border) !important;
+  color: var(--cozy-ink) !important;
+}
+
+[data-admin-style='paper-island'] .appearance-choice-card.active {
+  border-color: var(--cozy-accent) !important;
+  background: var(--cozy-accent-soft) !important;
+  color: var(--cozy-accent-deep) !important;
+  box-shadow: 0 0 0 2px var(--ring) !important;
+}
+
+/* 8.5 轻柔输入框与下拉框 */
+[data-admin-style='paper-island'] input[type='text'],
+[data-admin-style='paper-island'] input[type='email'],
+[data-admin-style='paper-island'] input[type='url'],
+[data-admin-style='paper-island'] input[type='number'],
+[data-admin-style='paper-island'] input[type='password'],
+[data-admin-style='paper-island'] input[type='date'],
+[data-admin-style='paper-island'] input[type='search'],
+[data-admin-style='paper-island'] textarea,
+[data-admin-style='paper-island'] select {
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink) !important;
+  border: 1px solid var(--cozy-border) !important;
+  border-radius: 11px !important;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+[data-admin-style='paper-island'] input:not([type='range']):focus,
+[data-admin-style='paper-island'] textarea:focus,
+[data-admin-style='paper-island'] select:focus {
+  background: var(--cozy-paper-solid) !important;
+  border-color: var(--cozy-accent) !important;
+  box-shadow: 0 0 0 3px var(--ring) !important;
+}
+
+/* 8.6 弹窗 / Toast / 表格 / 纸片空状态 */
+[data-admin-style='paper-island'] .toast-item,
+[data-admin-style='paper-island'] .wc-toast {
+  border-radius: 16px !important;
+  border: 1px solid var(--cozy-border-strong) !important;
+  background: var(--cozy-paper-solid) !important;
+  color: var(--cozy-ink) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+[data-admin-style='paper-island'] .wc-modal,
+[data-admin-style='paper-island'] .modal-content,
+[data-admin-style='paper-island'] .cmd-modal {
+  border-radius: 22px !important;
+  border: 1px solid var(--cozy-border-strong) !important;
+  background: var(--cozy-paper-solid) !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+[data-admin-style='paper-island'] .wc-empty,
+[data-admin-style='paper-island'] .empty-state {
+  border: 1.5px dashed var(--cozy-border-strong) !important;
+  border-radius: 16px !important;
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink-muted) !important;
+}
+
+[data-admin-style='paper-island'] table th {
+  background: var(--cozy-paper-alt) !important;
+  color: var(--cozy-ink-muted) !important;
+  border-bottom: 1px solid var(--cozy-border) !important;
+  font-size: 12.5px;
+}
+
+[data-admin-style='paper-island'] table td {
+  border-bottom: 1px solid var(--cozy-border) !important;
+  color: var(--cozy-ink);
+}
+
+/* 保护文章编辑器与组件工作台内部精确定位 */
+[data-admin-style='paper-island'] [data-article-workbench] input,
+[data-admin-style='paper-island'] [data-article-workbench] textarea {
+  box-shadow: none !important;
+}
+
+[data-admin-style='paper-island']:not([data-theme='dark']) .wc-btn-primary,
+[data-admin-style='paper-island']:not([data-theme='dark']) .btn-primary {
+  background: var(--cozy-accent-deep) !important; color: #fff !important;
+  box-shadow: 0 3px 7px var(--cozy-shadow) !important;
+}
+[data-admin-style='paper-island'] .wc-btn:focus-visible { outline: 2px solid var(--cozy-accent-deep); outline-offset: 2px; }
+[data-admin-density='compact'] .wc-page { gap: 10px; }
+[data-admin-density='compact'] .wc-card-header { padding-block: 12px; }
+[data-admin-density='compact'] .wc-card-body { padding-block: 12px; }

@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button, Card, Chart, CountUp, Input, NoData, Notification, Tag, Title, type CardProps, type ChartSeries, type TagColor } from "animal-island-ui";
 import { IslandCoverImage } from "./IslandCoverImage";
 import { IslandIcon } from "./IslandIcon";
-import type { CompassShelf } from "@/data/compass";
+import "./island-life-layout.css";
+
 import type { TimelineItem } from "@/types/timelineConfig";
 import type { ProjectItem } from "@/types/projectsConfig";
 import type { PublicBillsPayload, PublicChangelogItem } from "@utils/sections";
@@ -10,107 +11,7 @@ import type { PublicBillsPayload, PublicChangelogItem } from "@utils/sections";
 const PATTERNS: NonNullable<CardProps["pattern"]>[] = ["default", "app-teal", "app-yellow", "app-pink", "app-green", "app-blue"];
 const TAG_COLORS: TagColor[] = ["app-teal", "app-pink", "app-yellow", "app-green", "app-blue", "app-orange", "purple"];
 
-/* ==================== 1. Compass (站点罗盘) ==================== */
-export const IslandCompassView: React.FC<{
-	title: string;
-	description: string;
-	shelves: CompassShelf[];
-}> = ({ title, description, shelves }) => {
-	const [query, setQuery] = useState("");
-
-	const filteredShelves = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return shelves;
-		return shelves
-			.map((sh) => ({
-				...sh,
-				entries: sh.entries.filter(
-					(e) =>
-						e.label.toLowerCase().includes(q) ||
-						(e.note || "").toLowerCase().includes(q) ||
-						e.href.toLowerCase().includes(q),
-				),
-			}))
-			.filter((sh) => sh.entries.length > 0);
-	}, [shelves, query]);
-
-	return (
-		<div style={{ display: "grid", gap: 20 }}>
-			<div className="ij-tape-wrap">
-				<span className="ij-washi-tape" aria-hidden="true" />
-				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
-					<h1 className="ij-welcome-title">
-						<IslandIcon name="compass" size={24} />
-						<span>{title}</span>
-					</h1>
-					<p className="ij-welcome-sub">{description || "常用网站与灵感工具收藏罗盘。"}</p>
-				</div>
-				<div className="ij-torn-edge" aria-hidden="true" />
-			</div>
-
-			<div className="ij-comment-inputs">
-				<Input
-					value={query}
-					onChange={(e) => setQuery(e.target.value)}
-					placeholder="搜索站点名称、说明或网址..."
-					allowClear
-					onClear={() => setQuery("")}
-					prefix={<IslandIcon name="search" size={16} />}
-				/>
-			</div>
-
-			{filteredShelves.length === 0 ? (
-				<Card type="dashed" className="ij-widget-card">
-					<NoData variant="search" size="small" title="没有找到匹配的站点" />
-				</Card>
-			) : (
-				filteredShelves.map((shelf, sIdx) => (
-					<Card key={shelf.key} pattern={PATTERNS[sIdx % PATTERNS.length]} className="ij-widget-card" style={{ display: "grid", gap: 14 }}>
-						<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-							<Title variant="tab" size="small" color={TAG_COLORS[sIdx % TAG_COLORS.length]}>
-								{shelf.name}
-							</Title>
-							<span style={{ fontSize: 12, color: "var(--ij-ink-soft)" }}>{shelf.blurb || `${shelf.entries.length} 个站点`}</span>
-						</div>
-						<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
-							{shelf.entries.map((entry) => (
-								<a
-									key={entry.href + entry.label}
-									href={entry.href}
-									target="_blank"
-									rel="noopener noreferrer"
-									style={{
-										display: "grid",
-										gap: 4,
-										padding: "11px 13px",
-										borderRadius: 16,
-										border: "1.5px solid var(--ij-border)",
-										background: "var(--ij-paper)",
-										transition: "transform 0.16s ease, border-color 0.16s ease",
-									}}
-								>
-									<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-										{entry.image ? (
-											<img src={entry.image} alt="" referrerPolicy="no-referrer" style={{ width: 22, height: 22, borderRadius: 6, objectFit: "cover" }} />
-										) : (
-											<IslandIcon name="globe" size={16} />
-										)}
-										<strong style={{ fontSize: 13.5, color: "var(--ij-ink-strong)" }} className="ij-marker-link">
-											{entry.label}
-										</strong>
-									</div>
-									<span style={{ fontSize: 11.5, color: "var(--ij-ink-soft)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-										{entry.note || entry.href.replace(/^https?:\/\//, "")}
-									</span>
-								</a>
-							))}
-						</div>
-					</Card>
-				))
-			)}
-		</div>
-	);
-};
+export { IslandCompassView } from "./IslandCompassView";
 
 /* ==================== 2. Timeline (时间轴) ==================== */
 export const IslandTimelineView: React.FC<{
@@ -123,7 +24,7 @@ export const IslandTimelineView: React.FC<{
 	const filtered = cat === "all" ? items : items.filter((i) => (i.category || "里程碑") === cat);
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -202,7 +103,7 @@ export const IslandProjectsView: React.FC<{
 	};
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -295,7 +196,7 @@ export const IslandChangelogView: React.FC<{
 	const filtered = cat === "all" ? items : items.filter((i) => i.category === cat);
 
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -370,7 +271,7 @@ export const IslandBillsView: React.FC<{ payload: PublicBillsPayload }> = ({ pay
 	];
 
 	return (
-		<div className="ij-bills-root" style={{ display: "grid", gap: 20 }}>
+		<div className="ij-bills-root ij-life-grid" style={{ display: "grid", gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape ij-washi-tape--amber" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -425,7 +326,7 @@ export const IslandBillsView: React.FC<{ payload: PublicBillsPayload }> = ({ pay
 				<div className="ij-post-grid">
 					{items.map((b, idx) => (
 						<Card key={b.id || idx} pattern={PATTERNS[idx % PATTERNS.length]} className="ij-widget-card" style={{ display: "grid", gap: 6 }}>
-							<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+							<div className="ij-bill-name-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
 								<strong style={{ fontSize: 15, color: "var(--ij-ink-strong)" }}>{b.name}</strong>
 								<Tag size="small" variant="solid" color="app-orange">
 									{b.currency || "¥"} {b.amount.toFixed(2)}
@@ -447,7 +348,7 @@ export const IslandBillsView: React.FC<{ payload: PublicBillsPayload }> = ({ pay
 
 /* ==================== 6. Sponsors (赞助鸣谢) ==================== */
 export const IslandSponsorsView: React.FC<{ items: { name: string; message: string }[] }> = ({ items }) => (
-	<div style={{ display: "grid", gap: 20 }}>
+	<div className="ij-life-grid" style={{ display: "grid", gap: 20 }}>
 		<div className="ij-tape-wrap">
 			<span className="ij-washi-tape ij-washi-tape--peach" aria-hidden="true" />
 			<div className="ij-torn-card" style={{ padding: "22px 24px" }}>
@@ -490,7 +391,7 @@ export const IslandFeedView: React.FC<{ type: "rss" | "atom"; feedUrl: string }>
 		}
 	};
 	return (
-		<div style={{ display: "grid", gap: 20 }}>
+		<div className="ij-feed-guide" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0, gap: 20 }}>
 			<div className="ij-tape-wrap">
 				<span className="ij-washi-tape" aria-hidden="true" />
 				<div className="ij-torn-card" style={{ padding: "24px 26px" }}>
@@ -508,16 +409,14 @@ export const IslandFeedView: React.FC<{ type: "rss" | "atom"; feedUrl: string }>
 					订阅源地址
 				</Title>
 				<div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-					<code style={{ padding: "8px 14px", borderRadius: 12, background: "var(--ij-paper)", border: "1.5px solid var(--ij-border)", fontSize: 13.5, flex: 1 }}>
+					<code style={{ padding: "8px 14px", borderRadius: 12, background: "var(--ij-paper)", border: "1.5px solid var(--ij-border)", fontSize: 13.5, flex: "1 1 12rem", minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" }}>
 						{feedUrl}
 					</code>
 					<Button type="primary" size="small" onClick={copyUrl} icon={<IslandIcon name="copy" size={15} />}>
 						复制地址
 					</Button>
-					<a href={feedUrl} target="_blank" rel="noopener noreferrer">
-						<Button type="default" size="small" icon={<IslandIcon name="link" size={15} />}>
-							直接打开 XML
-						</Button>
+					<a href={feedUrl} target="_blank" rel="noopener noreferrer" className="ij-feed-xml-link">
+						<IslandIcon name="link" size={15} /> <span>直接打开 XML</span>
 					</a>
 				</div>
 			</Card>

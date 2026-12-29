@@ -1,0 +1,26 @@
+/* Keep the existing composer grid, paper surface and dimensions. Only staged content expands it. */
+.ec-root .ec-composer textarea[hidden]{display:none!important}
+.ec-root .ec-compose-markdown-preview{box-sizing:border-box;min-height:84px;max-height:45dvh;overflow:auto;padding:10px min(1.75rem,2.5vw);outline:0;font-size:var(--chat-message-font,14px);overflow-wrap:anywhere}
+.ec-root .ec-compose-markdown-preview:focus-visible{outline:2px solid var(--chat-accent);outline-offset:-2px;border-radius:10px}
+.ec-root .ec-compose-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;color:var(--chat-muted);font-size:11px}
+.ec-root .ec-compose-preview-heading strong{font-weight:750;color:var(--chat-accent)}
+.ec-root .ec-compose-preview-heading .ec-outline{flex:none;font-size:11px;padding:4px 8px;min-height:26px;display:flex;gap:4px;align-items:center}
+.ec-root .ec-compose-pending,.ec-root .ec-compose-uploaded{padding:8px 12px;border-bottom:1px solid var(--chat-line);background:var(--chat-rail);overflow:auto;max-height:35dvh}
+.ec-root .ec-compose-pending-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:6px;min-width:0}
+.ec-root .ec-compose-file-card{display:flex;gap:7px;align-items:center;padding:5px 7px;min-width:0;border:1px solid var(--chat-line);border-radius:8px;background:var(--chat-surface)}
+.ec-root .ec-compose-file-card img,.ec-root .ec-compose-file-symbol{width:40px;height:38px;object-fit:contain;border-radius:5px;background:var(--chat-accent-soft);flex:none}
+.ec-root .ec-compose-file-symbol{display:grid;place-items:center;color:var(--chat-accent)}
+.ec-root .ec-compose-file-card>div{min-width:0;flex:1;display:grid;gap:1px}
+.ec-root .ec-compose-file-card b,.ec-root .ec-compose-file-card small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.ec-root .ec-compose-file-card small{color:var(--chat-muted);font-size:10px}
+.ec-root .ec-compose-file-card .ec-icon-btn{width:26px;height:26px;flex:none}
+.ec-root .ec-compose-quality{display:flex;gap:7px;align-items:flex-start;margin:8px 0;cursor:pointer;font-size:12px}
+.ec-root .ec-compose-quality input{accent-color:var(--chat-accent);margin-top:3px;flex:none}
+.ec-root .ec-compose-quality span{display:grid;gap:2px}
+.ec-root .ec-compose-quality small{color:var(--chat-muted);line-height:1.4;font-size:10px}
+.ec-root .ec-compose-pending-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.ec-root .ec-compose-pending-actions .ec-primary{padding:6px 12px;flex:none;font-size:12px}
+.ec-root .ec-composer.ec-compose-dragging{outline:2px dashed var(--chat-accent);outline-offset:2px}
+.ec-root .ec-compose-drop-tip{position:absolute;inset:0;z-index:25;pointer-events:none;background:color-mix(in srgb,var(--chat-accent-soft) 91%,var(--chat-surface));display:grid;place-items:center;border-radius:inherit;color:var(--chat-accent);font-weight:700;letter-spacing:.04em;text-align:center}
+.ec-root .ec-compose-preview-toggle[aria-pressed="true"]{color:var(--chat-accent);background:var(--chat-accent-soft)}
+@media(max-width:767px){.ec-root .ec-compose-markdown-preview{min-height:57px;padding:8px 15px}.ec-root .ec-compose-pending,.ec-root .ec-compose-uploaded{padding:6px 8px}.ec-root .ec-compose-pending-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}.ec-root .ec-compose-file-card img,.ec-root .ec-compose-file-symbol{width:34px;height:34px}}

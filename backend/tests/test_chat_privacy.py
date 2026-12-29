@@ -3,9 +3,9 @@ from app.middleware.chat_privacy import ChatAccessLogFilter, is_chat_private_pat
 
 
 def test_chat_route_privacy_is_exact_and_does_not_touch_other_requests():
-    for value in ("/public/chat", "/public/chat/ws?token=fixture", "/api/chat/rooms/1/messages?q=fixture", "/api/v1/chat-admin/settings", "/api/v1/chat/admin/matrix", "https://example.invalid/api/chat/rooms"):
+    for value in ("/public/chat", "/public/chat/ws?token=fixture", "/api/chat/rooms/1/messages?q=fixture", "/api/v1/chat-admin/settings", "/api/v1/chat/admin/matrix", "https://example.invalid/api/chat/rooms", "/internal/waline-ai/enqueue", "/api/v1/waline-ai/admin/tasks", "/public/waline-ai/labels?path=/guestbook/"):
         assert is_chat_private_path(value), value
-    for value in ("/public/chatter", "/api/v1/chatty", "/api/v1/articles?search=chat", "/public/friends", "https://[broken", "chat"):
+    for value in ("/public/chatter", "/api/v1/chatty", "/api/v1/articles?search=chat", "/public/friends", "/public/waline-ai-unrelated", "https://[broken", "chat"):
         assert not is_chat_private_path(value), value
 
 

@@ -3,14 +3,74 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
-  packages: write
 concurrency:
   group: blog-release
   cancel-in-progress: false
 jobs:
+  node-regression:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install locked dependencies
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          if [ "$APP" = web ]; then
+            npm install -g pnpm@11.28.2
+            pnpm --dir web install --frozen-lockfile --ignore-scripts
+          else
+            npm --prefix admin ci --ignore-scripts
+          fi
+      - name: Run all Node regression tests
+        run: node scripts/ci-node-tests.mjs ${{ matrix.app }}
+  isolated-api-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run isolated API regressions
+        env:
+          PYTHONPATH: backend
+          ENV_FILE: .env.ci-nonexistent
+          ENVIRONMENT: development
+          DATABASE_URL: sqlite:////tmp/blog-ci-forbidden-operator.db
+          MINIO_ENDPOINT: 127.0.0.1:19000
+          MINIO_ACCESS_KEY: test-only
+          MINIO_SECRET_KEY: test-only-storage
+          MINIO_SECURE: 'false'
+        run: |
+          python -m pytest --noconftest -q -p no:cacheprovider \
+            backend/tests/test_public_series_projection.py \
+            backend/tests/test_public_reading_audit.py \
+            backend/tests/test_article_content_read_revision.py \
+            backend/tests/test_admin_article_order.py \
+            backend/tests/test_article_admin_catalog.py \
+            backend/tests/test_article_create_transaction.py
   images:
+    needs: [node-regression, isolated-api-regression]
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     strategy:
       matrix:

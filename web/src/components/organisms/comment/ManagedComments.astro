@@ -1,0 +1,122 @@
+---
+import NativeComments from "./NativeComments.astro";
+import { IslandComments } from "@components/island-journal/IslandComments";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
+import Icon from "@components/atoms/display/Icon.svelte";
+import type { AppearanceSettings, SiteThemeId } from "@utils/appearance";
+import { managedWalineConfig, walinePagePath, walineUpstream } from "@utils/waline-managed";
+interface Props {
+ pageKey:string; pageTitle:string; theme:SiteThemeId;
+ settings:AppearanceSettings["extras"]["comments"];
+ heading?:string; placeholder?:string; designPreview?:boolean;
+}
+const {pageKey,pageTitle,theme,settings,heading,placeholder,designPreview=false}=Astro.props;
+const island=theme==="island-journal";
+const config=!designPreview&&!activeAppearancePreview()&&managedWalineConfig(settings.provider);
+const path=walinePagePath(pageKey);
+const Waline=config&&settings.enable&&path?(await import("./Waline.astro")).default:null;
+const guestbook=pageKey==="guestbook",friends=pageKey==="friends";
+const title=island?(guestbook?"海岛来信":friends?"友人交流":"漂流瓶评论区"):(heading||(guestbook?"星光来信":friends?"友人交流":"文章评论"));
+---
+{config&&settings.enable&&path&&Waline ? (
+ <section id={island?"island-comments":"native-comments"} class:list={["managed-waline",island?"managed-waline--island ij-article-sheet":"managed-waline--fresh m3-card"]} data-comment-provider="waline">
+  <header class="managed-waline__head">
+   <div class="managed-waline__heading">
+    <span class="managed-waline__stamp" aria-hidden="true">
+     <Icon icon={island?"material-symbols:mark-email-unread-outline-rounded":"material-symbols:mail-outline-rounded"} />
+    </span>
+    <div>
+     <h2>{title}</h2>
+     <p>{guestbook?"把今天值得记住的话，投进小站的信箱。":friends?"欢迎博友分享想法与交流建议。":"欢迎讨论，留下你的灵感与想法。"}</p>
+    </div>
+   </div>
+   <span class="managed-waline__note">支持访客与账号登录</span>
+  </header>
+  {walineUpstream() ? (
+   <>
+    <Waline context={{key:pageKey,path,title:pageTitle,language:"zh-CN"}} config={config} lazy={false} managed={true}/>
+    <p class="managed-waline__privacy">邮箱仅用于身份与回复通知；登录窗口显示实际可用的第三方授权方式。若站主启用 AI，公开留言可能由 AI 辅助分类及生成回复建议，经站主审核后展示。请勿填写敏感信息。</p>
+   </>
+  ) : (
+   <p class="managed-waline__unavailable" role="status">评论服务暂未连接，请稍后再来。原生评论仍可由站主在后台切换恢复。</p>
+  )}
+ </section>
+) : island ? (
+ <IslandComments client:load pageKey={pageKey} pageTitle={pageTitle} enabled={settings.enable} requireModeration={settings.requireModeration} designPreview={designPreview}/>
+) : (
+ <NativeComments pageKey={pageKey} pageTitle={pageTitle} heading={heading} placeholder={placeholder} enabled={settings.enable} requireModeration={settings.requireModeration} designPreview={designPreview}/>
+)}
+<style>
+ .managed-waline{display:block;min-width:0;overflow-wrap:anywhere;scroll-margin-top:90px;padding:clamp(16px,3vw,25px)}
+ .managed-waline__head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:13px;border-bottom:1px solid var(--outline-variant)}
+ .managed-waline__heading{display:flex;align-items:center;gap:12px;min-width:0}
+ .managed-waline__stamp{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:14px;background:var(--primary-container);color:var(--on-primary-container)}
+ .managed-waline__stamp :global(svg){width:25px;height:25px}
+ .managed-waline h2{margin:0 0 4px;font-size:1.25rem;font-weight:800;line-height:1.25;color:var(--on-surface)}
+ .managed-waline__heading p,.managed-waline__note,.managed-waline__privacy{margin:0;color:var(--on-surface-variant);font-size:12.5px;line-height:1.65}
+ .managed-waline__note{font-size:12px}
+ .managed-waline__privacy{padding-top:12px;border-top:1px solid var(--outline-variant)}
+ .managed-waline__unavailable{padding:16px;color:var(--on-surface-variant);font-size:14px}
+ .managed-waline--island .managed-waline__stamp{border:1.5px dashed var(--ij-border-strong);background:var(--ij-mint-soft);color:var(--ij-ink-strong);border-radius:9px;transform:rotate(-5deg)}
+ .managed-waline--island .managed-waline__head{border-bottom:1.5px dashed var(--ij-border)}
+ .managed-waline--island h2{color:var(--ij-ink-strong);font-weight:900}
+ .managed-waline--island .managed-waline__heading p,.managed-waline--island .managed-waline__note,.managed-waline--island .managed-waline__privacy,.managed-waline--island .managed-waline__unavailable{color:var(--ij-ink-soft)}
+ .managed-waline--island .managed-waline__privacy{border-color:var(--ij-border)}
+ @media(max-width:520px){.managed-waline__head{gap:8px}.managed-waline__note{padding-left:60px}.managed-waline__stamp{width:42px;height:42px}.managed-waline__note{padding-left:54px}}
+</style>
+<style is:global>
+ /* Managed Waline uses the existing SDK controls, with theme-specific surfaces. */
+ .managed-waline .shirone-waline-wrapper .wl-comment > .wl-panel {
+  gap:0;border:1px solid var(--outline-variant);border-radius:16px;background:var(--card-bg);overflow:visible;position:relative;
+ }
+ .managed-waline .shirone-waline-wrapper .wl-panel > .wl-editor,
+ .managed-waline .shirone-waline-wrapper .wl-panel > .emoji-input{order:0;border:0;border-radius:0;min-height:138px;margin:0;background:transparent;padding:16px 14px}
+ .managed-waline .shirone-waline-wrapper .wl-header{order:-1;gap:0;border-bottom:1px dashed var(--outline-variant);padding:0 8px}
+ .managed-waline .shirone-waline-wrapper .wl-header .wl-header-item{height:44px;border:0;border-radius:0;background:transparent}
+ .managed-waline .shirone-waline-wrapper .wl-header label{background:transparent;border:0;padding-inline:7px;font-weight:700}
+ .managed-waline .shirone-waline-wrapper .wl-header input.wl-input{padding-inline:4px}
+ .managed-waline .shirone-waline-wrapper .wl-panel > .wl-editor:focus,
+ .managed-waline .shirone-waline-wrapper .wl-panel > .emoji-input:focus{box-shadow:inset 0 0 0 2px var(--primary-container)}
+ .managed-waline .shirone-waline-wrapper .wl-footer{margin:0;padding:9px 12px;border-top:1px dashed var(--outline-variant)}
+ .managed-waline .shirone-waline-wrapper .wl-actions > a.wl-action,
+ .managed-waline .shirone-waline-wrapper .wl-text-number{display:inline-flex;align-items:center}
+ .managed-waline .shirone-waline-wrapper .wl-meta-head{margin-top:22px;border-top:0;padding-top:0}
+ .managed-waline .shirone-waline-wrapper .wl-count{font-size:19px;font-weight:800}
+ .managed-waline .shirone-waline-wrapper .wl-card-item{border:0;border-bottom:1px dashed var(--outline-variant);border-radius:0;padding:16px 4px;margin:0;background:transparent;box-shadow:none}
+ .managed-waline .shirone-waline-wrapper .wl-card-item:hover{box-shadow:none}
+ .managed-waline .shirone-waline-wrapper .wl-quote > .wl-card-item{border:1px solid var(--outline-variant);border-radius:12px;padding:12px;margin:8px 0;background:var(--surface-container-low)}
+ .managed-waline .shirone-waline-wrapper .wl-card .wl-head a.wl-nick:hover{text-decoration:none;color:var(--primary)}
+ .managed-waline .shirone-waline-wrapper .wl-empty{min-height:72px;display:grid;place-items:center;color:var(--on-surface-variant)}
+ .managed-waline .managed-waline-ai-labels{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+ .managed-waline .managed-waline-ai-labels span{background:var(--surface-container-high);color:var(--on-surface-variant);border-radius:5px;padding:1px 6px;font-size:11px}
+ .managed-waline .managed-waline-ai-labels span:first-child{color:var(--primary);background:var(--primary-container)}
+ .managed-waline .managed-waline-ai-reply{margin:10px 0 4px;border:1px dashed var(--outline-variant);padding:8px 12px;border-radius:10px;background:var(--surface-container-low);order:1}
+ .managed-waline .managed-waline-ai-reply summary{cursor:pointer;color:var(--primary);font-size:12.5px;font-weight:700}
+ .managed-waline .managed-waline-ai-reply p{margin:8px 0 2px;color:var(--on-surface);line-height:1.65;white-space:pre-wrap;font-size:13.5px}
+ .managed-waline--island .shirone-waline-wrapper{
+  --primary:var(--ij-mint);--on-primary:var(--ij-ink-strong);--primary-container:var(--ij-mint-soft);--on-primary-container:var(--ij-ink-strong);
+  --on-surface:var(--ij-ink-strong);--on-surface-variant:var(--ij-ink-soft);--card-bg:var(--ij-paper);--page-bg:var(--ij-paper-warm);
+  --surface-container:var(--ij-paper-warm);--surface-container-low:var(--ij-paper-warm);--surface-container-high:var(--ij-mint-soft);--surface-container-highest:var(--ij-paper-warm);
+  --secondary-container:var(--ij-mint-soft);--on-secondary-container:var(--ij-ink-strong);--outline-variant:var(--ij-border);
+  --btn-content:var(--ij-ink-soft);--btn-regular-bg:var(--ij-mint-soft);--deep-text:var(--ij-ink-strong);--waline-avatar-radius:50%;
+  --m3e-space-1:4px;--m3e-space-2:8px;--m3e-space-3:12px;--m3e-space-4:16px;--m3e-space-5:20px;--m3e-space-6:24px;--m3e-space-8:32px;--m3e-space-10:40px;
+  --shape-corner-xs:5px;--shape-corner-s:8px;--shape-corner-m:12px;--shape-corner-l:16px;--shape-corner-full:999px;
+  --m3e-type-body-medium:400 14px/1.65 var(--font-sans, sans-serif);--m3e-type-label-medium:700 12px/1.3 var(--font-sans, sans-serif);--m3e-type-label-large:700 13px/1.3 var(--font-sans, sans-serif);--m3e-type-label-small:600 11px/1.3 var(--font-sans, sans-serif);--m3e-type-body-small:400 12px/1.5 var(--font-sans, sans-serif);--m3e-type-title-medium:800 15px/1.4 var(--font-sans, sans-serif);
+ }
+ .managed-waline--island .shirone-waline-wrapper .wl-comment > .wl-panel{border:1.5px solid var(--ij-border-strong);border-radius:15px;background:var(--ij-paper-warm)}
+ .managed-waline--island .shirone-waline-wrapper .wl-header{border-color:var(--ij-border)}
+ .managed-waline--island .shirone-waline-wrapper .wl-btn.primary{background:var(--ij-mint);color:var(--ij-ink-strong);border:1.5px solid var(--ij-mint);font-weight:800}
+ .managed-waline--island .shirone-waline-wrapper .wl-btn:not(.primary){background:var(--ij-paper-deep,var(--ij-paper-warm));color:var(--ij-ink-strong)}
+ .managed-waline--island .shirone-waline-wrapper .wl-card .wl-comment-actions path{fill:var(--ij-ink-soft)}
+ .managed-waline--island .managed-waline-ai-reply summary,.managed-waline--island .managed-waline-ai-labels span:first-child{color:var(--ij-ink-strong)}
+ .managed-waline--island .shirone-waline-wrapper .wl-sort li.active{color:var(--ij-ink-strong);background:var(--ij-mint-soft)}
+ .managed-waline--island .shirone-waline-wrapper .wl-cards .wl-user img{border:1px solid var(--ij-border);border-radius:50%}
+ .managed-waline--island .shirone-waline-wrapper .wl-card-item{border-color:var(--ij-border)}
+ @media(max-width:640px){
+  .managed-waline .shirone-waline-wrapper .wl-header{grid-auto-flow:row;grid-template-columns:1fr;padding:2px 12px}
+  .managed-waline .shirone-waline-wrapper .wl-header .wl-header-item{height:40px}
+  .managed-waline .shirone-waline-wrapper .wl-header-item + .wl-header-item{border-top:1px solid var(--outline-variant)}
+  .managed-waline .shirone-waline-wrapper .wl-footer{padding:9px 8px}
+  .managed-waline .shirone-waline-wrapper .wl-card-item{padding:12px 2px}
+ }
+</style>

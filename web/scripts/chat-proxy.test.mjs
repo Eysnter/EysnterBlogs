@@ -93,7 +93,7 @@ test("enhanced radio and profile routes constrain methods, query and size",async
  for(const [path,q,method] of yes){const r=await handleChatProxy(req(path+encodeURI(q),method,h,method==='GET'?undefined:'{}'),path,upstream,fetcher);assert.equal(r.status,200,path+q+' '+method)}
  const bad=[['rooms/1/radio/tracks','?page=1001'],['rooms/1/radio/tracks','?size=101'],['rooms/1/radio/history','?limit=101'],['profile/me',''],['profile/stats','?room_id=2&days=9'],['profile/records','?room_id=1&before=0'],['profile/me','?room_id=1&token=no'],['assistant/status','?room_id=0']];for(const [path,q] of bad)assert.equal((await handleChatProxy(req(path+q,'GET',h),path,upstream,fetcher)).status,400,path+q);
  for(const path of ['profile/me','matrix/account/status','assistant/tasks/3','rooms/1/radio/library'])assert.equal((await handleChatProxy(req(path+(path==='profile/me'?'?room_id=1':'')),path,upstream,fetcher)).status,401,path);
- assert.equal((await handleChatProxy(req('profile/me?room_id=1','PATCH',h,' '.repeat(4097)),'profile/me',upstream,fetcher)).status,413);
+ assert.equal((await handleChatProxy(req('profile/me?room_id=1','PATCH',h,' '.repeat(88*1024+1)),'profile/me',upstream,fetcher)).status,413);
  assert.equal((await handleChatProxy(req('rooms/1/radio/library','PUT',h,' '.repeat(32769)),'rooms/1/radio/library',upstream,fetcher)).status,413);
 });
 test("core records and poll routes remain exact and protected",async()=>{
@@ -124,3 +124,21 @@ test("push opt-in is bounded, explicit and no arbitrary endpoint proxy",async()=
  assert.equal((await handleChatProxy(req(radio+'/vote','POST',h,'{}'),radio+'/vote',upstream,forward)).status,200);
  assert.equal((await handleChatProxy(req('rooms/1/radio/requests/123/vote','POST',h,'{}'),'rooms/1/radio/requests/123/vote',upstream,forward)).status,404);
 });
+
+test("native account accepts only exact credential endpoints, keeps origin/limit/token protection",async()=>{
+ let calls=0;const headers={"Origin":origin,"Content-Type":"application/json"};
+ const fetcher=async(u,opts)=>{calls++;assert.ok(["/public/chat/account/register","/public/chat/account/login","/public/chat/account/me","/public/chat/account/logout"].includes(u.pathname));assert.equal(u.search,"");assert.equal(opts.headers.get("cookie"),null);return json({ok:true})};
+ for(const path of ["account/register","account/login"]){
+  const result=await handleChatProxy(req(path,"POST",headers,JSON.stringify({username:"fixture",password:"Synthetic9!x"})),path,upstream,fetcher);assert.equal(result.status,200);assert.match(result.headers.get("cache-control"),/no-store/);
+  assert.equal((await handleChatProxy(req(path,"POST",{...headers,Origin:"https://evil.test"},"{}"),path,upstream,fetcher)).status,403);
+  assert.equal((await handleChatProxy(req(path,"POST",headers," ".repeat(4097)),path,upstream,fetcher)).status,413);
+  assert.equal((await handleChatProxy(req(path+"?token=secret","POST",headers,"{}"),path,upstream,fetcher)).status,400);
+ }
+ for(const [path,method] of [["account/me","GET"],["account/logout","POST"]]){
+  assert.equal((await handleChatProxy(req(path,method,headers),path,upstream,fetcher)).status,401);
+  assert.equal((await handleChatProxy(req(path,method,{...headers,Authorization:"Bearer fixture.member"}),path,upstream,fetcher)).status,200);
+ }
+ assert.equal((await handleChatProxy(req("account/admin","POST",headers,"{}"),"account/admin",upstream,fetcher)).status,404);
+ assert.equal(calls,4);
+});
+

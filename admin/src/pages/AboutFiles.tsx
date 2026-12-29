@@ -6,8 +6,10 @@ import './AboutFiles.css';
 interface AboutFile {
   id: number;
   filename: string;
+  title?: string;
+  url?: string;
   file_url?: string;
-  created_at: string;
+  created_at?: string | null;
 }
 
 export default function AboutFiles() {
@@ -125,8 +127,8 @@ export default function AboutFiles() {
               </div>
               <div className="wc-field">
                 <label className="wc-label">选择文件</label>
-                <input ref={fileInputRef} className="wc-input" type="file" accept=".md,.txt" required style={{ height: 'auto', padding: '0.5rem 0.875rem' }} />
-                <p className="wc-help">支持 .md / .txt 格式文件</p>
+                <input ref={fileInputRef} className="wc-input" type="file" accept=".md,.markdown,.mdown,.mkd,.txt" required style={{ height: 'auto', padding: '0.5rem 0.875rem' }} />
+                <p className="wc-help">支持 Markdown（.md 等）和 .txt 格式文件</p>
               </div>
               <div className="wc-form-actions">
                 <button type="submit" className="wc-btn wc-btn-primary" disabled={uploading}>
@@ -162,11 +164,11 @@ export default function AboutFiles() {
             files.map((file) => (
               <div key={file.id} className="wc-list-row">
                 <div className="wc-list-row-main">
-                  <h3 className="wc-list-row-title">{file.filename}</h3>
+                  <h3 className="wc-list-row-title">{file.title || file.filename}</h3>
                   <div className="wc-list-row-meta">
-                    <span><Calendar size={14} /> {new Date(file.created_at).toLocaleDateString()}</span>
-                    {file.file_url && (
-                      <a href={file.file_url} target="_blank" rel="noopener noreferrer" className="wc-link">
+                    <span><Calendar size={14} /> {file.created_at && !Number.isNaN(Date.parse(file.created_at)) ? new Date(file.created_at).toLocaleDateString() : "日期未记录"}</span>
+                    {(file.file_url || file.url) && (
+                      <a href={file.file_url || file.url} target="_blank" rel="noopener noreferrer" className="wc-link">
                         <ExternalLink size={14} /> 查看文件
                       </a>
                     )}

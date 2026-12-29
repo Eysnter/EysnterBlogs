@@ -155,41 +155,23 @@ class MDFileService:
     def create_file(
         self, db: Session, file_data: MDFileCreate, owner_id: int
     ) -> MDFile:
-        """创建MD文件"""
+        """创建MD文件；对象和数据库引用在提交前失败时一起清理。"""
+        new_object = None
         try:
-            # 根据文件公开状态决定保存位置
-            if file_data.is_public:
-                # 公开文件保存到公开位置
-                minio_info = self.minio_service.upload_content(
-                    content=file_data.content,
-                    filename=file_data.filename,
-                    folder="md_files",
-                    is_public=True,  # 明确指定为公开
-                )
-                file_url = self.minio_service.get_file_url(
-                    minio_info["object_name"], presigned=False
-                )
-            else:
-                # 私有文件保存到私有位置
-                minio_info = self.minio_service.upload_content(
-                    content=file_data.content,
-                    filename=file_data.filename,
-                    folder="md_files",
-                    is_public=False,  # 明确指定为私有
-                )
-                file_url = self.minio_service.get_file_url(
-                    minio_info["object_name"], presigned=True
-                )
-
-            # 计算正文非空白源字符
-            word_count = count_article_source(file_data.content)
-
-            # 创建数据库记录，object_name根据公开状态指向相应位置
+            public = bool(file_data.is_public)
+            minio_info = self.minio_service.upload_content(
+                content=file_data.content,
+                filename=file_data.filename,
+                folder="md_files",
+                is_public=public,
+            )
+            new_object = minio_info["object_name"]
+            file_url = self.minio_service.get_file_url(new_object, presigned=not public)
             db_file = MDFile(
                 title=file_data.title,
                 description=file_data.description,
                 tags=file_data.tags,
-                is_public=file_data.is_public,
+                is_public=public,
                 published=file_data.published,
                 category=file_data.category,
                 subcategory=file_data.subcategory,
@@ -197,42 +179,43 @@ class MDFileService:
                 encrypted=file_data.encrypted,
                 author=file_data.author,
                 original_filename=file_data.filename,
-                object_name=minio_info["object_name"],  # 根据公开状态指向相应位置
+                object_name=new_object,
                 bucket_name=settings.MINIO_BUCKET_NAME,
                 file_size=minio_info["size"],
                 file_url=file_url,
                 etag=minio_info["etag"],
-                word_count=word_count,
+                word_count=count_article_source(file_data.content),
                 owner_id=owner_id,
             )
-
             db.add(db_file)
-            db.commit()
-            db.refresh(db_file)
-
-            # 设置proxy_url
+            db.flush()
             db_file.proxy_url = f"{MD_PROXY_URL_PREFIX}{db_file.id}"
             db.commit()
-            db.refresh(db_file)
-
-            # 解析并存储front-matter元数据
-            MDMetadataService.parse_and_store_metadata(db, db_file, file_data.content)
-            db.refresh(db_file)
-
-            # 如果创建的是公开文件，清除RSS缓存
-            if file_data.is_public:
-                try:
-                    from app.services.rss import rss_service
-
-                    rss_service.clear_cache()
-                    logger.info(f"创建公开文件 {db_file.id} 后，RSS缓存已清除")
-                except Exception as rss_error:
-                    logger.error(f"清除RSS缓存失败: {rss_error}")
-
-            return db_file
-        except Exception as e:
+        except Exception:
             db.rollback()
-            raise e
+            if new_object:
+                discard_object(self.minio_service, new_object)
+            raise
+
+        # Core article is already durable. Secondary metadata must never
+        # report a failed creation and encourage the editor to create it twice.
+        try:
+            MDMetadataService.parse_and_store_metadata(db, db_file, file_data.content)
+            if not db.is_active:
+                db.rollback()
+        except Exception:
+            db.rollback()
+            logger.exception("创建文章后更新元数据失败")
+        db.refresh(db_file)
+        if public:
+            try:
+                from app.services.rss import rss_service
+
+                rss_service.clear_cache()
+                logger.info(f"创建公开文件 {db_file.id} 后，RSS缓存已清除")
+            except Exception as rss_error:
+                logger.error(f"清除RSS缓存失败: {rss_error}")
+        return db_file
 
     def update_file(
         self,

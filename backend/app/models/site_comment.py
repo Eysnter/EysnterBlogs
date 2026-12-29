@@ -16,6 +16,7 @@ class SiteComment(BaseModel):
     parent_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True, comment="根评论 ID（楼中楼归属）")
     reply_to_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, comment="被回复评论 ID")
     reply_to_nickname: Mapped[Optional[str]] = mapped_column(String(60), nullable=True, comment="被回复人昵称")
+    chat_identity_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, comment="Server-verified member identity at posting time; never publicly serialized")
     nickname: Mapped[str] = mapped_column(String(60), nullable=False, comment="访客昵称")
     email: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, comment="邮箱（仅用于头像，绝不对公开接口暴露）")
     website: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, comment="个人站点链接")
@@ -28,3 +29,4 @@ class SiteComment(BaseModel):
     likes: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="点赞数")
     ip_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, comment="单向哈希 IP（仅用于频控）")
     ua_label: Mapped[Optional[str]] = mapped_column(String(60), nullable=True, comment="简短浏览器/系统标识")
+

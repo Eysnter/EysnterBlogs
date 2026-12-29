@@ -1,14 +1,11 @@
 ---
 export const prerender = false;
 Astro.response.headers.set("Cache-Control","no-store");
-import { section } from "@utils/sections";
-import AnimeSection from "@components/organisms/AnimeSection.svelte";
+import { sectionForWidget } from "@utils/widget-sections";
 import I18nKey from "@i18n/i18nKey";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { IslandAnimeView } from "@components/island-journal/IslandAnimeView";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
 import { requestProfile } from "@utils/preview";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { animeConfig } from "@/config/animeConfig";
@@ -23,32 +20,25 @@ const pageDescription = resolveI18nText(
 	I18nKey.animeBanner,
 );
 
-const [animes, profile] = await Promise.all([
-	section("anime"),
+const [animeResult, profile] = await Promise.all([
+	sectionForWidget(Astro.request,"anime").then(items=>({items,unavailable:false})).catch(()=>({items:[],unavailable:true})),
 	requestProfile(Astro.request).catch(() => null),
 ]);
+const animes=animeResult.items;
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 ---
 
-{siteTheme === "island-journal" ? (
-	<IslandJournalLayout title={pageTitle} description={pageDescription}>
+	<IslandJournalLayout title={pageTitle} description={pageDescription} pageScope="anime">
 		<IslandAnimeView
 			client:load
 			title={pageTitle}
 			description={pageDescription}
 			animes={animes}
 			pageSize={animeConfig.pageSize}
+			initialStatus={Astro.url.searchParams.get("status")||""}
+			initialGenre={Astro.url.searchParams.get("genre")||""}
+			initialCategory={Astro.url.searchParams.get("category")||""}
+			unavailable={animeResult.unavailable}
 		/>
 	</IslandJournalLayout>
-) : (
-<MainGridLayout title={pageTitle} description={pageDescription} page="anime">
-	<AnimeSection
-		animes={animes}
-		title={pageTitle}
-		subtitle={pageDescription}
-		pageSize={animeConfig.pageSize}
-		client:visible
-	/>
-</MainGridLayout>
-)}
+

@@ -1,5 +1,5 @@
 export type VisitAnalyticsDays=7|30|90;
-export interface VisitSettings {enabled:boolean;publicEnabled:boolean;performanceEnabled?:boolean;articlePublicEnabled?:boolean;dashboardEnabled?:boolean}
+export interface VisitSettings {enabled:boolean;publicEnabled:boolean;performanceEnabled?:boolean;articlePublicEnabled?:boolean;dashboardEnabled?:boolean;demoDataAllowed?:boolean;demoDataEnabled?:boolean}
 export interface VisitTrend {date:string;pageviews:number;visitors:number;sessions:number}
 export interface VisitBreakdown {name:string;count:number}
 export interface VisitSummary extends VisitSettings {
@@ -19,6 +19,7 @@ export function validateVisitSettings(v:unknown):VisitSettings{
  if(typeof obj.enabled!=='boolean'||typeof obj.publicEnabled!=='boolean'||(!obj.enabled&&obj.publicEnabled))throw Error('Invalid settings');
  const optional:Partial<VisitSettings>={};
  for(const key of ['performanceEnabled','articlePublicEnabled','dashboardEnabled'] as const){if(obj[key]!==undefined){if(typeof obj[key]!=='boolean'||(!obj.enabled&&obj[key]))throw Error('Invalid settings');if((key==='articlePublicEnabled'||key==='dashboardEnabled')&&obj[key]&&!obj.publicEnabled)throw Error('Invalid settings');optional[key]=obj[key];}}
+ for(const key of ["demoDataAllowed","demoDataEnabled"] as const){if(obj[key]!==undefined){if(typeof obj[key]!=="boolean")throw Error("Invalid demo setting");optional[key]=obj[key];}}
  return {enabled:obj.enabled,publicEnabled:obj.publicEnabled,...optional};
 }
 function rows(v:unknown):VisitBreakdown[]{

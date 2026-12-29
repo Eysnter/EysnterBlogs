@@ -13,6 +13,20 @@ import { useToast } from '../components/useToast';
 import { ConfirmModal, PromptModal } from '../components/Modal';
 import './MDFiles.css';
 
+function articleListDate(published: string | null | undefined, createdAt: string) {
+  const value = published || createdAt;
+  const isoDate = /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0];
+  if (isoDate) return isoDate;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('zh-CN');
+}
+
+function articleMenuPlacement(anchor:HTMLElement) {
+  const rect=anchor.getBoundingClientRect(),width=Math.min(window.innerWidth-16,window.innerWidth<=540?155:172),below=window.innerHeight-rect.bottom-12,above=rect.top-12;
+  const upward=below<340&&above>below;
+  return {left:Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8)),...(upward?{bottom:Math.max(8,window.innerHeight-rect.top+4)}:{top:Math.max(8,rect.bottom+4)}),maxHeight:Math.max(60,upward?above:below),width};
+}
+
 export default function MDFiles() {
   const [files, setFiles] = useState<MDFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,9 +52,7 @@ export default function MDFiles() {
   const closeRowMenu=()=>{const id=menuId;setMenuId(null);if(id!==null)document.getElementById('article-more-'+id)?.focus({preventScroll:true})};
   const openRowMenu=(id:number,anchor:HTMLElement)=>{
     if(menuId===id){setMenuId(null);return;}
-    const rect=anchor.getBoundingClientRect(),width=Math.min(window.innerWidth-16,window.innerWidth<=540?155:172),below=window.innerHeight-rect.bottom-12,above=rect.top-12;
-    const upward=below<340&&above>below;
-    setMenuPlacement({left:Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8)),...(upward?{bottom:window.innerHeight-rect.top+4}:{top:rect.bottom+4}),maxHeight:Math.max(60,upward?above:below),width});
+    setMenuPlacement(articleMenuPlacement(anchor));
     setMenuId(id);
   };
   const [renameFile,setRenameFile]=useState<MDFile|null>(null);
@@ -92,7 +104,15 @@ export default function MDFiles() {
       if(e.key==='Escape'&&menuId!==null){e.preventDefault();setMenuId(null);document.getElementById('article-more-'+menuId)?.focus();}
     };
     const outside=(e:PointerEvent)=>{if(!(e.target instanceof Element)||!e.target.closest('.article-row-menu,.article-row-menu-panel'))setMenuId(null)};
-    const closeOnViewportChange=(event:Event)=>{if(!(event.target instanceof Element)||!event.target.closest('.article-row-menu-panel'))setMenuId(null)};
+    const closeOnViewportChange=(event:Event)=>{
+      if(event.target instanceof Element&&event.target.closest('.article-row-menu-panel'))return;
+      if(menuId===null)return;
+      const anchor=document.getElementById('article-more-'+menuId);
+      if(!anchor){setMenuId(null);return}
+      const rect=anchor.getBoundingClientRect();
+      if(rect.bottom<=0||rect.top>=window.innerHeight||rect.right<=0||rect.left>=window.innerWidth){setMenuId(null);return}
+      setMenuPlacement(articleMenuPlacement(anchor));
+    };
     window.addEventListener('keydown',onKey);document.addEventListener('pointerdown',outside);
     if(menuId!==null){document.querySelector<HTMLElement>('.article-row-menu-portal button:not([disabled])')?.focus({preventScroll:true});window.addEventListener('resize',closeOnViewportChange);document.addEventListener('scroll',closeOnViewportChange,true);}
     return()=>{window.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',closeOnViewportChange);document.removeEventListener('scroll',closeOnViewportChange,true)};
@@ -621,7 +641,7 @@ export default function MDFiles() {
                       <span className={file.is_public ? 'wc-badge wc-badge-success' : 'wc-badge wc-badge-muted'} title={file.is_public?'已设为公开权限；实际前台显示还取决于日期和保护状态':file.published?'私有文章':'私有且未定发布日期的草稿'}>
                         {file.is_public ? <><Globe size={10} /> 已设公开</> : <><Lock size={10} /> {file.published?'私有':'草稿'}</>}
                       </span>
-                      <span><Calendar size={12} /> {file.published || new Date(file.created_at).toLocaleDateString()}</span>
+                      <span><Calendar size={12} /> {articleListDate(file.published, file.created_at)}</span>
                       <span title="旧文章保留原计数；新保存按正文非空白字符统计"><FileText size={12} /> 记录 {file.word_count}</span>
                       {file.category && (
                         <span title="一级分类 / 二级分类">

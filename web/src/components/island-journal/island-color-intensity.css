@@ -1,0 +1,222 @@
+/* Color hierarchy: one accent, neutral secondary paper, tiny localized color.
+ * Intensity is independent of hue, layout and the visitor's wallpaper mode.
+ * Vivid keeps the pre-existing palette with readable text. Do not recolor explicit card backgrounds. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) {
+  --ij-role-paper:var(--ij-paper);
+  --ij-role-secondary:color-mix(in srgb,var(--ij-paper) 88%,var(--ij-page-bg));
+  --ij-role-line:var(--ij-border);
+  --ij-role-text:var(--ij-ink-strong);
+  --ij-role-muted:var(--ij-ink-soft);
+  --ij-role-accent:color-mix(in srgb,var(--ij-mint) 47%,var(--ij-ink-strong));
+  --ij-role-selection:color-mix(in srgb,var(--ij-mint) 12%,var(--ij-paper));
+  --ij-role-action:color-mix(in srgb,var(--ij-mint) 43%,var(--ij-ink-strong));
+  --ij-role-action-text:var(--ij-paper);
+  --ij-role-stamp:color-mix(in srgb,var(--ij-amber) 29%,var(--ij-paper));
+  --ij-role-stamp-ink:color-mix(in srgb,var(--ij-amber) 14%,var(--ij-ink-strong));
+  --ij-role-decoration:.58;
+  --ij-role-tint:0%;
+  --ij-role-dot:color-mix(in srgb,var(--ij-border-strong) 13%,transparent);
+  --ij-link:var(--ij-role-accent);
+}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] {
+  --ij-role-tint:7%;
+  --ij-role-decoration:.86;
+  --ij-role-dot:color-mix(in srgb,var(--ij-border-strong) 24%,transparent);
+  --ij-role-selection:color-mix(in srgb,var(--ij-mint) 19%,var(--ij-paper));
+}
+/* Native paper is warm, not yellow or clinical white. Material color source
+   remains untouched and inherits the same semantic approach. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])[data-ij-color-style="native"]:not(.dark) {
+  --ij-page-bg:#f8f8f0;
+  --ij-paper:#fffdf6;
+  --ij-paper-warm:#f7f3df;
+  --ij-paper-deep:#eee8d8;
+  --ij-ink:#564638;
+  --ij-ink-strong:#45392e;
+  --ij-ink-soft:#716858;
+  --ij-border:#e2dac9;
+  --ij-border-strong:#cfc1ab;
+  --surface:var(--ij-paper);
+  --surface-container-lowest:var(--ij-paper);
+  --surface-container-low:var(--ij-paper-warm);
+  --surface-container:var(--ij-paper-deep);
+  --on-surface:var(--ij-ink-strong);
+  --on-surface-variant:var(--ij-ink-soft);
+  --card-bg:var(--ij-paper);
+  --animal-text-color:var(--ij-ink-strong);
+  --animal-text-color-secondary:var(--ij-ink-soft);
+  --animal-bg-color:var(--ij-paper);
+  --animal-border-color:var(--ij-border);
+}
+html[data-site-theme="island-journal"].dark:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) {
+  --ij-role-accent:color-mix(in srgb,var(--ij-mint) 66%,var(--ij-ink-strong));
+  --ij-role-action:color-mix(in srgb,var(--ij-mint) 67%,var(--ij-ink-strong));
+  --ij-role-action-text:var(--ij-page-bg);
+}
+html[data-site-theme="island-journal"].dark:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])[data-ij-color-style="native"] {
+  --ij-page-bg:#232623;
+  --ij-paper:#2b302a;
+  --ij-paper-warm:#30362f;
+  --ij-paper-deep:#3b4239;
+  --ij-ink:#ede5da;
+  --ij-ink-strong:#f4ede3;
+  --ij-ink-soft:#c0b6a4;
+  --ij-border:#454c42;
+  --ij-border-strong:#657064;
+  --surface:var(--ij-paper);
+  --surface-container-lowest:var(--ij-page-bg);
+  --surface-container-low:var(--ij-paper-warm);
+  --surface-container:var(--ij-paper-deep);
+  --on-surface:var(--ij-ink-strong);
+  --on-surface-variant:var(--ij-ink-soft);
+  --card-bg:var(--ij-paper);
+  --animal-bg-color:var(--ij-paper);
+  --animal-bg-color-secondary:var(--ij-paper-warm);
+  --animal-text-color:var(--ij-ink-strong);
+  --animal-text-color-secondary:var(--ij-ink-soft);
+  --animal-border-color:var(--ij-border);
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) {
+  --ij-dot-a:var(--ij-role-dot);
+  --ij-dot-b:color-mix(in srgb,var(--ij-role-dot) 52%,transparent);
+}
+/* Side widgets are supporting notes. Apply only to normal built-in cards;
+   manually selected backgrounds/surfaces and designed music/clock cards win. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]):not([data-ij-wallpaper="glass-overlay"]) .ij-body
+ .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface])
+ :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base):not(.ij-clock-widget):not(.ij-music-widget):not(.ij-music-dedicated) {
+  background-color:color-mix(in srgb,var(--ij-card-hint,var(--ij-mint)) var(--ij-role-tint),var(--ij-role-secondary))!important;
+  background-image:none!important;
+  border-color:var(--ij-role-line);
+  color:var(--ij-role-text);
+  box-shadow:0 2px 6px color-mix(in srgb,var(--ij-role-text) 4%,transparent);
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])
+ .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card {
+  --ij-card-hint:var(--ij-mint);
+}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] .ij-body .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card[class*="animal-pattern-app-yellow-"] {--ij-card-hint:var(--ij-amber)}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] .ij-body .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card[class*="animal-pattern-app-pink-"] {--ij-card-hint:var(--ij-peach)}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] .ij-body .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card[class*="animal-pattern-app-green-"] {--ij-card-hint:var(--ij-leaf)}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] .ij-body .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card[class*="animal-pattern-app-blue-"] {--ij-card-hint:var(--ij-sky)}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"] .ij-body .ij-widget-host:not([data-widget-bg]):not([data-widget-bg-disabled]):not([data-widget-surface]) .ij-widget-card[class*="animal-pattern-app-orange-"] {--ij-card-hint:var(--ij-coral)}
+/* The article feed and primary page cards get the cleanest sheet. The real
+   center-card override rules generated under #swup-container still win. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]):not([data-ij-wallpaper="glass-overlay"]) .ij-body
+ :is(.ij-post-card[data-center-card="home-post-card"],.ij-welcome-card,.ij-dash-panel,.ij-dash-donut-card) {
+  background-color:var(--ij-role-paper)!important;
+  background-image:none!important;
+  border-color:var(--ij-role-line);
+  color:var(--ij-role-text);
+}
+/* Reading metadata is secondary; pin badges and selected filters are
+   separate roles, so color still communicates something. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ :is(.ij-post-chips a,.ij-post-meta-top a,.ij-tag-cloud) [class*="animal-color-"]:is([class*="-outlined-"],[class*="-soft-"],[class*="-dashed-"]) {
+  color:var(--ij-role-muted)!important;
+  background:var(--ij-role-secondary)!important;
+  border-color:var(--ij-role-line)!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ :is(.ij-post-chips,.ij-featured-slide) [class*="animal-color-app-orange-solid-"] {
+  background:var(--ij-role-stamp)!important;
+  color:var(--ij-role-stamp-ink)!important;
+  border-color:transparent!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-home-categories [class*="animal-color-"]:not([class*="-solid-"]) {
+ background:var(--ij-role-secondary)!important;color:var(--ij-role-muted)!important;border-color:var(--ij-role-line)!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-home-categories [class*="-solid-"] {
+ background:var(--ij-role-selection)!important;color:var(--ij-role-accent)!important;border-color:var(--ij-role-accent)!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ :is(.ij-post-chips a,.ij-post-meta-top a,.ij-tag-cloud > a,.ij-home-categories) [class*="animal-color-"]:is(:hover,:focus-visible),
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ .ij-tag-cloud > a:is(:hover,:focus-visible,[data-studio-tag-hover]) [class*="animal-color-"] {
+ background:var(--ij-role-selection)!important;color:var(--ij-role-accent)!important;border-color:var(--ij-role-accent)!important;
+}
+/* Buttons that lead people to reading retain the strongest emphasis. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ :is(.ij-welcome-card,.ij-featured-slide) [class*="animal-btn-primary-"] {
+  background:var(--ij-role-action)!important;border-color:var(--ij-role-action)!important;color:var(--ij-role-action-text)!important;
+  box-shadow:0 3px 0 color-mix(in srgb,var(--ij-role-action) 68%,var(--ij-role-action-text))!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body
+ :is(.ij-welcome-card,.ij-featured-slide) [class*="animal-btn-primary-"]:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--ij-role-action) 88%,var(--ij-role-action-text))!important;
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-widget-head-title>svg {
+  color:var(--ij-role-accent);
+}
+/* Secondary analytics retain distinct data marks, not rainbow card fills. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-dash-kpi {
+ background:var(--ij-role-paper);
+ border-color:var(--ij-role-line);
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-stamp-no {
+ background:var(--ij-role-secondary);
+ color:var(--ij-role-muted);
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-journal-metric {
+ background:var(--ij-role-secondary);
+}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body .ij-journal-metric:is(:hover,:focus-visible) {
+ background:var(--ij-role-selection);
+}
+html[data-site-theme="island-journal"][data-ij-intensity="calm"] .ij-body .ij-journal-metric-icon {color:var(--ij-role-accent)}
+html[data-site-theme="island-journal"][data-ij-intensity="calm"] .ij-body .ij-side-stats .ij-side-stamp {
+ background:var(--ij-role-secondary);border-color:var(--ij-role-line);
+}
+html[data-site-theme="island-journal"][data-ij-intensity="calm"] .ij-body .ij-passport-stamps a {
+ background:var(--ij-role-secondary);
+}
+/* Retain signature washi, torn edges, and the existing original illustrations.
+   Use opacity only for these explicitly decorative assets, never content. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])
+ .ij-body :is(.ij-corner-sticker,.ij-stamp-sticker,.ij-washi-tape) {opacity:var(--ij-role-decoration)}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])
+ .ij-body :is(.ij-corner-sticker,.ij-stamp-sticker) {filter:none}
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])
+ .ij-body .ij-col-main :is(.ij-washi-tape,.ij-stamp-sticker) {opacity:calc((1 + var(--ij-role-decoration)) / 2)}
+/* Keep text and control focus legible in both dark and light. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"]) .ij-body a:focus-visible {
+ outline-color:var(--ij-role-accent);
+}
+
+/* The original ribbon remains the article-list anchor, but white text on
+   pale mint was too faint. Match it to the main action role instead. */
+html[data-site-theme="island-journal"]:is([data-ij-intensity="calm"],[data-ij-intensity="journal"])
+ .ij-body .ij-col-main [class*="animal-ribbon-"] {
+ --rf:var(--ij-role-action);
+ --rb:color-mix(in srgb,var(--ij-role-action) 82%,var(--ij-role-paper));
+ --rk:color-mix(in srgb,var(--ij-role-action) 75%,var(--ij-ink-strong));
+ --rt:var(--ij-role-action-text);
+}
+html[data-site-theme="island-journal"][data-ij-intensity="journal"]:is([data-ij-card-mode="cream"],[data-ij-card-mode="dashed"]) {
+ --ij-role-tint:0%;
+}
+/* Explicit color overrides are not recolored. Modern browsers can calculate
+   black/white ink from that exact composed surface, even if dark mode is on. */
+@supports (color:contrast-color(white)) {
+ html[data-site-theme="island-journal"][data-ij-intensity] .ij-body
+ .ij-widget-host[data-widget-bg="color"] :is(.ij-widget-card,.wc3-card,.m3-card,.wpc-card,.card-base) {
+  --ij-custom-color:color-mix(in srgb,var(--wbg-color) var(--wbg-alpha,92%),var(--ij-paper));
+  --ij-ink-strong:contrast-color(var(--ij-custom-color));
+  --ij-ink:var(--ij-ink-strong);
+  --ij-ink-soft:var(--ij-ink-strong);
+  --ij-role-text:var(--ij-ink-strong);
+  --ij-role-muted:var(--ij-ink-strong);
+  --ij-role-accent:var(--ij-ink-strong);
+  --ij-link:var(--ij-ink-strong);
+ }
+}
+
+/* Vivid keeps the original rich palette. Correct text-on-pastel contrast
+   without taking away the colored papers, tags, and ribbon shapes. */
+html[data-site-theme="island-journal"][data-ij-intensity="vivid"] .ij-body .ij-col-main [class*="animal-ribbon-"] {--rt:#214a3e}
+@supports (color:contrast-color(white)) {
+ html[data-site-theme="island-journal"][data-ij-intensity="vivid"] .ij-body .ij-col-main [class*="animal-ribbon-"] {--rt:contrast-color(var(--rf))}
+}
+html[data-site-theme="island-journal"][data-ij-intensity="vivid"] .ij-body .ij-home-categories [class*="animal-color-app-teal-solid-"] {color:#214a3e!important}
+html[data-site-theme="island-journal"][data-ij-intensity="vivid"] .ij-body :is(.ij-post-chips,.ij-featured-slide) [class*="animal-color-app-orange-solid-"] {color:#4f2f1d!important}
+html[data-site-theme="island-journal"][data-ij-intensity="vivid"] .ij-body :is(.ij-post-chips,.ij-tag-cloud) [class*="animal-color-"][class*="-outlined-"] {color:var(--ij-ink-strong)!important}

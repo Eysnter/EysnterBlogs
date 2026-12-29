@@ -116,7 +116,8 @@ function AccessLogFeed() {
       )}
 
       <section className="wc-card ll-table-card">
-        <div className="wc-card-body ll-table-body">
+        {rows.length > 0 && <p className="ll-table-hint">横向滑动查看完整日志字段</p>}
+        <div className="wc-card-body ll-table-body" tabIndex={0} role="region" aria-label="访问请求日志表格">
           {rows.length === 0 && !error && (
             <div className="ll-empty">
               <Radio size={22} />

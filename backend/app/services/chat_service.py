@@ -2,6 +2,7 @@
 from __future__ import annotations
 import asyncio, hashlib, io, os, re, secrets, threading, time, unicodedata
 from dataclasses import dataclass, field
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -15,7 +16,7 @@ from app.services import chat_extensions as ext
 from app.schemas.chat import ChatMessageCreate, ChatReportCreate, ChatSessionCreate
 
 TOKEN_PREFIX="eychat_"
-AVATAR_PRESETS={f"/images/design-preview-avatar-{i}.svg" for i in (1,2,3)}
+AVATAR_PRESETS={f"/images/design-preview-avatar-{i}.svg" for i in (1,2,3)}|{f"/images/chat-guest-avatar-{i}.svg" for i in (1,2,3)}
 MAX_IMAGE_BYTES=5*1024*1024
 MAX_IMAGE_PIXELS=16_000_000
 _SESSION_DAYS=7
@@ -33,6 +34,19 @@ def ensure_chat_schema(bind):
     from app.models.base import Base
     Base.metadata.create_all(bind=bind,tables=[m.__table__ for m in (ChatSettings,ChatRoom,ChatIdentity,ChatAttachment,ChatMessage,ChatModeration,ChatReport,ChatReaction)])
     ext.ensure_chat_extension_schema(bind)
+    from app.models.chat_members import ensure_chat_member_schema
+    ensure_chat_member_schema(bind)
+    from app.services.chat_account import ensure_chat_account_schema
+    ensure_chat_account_schema(bind)
+    from app.services.chat_waline import ensure_chat_waline_schema
+    ensure_chat_waline_schema(bind)
+    from app.services.chat_guest import ensure_chat_guest_schema
+    ensure_chat_guest_schema(bind)
+    from app.models.chat_profile import ensure_chat_profile_schema
+    ensure_chat_profile_schema(bind)
+    seed_chat_schema(bind)
+
+def seed_chat_schema(bind):
     with Session(bind=bind) as db:
         try:
             if db.get(ChatSettings,1) is None:
@@ -48,12 +62,21 @@ def get_settings(db):
     return row
 
 def serialize_settings(r):
-    return dict(enabled=bool(r.enabled),allow_guest_read=bool(r.allow_guest_read),allow_guest_write=bool(r.allow_guest_write),allow_uploads=bool(r.allow_uploads),max_message_length=min(2000,max(1,r.max_message_length or 1000)),matrix_enabled=bool(r.matrix_enabled),radio_enabled=bool(r.radio_enabled),radio_name=r.radio_name or "",radio_description=r.radio_description or "")
+    from app.services.chat_guest import required
+    return dict(guest_email_required=required(),enabled=bool(r.enabled),allow_guest_read=bool(r.allow_guest_read),allow_guest_write=bool(r.allow_guest_write),allow_uploads=bool(r.allow_uploads),max_message_length=min(2000,max(1,r.max_message_length or 1000)),matrix_enabled=bool(r.matrix_enabled),radio_enabled=bool(r.radio_enabled),radio_name=r.radio_name or "",radio_description=r.radio_description or "")
 def serialize_room(r):
     return dict(id=r.id,slug=r.slug,title=r.title,description=r.description or "",announcement=r.announcement or "",kind=r.kind,is_public=bool(r.is_public),is_active=bool(r.is_active),created_at=iso(r.created_at))
-def _safe_avatar(v):return v if v in AVATAR_PRESETS else None
+def _safe_avatar(v):return v if v in AVATAR_PRESETS or (isinstance(v,str) and re.fullmatch(r"/assets/island-passport/avatars/(?:rabbit|cat|dog|hamster|hedgehog|bear|fox|raccoon|otter|penguin|frog|sparrow)\.svg",v)) else None
+from app.services.chat_avatar import provider_avatar
+
 def serialize_identity(r,db=None):
-    result=dict(id=r.id,public_id=r.public_id,nickname=r.nickname,avatar_url=_safe_avatar(r.avatar_url),role=r.role,source=r.source or "local")
+    avatar=_safe_avatar(r.avatar_url)
+    if not avatar and r.source=="local":
+        from app.services.chat_profile_avatar import public_profile_avatar
+        if custom:=public_profile_avatar(r):avatar=custom
+        elif r.role in ("guest","member") and r.avatar_url==f"/api/chat/guest/avatars/{r.id}":avatar=r.avatar_url
+        elif r.role=="member":avatar=provider_avatar(r.avatar_url)
+    result=dict(id=r.id,public_id=r.public_id,nickname=r.nickname,avatar_url=avatar,role=r.role,source=r.source or "local")
     if db is not None and r.source=="matrix":
         try:
             from app.services.chat_matrix import matrix_identity_public
@@ -62,16 +85,32 @@ def serialize_identity(r,db=None):
     return result
 def serialize_attachment(r):
     return dict(id=r.id,url=f"/api/chat/attachments/{r.id}",mime=r.mime,size=r.size,width=r.width,height=r.height,kind=r.kind or "image",name=r.name or "chat-attachment.webp",duration_ms=r.duration_ms)
-def serialize_message(db,r,viewer_id=None):
-    actor=db.get(ChatIdentity,r.identity_id)
-    attachment=db.get(ChatAttachment,r.attachment_id) if r.attachment_id and not r.retracted_at else None
+def serialize_message(db,r,viewer_id=None,batch=None):
+    actor=batch["authors"].get(r.identity_id) if batch is not None else db.get(ChatIdentity,r.identity_id)
+    attachment=(batch["attachments"].get(r.attachment_id) if batch is not None else db.get(ChatAttachment,r.attachment_id)) if r.attachment_id and not r.retracted_at else None
     quote=None
     if r.reply_to_id:
-        other=db.get(ChatMessage,r.reply_to_id)
+        other=batch["quotes"].get(r.reply_to_id) if batch is not None else db.get(ChatMessage,r.reply_to_id)
         if other and other.room_id==r.room_id:
-            author=db.get(ChatIdentity,other.identity_id)
+            author=batch["authors"].get(other.identity_id) if batch is not None else db.get(ChatIdentity,other.identity_id)
             quote=dict(id=other.id,author_name=author.nickname if author else "已注销成员",text=(other.text or "")[:140] if not other.retracted_at else "",retracted=bool(other.retracted_at),has_attachment=bool(other.attachment_id and not other.retracted_at))
-    return dict(id=r.id,room_id=r.room_id,client_id=r.client_id,author=serialize_identity(actor,db) if actor else {"id":r.identity_id,"public_id":"","nickname":"已注销成员","avatar_url":None,"role":"guest"},text="" if r.retracted_at else (r.text or ""),attachment=serialize_attachment(attachment) if attachment else None,reply_to_id=r.reply_to_id,reply_to=quote,created_at=iso(r.created_at),retracted_at=iso(r.retracted_at),is_pinned=bool(r.is_pinned and not r.retracted_at),source=r.source or "local",reactions=[] if r.retracted_at else reaction_summary(db,r.id,viewer_id),**ext.message_extras(db,r,viewer_id))
+    return dict(id=r.id,room_id=r.room_id,client_id=r.client_id,author=(batch["identities"][actor.id] if batch is not None else serialize_identity(actor,db)) if actor else {"id":r.identity_id,"public_id":"","nickname":"已注销成员","avatar_url":None,"role":"guest"},text="" if r.retracted_at else (r.text or ""),attachment=serialize_attachment(attachment) if attachment else None,reply_to_id=r.reply_to_id,reply_to=quote,created_at=iso(r.created_at),retracted_at=iso(r.retracted_at),is_pinned=bool(r.is_pinned and not r.retracted_at),source=r.source or "local",reactions=[] if r.retracted_at else (batch["reactions"].get(r.id,[]) if batch is not None else reaction_summary(db,r.id,viewer_id)),**(batch["extras"][r.id] if batch is not None else ext.message_extras(db,r,viewer_id)))
+
+def serialize_message_page(db,rows,viewer_id=None):
+    if not rows:return []
+    ids=[r.id for r in rows]
+    quote_ids={r.reply_to_id for r in rows if r.reply_to_id}
+    quotes={r.id:r for r in db.query(ChatMessage).filter(ChatMessage.id.in_(quote_ids)).all()} if quote_ids else {}
+    author_ids={r.identity_id for r in rows}|{r.identity_id for r in quotes.values()}
+    authors={r.id:r for r in db.query(ChatIdentity).filter(ChatIdentity.id.in_(author_ids)).all()}
+    identities={i:serialize_identity(r,db) for i,r in authors.items()}
+    extras,attachments=ext.page_extras(db,rows,viewer_id)
+    reactions=defaultdict(list)
+    active=set(db.query(ChatReaction.message_id,ChatReaction.emoji).filter(ChatReaction.message_id.in_(ids),ChatReaction.identity_id==viewer_id).all()) if viewer_id else set()
+    for mid,emoji,count in db.query(ChatReaction.message_id,ChatReaction.emoji,func.count(ChatReaction.id)).filter(ChatReaction.message_id.in_(ids)).group_by(ChatReaction.message_id,ChatReaction.emoji):
+        reactions[mid].append(dict(emoji=emoji,count=count,**({"active":(mid,emoji) in active} if viewer_id else {})))
+    batch=dict(authors=authors,identities=identities,attachments=attachments,quotes=quotes,extras=extras,reactions=reactions)
+    return [serialize_message(db,r,viewer_id,batch) for r in rows]
 
 def _clean(value,maximum,nickname=False):
     value=unicodedata.normalize("NFC",value or "").strip()
@@ -103,7 +142,14 @@ def authenticate_identity(db,token,required=True):
         raise ChatError("auth_required","请先进入聊天室",401)
     if not re.fullmatch(r"eychat_[A-Za-z0-9_-]{43}",token):raise ChatError("invalid_token","聊天会话无效或已过期",401)
     row=db.query(ChatIdentity).filter(ChatIdentity.token_hash==_token(token)).populate_existing().first()
-    if not row or not row.is_active or row.expires_at<=utcnow() or row.source!="local":raise ChatError("invalid_token","聊天会话无效或已过期",401)
+    if row is None:
+        from app.services.chat_guest import guest_credentials
+        guest=guest_credentials(db,_token(token))
+        if guest:return guest[2]
+        from app.services.chat_account import member_credentials
+        credentials=member_credentials(db,_token(token))
+        if credentials:return credentials[2]
+    if not row or row.role=="member" or not row.is_active or row.expires_at<=utcnow() or row.source!="local":raise ChatError("invalid_token","聊天会话无效或已过期",401)
     if row.role=="admin":
         from app.models.user import User
         owner=db.get(User,row.admin_user_id,populate_existing=True) if row.admin_user_id else None
@@ -120,7 +166,7 @@ def get_room(db,room_id):
 def check_chat_access(db,identity,room,write=False):
     config=get_settings(db)
     if not config.enabled:raise ChatError("chat_disabled","聊天室当前未开放",503)
-    if not config.allow_guest_read and (not identity or identity.role!="admin"):
+    if not config.allow_guest_read and (not identity or identity.role not in {"admin","member"}):
         raise ChatError("guest_read_disabled","当前聊天室未开放访客阅读",403)
     if not room.is_active:raise ChatError("room_closed","房间已关闭",404)
     if not room.is_public and (not identity or identity.role!="admin"):raise ChatError("private_room","该房间不对访客开放",403)
@@ -131,27 +177,43 @@ def check_chat_access(db,identity,room,write=False):
         if write and any(r.kind=="mute" for r in rights):raise ChatError("muted","此账号当前不能在该房间发言",403)
     if write:
         if not identity:raise ChatError("auth_required","请先进入聊天室",401)
-        if identity.role!="admin" and not config.allow_guest_write:raise ChatError("read_only","当前聊天室仅开放阅读",403)
+        if identity.role=="guest":
+            from app.services.chat_guest import required,verified
+            if required() and not verified(db,identity.id):raise ChatError("guest_email_required","请先验证访客邮箱再发言。",403)
+        if identity.role not in {"admin","member"} and not config.allow_guest_write:raise ChatError("read_only","当前聊天室仅开放阅读",403)
     return config
 
 def create_session(db,payload,token,peer):
     cfg=get_settings(db)
     if not cfg.enabled:raise ChatError("chat_disabled","聊天室当前未开放",503)
-    if payload.avatar_url and payload.avatar_url not in AVATAR_PRESETS:raise ChatError("invalid_avatar","请选择本站预设头像，不接受外部地址",422)
+    if payload.avatar_url and not _safe_avatar(payload.avatar_url):raise ChatError("invalid_avatar","请选择本站预设头像，不接受外部地址",422)
     owner=None
     if token and token.startswith(TOKEN_PREFIX):
         row=authenticate_identity(db,token)
+        if row.role=="member":raise ChatError("member_profile_required","请在个人资料中修改正式账号",409)
         if not cfg.allow_guest_read and row.role!="admin":raise ChatError("guest_read_disabled","当前聊天室未开放访客阅读",403)
         if any(r.kind=="ban" for r in active_restrictions(db,row)):raise ChatError("banned","此账号当前无法进入聊天室",403)
         rate_limit(f"rename:{row.id}",5,60)
         if row.role!="admin":row.nickname=_clean(payload.nickname,40,True)
-        row.avatar_url=_safe_avatar(payload.avatar_url);db.commit();db.refresh(row)
+        if "avatar_url" in payload.model_fields_set:row.avatar_url=_safe_avatar(payload.avatar_url)
+        if row.role=="guest" and "website_url" in payload.model_fields_set:
+            from app.services.chat_profile import profile_row
+            profile_row(db,row.id,True).website_url=payload.website_url
+        db.commit();db.refresh(row)
+        if row.role=="guest":
+            from app.services.chat_guest import guest_credentials
+            credentials=guest_credentials(db,_token(token))
+            if credentials:
+                return dict(token=token,identity=serialize_identity(row),expires_at=iso(credentials[0].expires_at),guest_verified=True)
         return dict(token=token,identity=serialize_identity(row),expires_at=iso(row.expires_at))
     elif token:
         from app.services.auth import AuthService
         try:owner=AuthService.get_current_user(db,token)
         except Exception as exc:raise ChatError("invalid_token","管理员身份验证失败",401) from exc
         if not owner or not owner.is_active or not owner.is_superuser:raise ChatError("admin_required","仅站主可以使用管理员聊天身份",403)
+    if not owner:
+        from app.services.chat_guest import required
+        if required():raise ChatError("guest_email_required","请先验证访客邮箱。",403)
     if not owner and not cfg.allow_guest_read:raise ChatError("guest_read_disabled","当前聊天室未开放访客阅读",403)
     rate_limit(f"session:{peer}",30,60)
     nickname=(owner.full_name or owner.username)[:40] if owner else _clean(payload.nickname,40,True)
@@ -163,12 +225,17 @@ def create_session(db,payload,token,peer):
         claim=jwt.get_unverified_claims(token)
         expires=min(expires,utcnow()+timedelta(minutes=30),datetime.utcfromtimestamp(float(claim["exp"])))
     row=ChatIdentity(public_id=str(uuid4()),nickname=nickname,avatar_url=_safe_avatar(payload.avatar_url),role="admin" if owner else "guest",admin_user_id=owner.id if owner else None,token_hash=_token(raw),expires_at=expires,is_active=True,source="local")
-    db.add(row);db.commit();db.refresh(row)
+    db.add(row)
+    if row.role=="guest" and "website_url" in payload.model_fields_set:
+        from app.services.chat_profile import profile_row
+        db.flush()
+        profile_row(db,row.id,True).website_url=payload.website_url
+    db.commit();db.refresh(row)
     return dict(token=raw,identity=serialize_identity(row),expires_at=iso(row.expires_at))
 
 def list_rooms(db,identity):
     cfg=get_settings(db)
-    if not cfg.enabled or (not cfg.allow_guest_read and (not identity or identity.role!="admin")):return []
+    if not cfg.enabled or (not cfg.allow_guest_read and (not identity or identity.role not in {"admin","member"})):return []
     if identity and any(r.kind=="ban" for r in active_restrictions(db,identity)):return []
     q=db.query(ChatRoom).filter(ChatRoom.is_active.is_(True))
     if not identity or identity.role!="admin":q=q.filter(ChatRoom.is_public.is_(True))
@@ -177,15 +244,50 @@ def list_rooms(db,identity):
         try:check_chat_access(db,identity,r);out.append(serialize_room(r))
         except ChatError:pass
     return out
-def history(db,identity,room,before=None,limit=50,query=None):
+def _search_date(value):
+    if value is None:return None
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value):raise ValueError
+        day=datetime.strptime(value,"%Y-%m-%d")
+        if not 1970<=day.year<=2099:raise ValueError
+        # Persistence timestamps are UTC-naive; calendar input is Beijing time.
+        return day-timedelta(hours=8)
+    except (TypeError,ValueError):
+        raise ChatError("invalid_search_date","请输入 1970–2099 年间的有效日期（北京时间）",422)
+
+
+def history(db,identity,room,before=None,limit=50,query=None,*,nickname=None,start_date=None,end_date=None):
     check_chat_access(db,identity,room);limit=min(100,max(1,limit))
+    start,end=_search_date(start_date),_search_date(end_date)
+    if start is not None and end is not None and start>end:
+        raise ChatError("invalid_search_range","开始日期不能晚于结束日期",422)
+    if nickname is not None:
+        if len(nickname)>40 or any(unicodedata.category(c).startswith("C") for c in nickname):
+            raise ChatError("invalid_search_nickname","昵称搜索最多 40 个字符",422)
+        nickname=nickname.strip()
     q=db.query(ChatMessage).filter(ChatMessage.room_id==room.id)
     if before:q=q.filter(ChatMessage.id<before)
+    if query or nickname or start is not None or end is not None:
+        q=q.filter(ChatMessage.retracted_at.is_(None))
     if query:
         if len(query)>100:raise ChatError("query_too_long","搜索词过长",422)
-        q=q.filter(ChatMessage.retracted_at.is_(None),ChatMessage.text.contains(query,autoescape=True))
+        q=q.filter(ChatMessage.text.contains(query,autoescape=True))
+    if nickname:
+        q=q.join(ChatIdentity,ChatIdentity.id==ChatMessage.identity_id).filter(func.lower(ChatIdentity.nickname).contains(nickname.lower(),autoescape=True))
+    if start is not None:q=q.filter(ChatMessage.created_at>=start)
+    if end is not None:q=q.filter(ChatMessage.created_at<end+timedelta(days=1))
     items=q.order_by(ChatMessage.id.desc()).limit(limit+1).all();more=len(items)>limit;page=list(reversed(items[:limit]))
-    return dict(items=[serialize_message(db,r,identity.id if identity else None) for r in page],next_before=page[0].id if more and page else None,has_more=more)
+    return dict(items=serialize_message_page(db,page,identity.id if identity else None),next_before=page[0].id if more and page else None,has_more=more)
+
+
+def message_context(db,identity,room,message_id):
+    check_chat_access(db,identity,room)
+    q=db.query(ChatMessage).filter(ChatMessage.room_id==room.id)
+    target=q.filter(ChatMessage.id==message_id).first()
+    if target is None:raise ChatError("message_not_found","消息不存在",404)
+    older=q.filter(ChatMessage.id<message_id).order_by(ChatMessage.id.desc()).limit(15).all()
+    newer=q.filter(ChatMessage.id>message_id).order_by(ChatMessage.id.asc()).limit(15).all()
+    return dict(target_id=target.id,items=serialize_message_page(db,[*reversed(older),target,*newer],identity.id if identity else None))
 
 def post_message(db,identity,room,payload):
     cfg=check_chat_access(db,identity,room,True);client_id=str(payload.client_id)
@@ -232,10 +334,14 @@ def post_message(db,identity,room,payload):
 def retract_message(db,identity,room,message_id):
     check_chat_access(db,identity,room)
     if not identity:raise ChatError("auth_required","请先进入聊天室",401)
-    row=db.get(ChatMessage,message_id)
+    row=db.query(ChatMessage).filter(ChatMessage.id==message_id,ChatMessage.room_id==room.id).populate_existing().with_for_update().first()
     if not row or row.room_id!=room.id:raise ChatError("message_not_found","消息不存在",404)
-    if row.identity_id!=identity.id and identity.role!="admin":raise ChatError("forbidden","无权撤回他人消息",403)
-    if not row.retracted_at and identity.role!="admin" and row.created_at<utcnow()-timedelta(minutes=5):raise ChatError("retract_expired","消息发送超过5分钟，无法撤回",409)
+    elevated=identity.role=="admin"
+    if not elevated and (row.identity_id!=identity.id or (not row.retracted_at and row.created_at<utcnow()-timedelta(minutes=5))):
+        from app.services.island_passport_rbac import can_chat_moderate
+        elevated=can_chat_moderate(db,identity,room,db.get(ChatIdentity,row.identity_id))
+    if row.identity_id!=identity.id and not elevated:raise ChatError("forbidden","无权撤回他人消息",403)
+    if not row.retracted_at and not elevated and row.created_at<utcnow()-timedelta(minutes=5):raise ChatError("retract_expired","消息发送超过5分钟，无法撤回",409)
     if row.retracted_at:return serialize_message(db,row),False
     row.retracted_at=utcnow();row.retracted_by=identity.id;row.is_pinned=False
     if identity.role=="admin":row.retracted_by_admin_id=identity.admin_user_id
@@ -280,12 +386,12 @@ def attachment_path(key):
 
 _UPLOAD_LOCK=threading.Lock()
 
-def _media_store(db,identity,room,raw,filename,kind):
+def _media_store(db,identity,room,raw,filename,kind,quality="standard"):
     from app.services.chat_media import validate_media,safe_name,MediaError
     pending=db.query(ChatAttachment.id).outerjoin(ChatMessage,ChatMessage.attachment_id==ChatAttachment.id).outerjoin(ChatMessageAttachment,ChatMessageAttachment.attachment_id==ChatAttachment.id).filter(ChatMessage.id.is_(None),ChatMessageAttachment.id.is_(None))
     if pending.filter(ChatAttachment.identity_id==identity.id).count()>=8 or pending.count()>=256:
         raise ChatError("pending_uploads","待发送附件过多，请先发送已有附件",429)
-    try:media=validate_media(raw,filename,kind)
+    try:media=validate_media(raw,filename,kind,quality)
     except MediaError as exc:
         status=413 if any(t in str(exc) for t in ("大小","尺寸","最长")) else 415
         raise ChatError("invalid_media",str(exc),status) from exc
@@ -310,12 +416,12 @@ def _media_store(db,identity,room,raw,filename,kind):
     except Exception:path.unlink(missing_ok=True);raise
     return row
 
-def store_attachment(db,identity,room,raw,filename=None,kind="image"):
+def store_attachment(db,identity,room,raw,filename=None,kind="image",quality="standard"):
     cfg=check_chat_access(db,identity,room,True)
     if not cfg.allow_uploads:raise ChatError("uploads_disabled","附件上传已关闭",403)
     rate_limit(f"upload:{identity.id}",4,60)
     with _UPLOAD_LOCK:
-        row=_media_store(db,identity,room,raw,filename,kind)
+        row=_media_store(db,identity,room,raw,filename,kind,quality)
         try:db.commit();db.refresh(row)
         except Exception:
             db.rollback();attachment_path(row.storage_key).unlink(missing_ok=True);raise
@@ -345,67 +451,113 @@ class Peer:
     socket:WebSocket
     identity:dict
     room_id:int
-    lock:asyncio.Lock=field(default_factory=asyncio.Lock)
+    session_hash:str|None=None
+    queue:asyncio.Queue=field(default_factory=lambda:asyncio.Queue(maxsize=32))
+    writer:asyncio.Task|None=None
+
 class ChatHub:
-    """Single-process realtime hub; MySQL retains history for reconnect."""
+    """Single-process hub: one bounded FIFO writer per peer, never wait on slow clients."""
     def __init__(self):self.peers={}
     def online_snapshot(self):
         ids={}
-        for p in self.peers.values():ids.setdefault(p.room_id,set()).add(p.identity["id"])
+        for p in list(self.peers.values()):ids.setdefault(p.room_id,set()).add(p.identity["id"])
         return {k:len(v) for k,v in ids.items()}
     def presence(self,room_id):
-        items={p.identity["id"]:p.identity for p in self.peers.values() if p.room_id==room_id}
+        items={p.identity["id"]:p.identity for p in list(self.peers.values()) if p.room_id==room_id}
         return dict(room_id=room_id,items=list(items.values()),online_count=len(items))
-    async def _send(self,p,event):
+    async def _close(self,p,code):
+        try:await asyncio.wait_for(p.socket.close(code=code),1)
+        except Exception:pass
+    async def _writer(self,p):
         try:
-            async with p.lock:await asyncio.wait_for(p.socket.send_json(event),2)
-            return True
+            while True:
+                event=await p.queue.get()
+                try:await asyncio.wait_for(p.socket.send_json(event),2)
+                finally:p.queue.task_done()
+        except asyncio.CancelledError:
+            raise
         except Exception:
-            self.peers.pop(p.socket,None)
-            try:await p.socket.close(code=1011)
-            except Exception:pass
+            if self.peers.pop(p.socket,None) is p:
+                await self.broadcast_presence(p.room_id)
+                await self._close(p,1011)
+    async def _drop(self,p,code=None):
+        if self.peers.pop(p.socket,None) is not p:return
+        if p.writer and p.writer is not asyncio.current_task():
+            p.writer.cancel()
+            await asyncio.gather(p.writer,return_exceptions=True)
+        if code is not None:
+            asyncio.create_task(self._close(p,code))
+    async def _send(self,p,event):
+        if self.peers.get(p.socket) is not p:return False
+        try:
+            p.queue.put_nowait(event)
+            return True
+        except asyncio.QueueFull:
+            await self._drop(p,1013)
             return False
     async def send(self,socket,event):
         peer=self.peers.get(socket)
-        if peer:await self._send(peer,event)
-        else:await socket.send_json(event)
+        if peer:
+            if not await self._send(peer,event):await self.broadcast_presence(peer.room_id)
+        else:await asyncio.wait_for(socket.send_json(event),2)
+    async def flush(self,socket):
+        p=self.peers.get(socket)
+        if p:
+            try:await asyncio.wait_for(p.queue.join(),2)
+            except asyncio.TimeoutError:pass
     async def broadcast(self,room_id,event):
-        peers=[p for p in self.peers.values() if p.room_id==room_id]
-        if peers:
-            results=await asyncio.gather(*(self._send(p,event) for p in peers))
-            if not all(results):
-                await self.broadcast_presence(room_id)
+        dropped=False
+        for p in list(self.peers.values()):
+            if p.room_id==room_id and not await self._send(p,event):dropped=True
+        if dropped:await self.broadcast_presence(room_id)
         if event.get("type")=="message":
             try:
                 from app.services.chat_push import queue_chat_push
                 queue_chat_push(room_id,event)
-            except (ImportError,AttributeError,RuntimeError):
-                pass
-            except Exception:
-                # Push availability never affects local message fanout.
-                pass
+            except Exception:pass
+        # Give ready writers an opportunity to drain without awaiting network IO.
+        await asyncio.sleep(0)
+    async def update_profile(self,identity,public,rooms=()):
+        changed=set(rooms)
+        for p in list(self.peers.values()):
+            if p.identity["id"]==identity["id"]:
+                p.identity=identity
+                changed.add(p.room_id)
+        for room_id in changed:
+            await self.broadcast(room_id,{"type":"profile","room_id":room_id,"identity":identity,"profile":public})
+            await self.broadcast_presence(room_id)
     async def broadcast_presence(self,room_id):await self.broadcast(room_id,{"type":"presence",**self.presence(room_id)})
-    async def connect(self,socket,identity,room_id):
-        if len(self.peers)>=256 or sum(p.identity["id"]==identity["id"] for p in self.peers.values())>=4:raise ChatError("connection_limit","连接数量达到上限",429)
-        self.peers[socket]=Peer(socket,identity,room_id)
+    async def connect(self,socket,identity,room_id,session_hash=None):
+        if len(self.peers)>=256 or sum(p.identity["id"]==identity["id"] for p in self.peers.values())>=4:raise ChatError("connection_limit","连接数量已达到限制",429)
+        p=Peer(socket,identity,room_id,session_hash)
+        self.peers[socket]=p
+        p.writer=asyncio.create_task(self._writer(p))
     async def subscribe(self,socket,room_id):
         p=self.peers[socket];old=p.room_id;p.room_id=room_id
         if old!=room_id:await self.broadcast_presence(old)
         await self.broadcast_presence(room_id)
     async def disconnect(self,socket):
-        p=self.peers.pop(socket,None)
-        if p:await self.broadcast_presence(p.room_id)
+        p=self.peers.get(socket)
+        if p:await self._drop(p);await self.broadcast_presence(p.room_id)
     async def disconnect_identity(self,identity_id,code=4403,room_id=None):
         targets=[p for p in self.peers.values() if p.identity["id"]==identity_id and (room_id is None or room_id==p.room_id)]
-        for p in targets:
-            await self.disconnect(p.socket)
-            try:await p.socket.close(code=code)
-            except Exception:pass
+        rooms={p.room_id for p in targets}
+        for p in targets:await self._drop(p,code)
+        for room in rooms:await self.broadcast_presence(room)
+    async def disconnect_session(self,session_hash,code=4401):
+        targets=[p for p in self.peers.values() if p.session_hash==session_hash]
+        rooms={p.room_id for p in targets}
+        for p in targets:await self._drop(p,code)
+        for room in rooms:await self.broadcast_presence(room)
+    async def disconnect_guests(self,code=4403):
+        targets=[p for p in self.peers.values() if p.identity.get("role")=="guest"]
+        rooms={p.room_id for p in targets}
+        for p in targets:await self._drop(p,code)
+        for room in rooms:await self.broadcast_presence(room)
     async def disconnect_room(self,room_id,code=4403):
-        for p in [p for p in self.peers.values() if room_id==p.room_id]:
-            await self.disconnect(p.socket)
-            try:await p.socket.close(code=code)
-            except Exception:pass
+        targets=[p for p in self.peers.values() if room_id==p.room_id]
+        for p in targets:await self._drop(p,code)
+        if targets:await self.broadcast_presence(room_id)
 chat_hub=ChatHub()
 def allowed_origins():
     origins={"https://blog.eysnter.cn","http://127.0.0.1:13471","http://localhost:13471"}

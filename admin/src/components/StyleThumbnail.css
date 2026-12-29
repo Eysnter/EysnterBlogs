@@ -171,3 +171,30 @@
 .style-thumbnail .st-island-info-line{display:flex;flex-wrap:wrap;gap:2px 3px;color:#8b785d;font-size:6px;line-height:1.2}
 .style-thumbnail .st-island-info-pills>span{background:#d5f0e9;color:#187d73;border-radius:3px;padding:2px}
 .style-thumbnail .st-island-info-line:not(.st-island-info-pills)>span+span::before{content:'· ';color:#ac9977}
+.style-thumbnail .st-island-list.st-island-grid-wide{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Compact, native paper metadata designs match the visitor cards. */
+.style-thumbnail .st-island-info-craft {align-items:center;gap:2px 4px}
+.style-thumbnail .st-island-info-craft>span+span::before {content:none}
+.style-thumbnail .st-island-info-index-tab>[data-mini-meta="category"] {padding:1px 3px;border:1px solid #a6c7b6;border-radius:3px;background:#e8f3e8;color:#366d5c}
+.style-thumbnail .st-island-info-postmark>[data-mini-meta="date"] {padding:1px 3px;border:1px dashed #b6a587;border-radius:3px;color:#725a3d}
+.style-thumbnail .st-island-info-postmark>span+span::before {content:"";display:inline-block;width:2px;height:2px;margin-inline-end:2px;border-radius:50%;background:currentColor;vertical-align:middle}
+.style-thumbnail .st-island-info-paper-strip {padding:2px 3px;border-block:1px solid #e1d4bb;border-radius:2px;background:#f3efdc}
+.style-thumbnail .st-island-info-paper-strip>[data-mini-meta="category"] {font-weight:800;color:#665640}
+.style-thumbnail .st-island-info-paper-strip>span+span::before {content:"";display:inline-block;width:1px;height:7px;margin-inline-end:2px;background:#b6a587;vertical-align:middle}
+
+/* Full card choices use matching footprints; the new paper layout is title-first,
+   without altering the existing list, sidebar or metadata thumbnails. */
+.style-thumbnail.style-thumbnail.st-kind-island-post-template{height:125px;padding:6px}
+.style-thumbnail .st-island-template-sample{display:block;width:min(100%,140px);min-width:0}
+.style-thumbnail .st-island-template-sample>.st-island-post,.style-thumbnail .st-island-editorial-post{min-height:105px;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;padding:6px}
+.style-thumbnail .st-island-template-sample .st-island-cover{height:36px}
+.style-thumbnail .st-island-template-sample .st-island-copy b,.style-thumbnail .st-island-editorial-post>b{font-size:10px;line-height:1.15;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.style-thumbnail .st-island-editorial-post{border:1px solid #d4c5aa;border-radius:3px;background:#fdfcf6;color:#624b32;box-shadow:0 2px 4px #794f2715;min-width:0;overflow:hidden}
+.style-thumbnail .st-island-editorial-kicker,.style-thumbnail .st-island-editorial-rule{display:flex;align-items:center;justify-content:space-between;gap:3px;white-space:nowrap;color:#827259}
+.style-thumbnail .st-island-editorial-kicker>*{font-size:7px}
+.style-thumbnail .st-island-editorial-kicker>i{color:#23796d;font-weight:650}
+.style-thumbnail .st-island-editorial-post .st-island-cover{border-color:#e3d8bf;border-radius:2px}
+.style-thumbnail .st-island-editorial-rule{border-top:1px solid #daccb3;padding-top:3px;margin-top:auto}
+.style-thumbnail .st-island-editorial-rule>span{font-size:7px}
+.style-thumbnail .st-island-editorial-rule>span:first-child{color:#23796d}

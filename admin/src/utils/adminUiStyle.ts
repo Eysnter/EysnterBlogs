@@ -33,7 +33,7 @@ export interface AdminUiStyle {
 }
 
 export const DEFAULT_ADMIN_UI_STYLE: AdminUiStyle = {
-  layoutMode: 'cozy',
+  layoutMode: 'paper-island',
   cozyPalette: 'peach',
   cozyNavStyle: 'notebook',
   bgMode: 'default',
@@ -63,8 +63,8 @@ function clampNumber(val: unknown, min: number, max: number, fallback: number): 
 
 export function normalizeAdminUiStyle(raw: unknown): AdminUiStyle {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  // Legacy retired styles stay on Cozy; Paper Island is a separate opt-in shell.
-  const layoutMode: AdminLayoutMode = obj.layoutMode === 'paper-island' ? 'paper-island' : 'cozy';
+  // Retired layout values are read-compatible only; Paper Island is the sole runtime shell.
+  const layoutMode: AdminLayoutMode = 'paper-island';
   const cozyPalette: AdminCozyPalette =
     obj.cozyPalette === 'latte' || obj.cozyPalette === 'mint' || obj.cozyPalette === 'peach'
       ? obj.cozyPalette
@@ -145,8 +145,19 @@ export function getCachedAdminUiStyle(): AdminUiStyle {
   return { ...DEFAULT_ADMIN_UI_STYLE };
 }
 
-export function cacheAdminUiStyle(style:AdminUiStyle):void {
-  try {localStorage.setItem(ADMIN_UI_STYLE_KEY,JSON.stringify(style));} catch {/* unavailable */}
+/** Legacy-only preferences are retained for rollback but are not editable in Paper Island. */
+export const isRetiredAdminUiField=(key:string)=>['layoutMode','cozyPalette','cozyNavStyle','islandPosition'].includes(key);
+export function cacheAdminUiStyle(style:AdminUiStyle,rawConfirmed?:unknown):void {
+  try {
+    let previous:Record<string,unknown>={};
+    try {const raw=JSON.parse(localStorage.getItem(ADMIN_UI_STYLE_KEY)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))previous=raw;}catch{/* invalid cache */}
+    const raw=rawConfirmed&&typeof rawConfirmed==='object'&&!Array.isArray(rawConfirmed)?rawConfirmed as Record<string,unknown>:{};
+    const cached:Record<string,unknown>={...previous,...style,...raw};
+    for(const key of Object.keys(previous))if(isRetiredAdminUiField(key))cached[key]=previous[key];
+    // Root renders normalized Paper Island only; existing local retired keys are
+    // rollback data and must win even if a newer server snapshot has other values.
+    localStorage.setItem(ADMIN_UI_STYLE_KEY,JSON.stringify(cached));
+  }catch{/* unavailable */}
 }
 let styleApplicationEpoch=0;
 
@@ -193,11 +204,9 @@ export function applyAdminUiStyle(
   };
   root.style.setProperty('--admin-content-max-width', widthMap[style.contentMaxWidth]);
 
-  // keep the existing control token bridge, but select the independent shell separately
-  root.dataset.adminMode = 'cozy';
-  root.dataset.adminStyle = style.layoutMode;
+  // Single active runtime marker; old saved layout fields remain read-compatible.
+  root.dataset.adminStyle = 'paper-island';
   root.dataset.cozyPalette = style.cozyPalette;
-  root.dataset.cozyNav = style.cozyNavStyle;
   root.dataset.adminBgMode = style.bgMode;
   root.dataset.adminBgDrift = style.bgDrift ? 'on' : 'off';
   root.dataset.adminDensity = style.density;
@@ -241,7 +250,8 @@ export async function initAdminUiStyle(): Promise<AdminUiStyle> {
       if (!hasLocalHue && typeof normalized.defaultHue === 'number') {
         setHue(normalized.defaultHue);
       }
-      return applyAdminUiStyle(normalized, { persistLocal: true });
+      cacheAdminUiStyle(normalized,serverAdminUi);
+      return applyAdminUiStyle(normalized, { persistLocal: false });
     }
   } catch {
     // 网络异常时保持本地缓存
@@ -269,7 +279,9 @@ export async function fetchAdminUiStyleFromServer(): Promise<AdminUiStyle> {
   }
   const res = await axios.get('/api/v1/site-config/appearance', authConfig());
   const rawSettings = res.data?.settings ?? res.data?.appearance_settings ?? {};
-  return normalizeAdminUiStyle(rawSettings?.adminUi);
+  const normalized=normalizeAdminUiStyle(rawSettings?.adminUi);
+  cacheAdminUiStyle(normalized,rawSettings?.adminUi);
+  return normalized;
 }
 
 /** Save only explicitly confirmed fields. Serialize requests within this tab. */
@@ -280,12 +292,12 @@ export async function saveAdminUiStyleToServer(
   const task=(async()=>{
     if(previous)try{await previous}catch{/* retry only this new request */}
     const normalized=normalizeAdminUiStyle({...getCachedAdminUiStyle(),...patch});
-    const selected=Object.fromEntries(Object.keys(patch).filter(key=>Object.hasOwn(DEFAULT_ADMIN_UI_STYLE,key)).map(key=>[key,normalized[key as keyof AdminUiStyle]]));
+    const selected=Object.fromEntries(Object.keys(patch).filter(key=>Object.hasOwn(DEFAULT_ADMIN_UI_STYLE,key)&&!isRetiredAdminUiField(key)).map(key=>[key,normalized[key as keyof AdminUiStyle]]));
     if(!Object.keys(selected).length)return getCachedAdminUiStyle();
     const result=await axios.put('/api/v1/site-config/admin-ui',{patch:selected},authConfig());
     if(!result.data?.adminUi || typeof result.data.adminUi!=='object')throw Error('未确认后台样式保存结果');
     const saved=normalizeAdminUiStyle(result.data.adminUi);
-    cacheAdminUiStyle(saved);
+    cacheAdminUiStyle(saved,result.data.adminUi);
     if(options?.apply!==false)applyAdminUiStyle(saved,{persistLocal:false});
     return saved;
   })();

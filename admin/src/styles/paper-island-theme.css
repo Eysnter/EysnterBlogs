@@ -1,13 +1,132 @@
-/* Paper Island — independent administrative presentation; no visitor theme geometry. */
-:root[data-admin-style="paper-island"]{
- --paper-page:#f5f1e6;--paper-surface:#fffdf6;--paper-ink:#363c32;--paper-muted:#6c7464;--paper-line:#d9d5bd;--paper-accent:#496e52;--paper-accent-soft:#dcebcf;--paper-warm:#f8dfaf;--paper-shadow:#bfb9a250;
- --cozy-desk:var(--paper-page);--cozy-paper:var(--paper-surface);--cozy-paper-solid:var(--paper-surface);--cozy-paper-alt:#f0eee2;--cozy-surface-muted:#eeeddf;--cozy-ink:var(--paper-ink);--cozy-ink-muted:var(--paper-muted);--cozy-ink-soft:#777d6c;--cozy-border:var(--paper-line);--cozy-border-strong:#b9bea7;--cozy-shadow:var(--paper-shadow);--cozy-shadow-lg:#93876b35;--cozy-accent:var(--paper-accent);--cozy-accent-2:#9ca56c;--cozy-accent-deep:var(--paper-accent);--cozy-accent-soft:var(--paper-accent-soft);--cozy-track:#e3e7d5;
- --bg-page:var(--paper-page);--bg-card:var(--paper-surface);--bg-modal-glass:var(--paper-surface);--text-primary:var(--paper-ink);--text-secondary:var(--paper-muted);--border:var(--paper-line);--primary-500:var(--paper-accent);--primary-600:var(--paper-accent);--ring:var(--paper-accent-soft)
+/* Sole Paper Island token source. --cozy-* names are stable component API aliases, not a second theme. */
+:root[data-admin-style="paper-island"] {
+  --cozy-desk: var(--paper-page);
+  --cozy-paper: var(--paper-surface);
+  --cozy-paper-solid: var(--paper-surface);
+  --cozy-paper-alt: #f0eee2;
+  --cozy-surface-muted: #eeeddf;
+  --cozy-topbar-bg: rgba(255, 255, 255, 0.76);
+  --cozy-blob-1: #f8bbd9;
+  --cozy-blob-2: #dcccf7;
+  --cozy-blob-3: #d8eeff;
+  --cozy-ink: var(--paper-ink);
+  --cozy-ink-muted: var(--paper-muted);
+  --cozy-ink-soft: #777d6c;
+  --cozy-border: var(--paper-line);
+  --cozy-border-strong: #b9bea7;
+  --cozy-shadow: var(--paper-shadow);
+  --cozy-shadow-lg: #93876b35;
+  --cozy-accent: var(--paper-accent);
+  --cozy-accent-2: #9ca56c;
+  --cozy-accent-deep: var(--paper-accent);
+  --cozy-accent-soft: var(--paper-accent-soft);
+  --cozy-cursor-color: #e57fa6;
+  --cozy-cursor-halo: rgba(244, 175, 200, 0.2);
+  --cozy-sky-bg: #e1f1ff;
+  --cozy-sky-fg: #3b7bb5;
+  --cozy-mint-bg: #dcf4e4;
+  --cozy-mint-fg: #3a7c4f;
+  --cozy-peach-bg: #ffe3cf;
+  --cozy-peach-fg: #b56c38;
+  --cozy-lav-bg: #ebe1fb;
+  --cozy-lav-fg: #6e50a5;
+  --cozy-track: #e3e7d5;
+  --cozy-switch-off: rgba(138, 132, 148, 0.26);
+  --bg-page: var(--paper-page);
+  --bg-page-start: var(--cozy-desk);
+  --bg-page-end: var(--cozy-desk);
+  --bg-card: var(--paper-surface);
+  --bg-card-raised: var(--cozy-paper);
+  --bg-card-glass: var(--cozy-paper);
+  --bg-inset: var(--cozy-paper);
+  --bg-modal-glass: var(--paper-surface);
+  --bento-bg: var(--cozy-paper);
+  --glass-bg: var(--cozy-paper);
+  --bg-hover: var(--cozy-surface-muted);
+  --bg-active: var(--cozy-accent-soft);
+  --bg-tag: var(--cozy-accent-soft);
+  --bg-code: var(--cozy-paper-alt);
+  --text-primary: var(--paper-ink);
+  --text-secondary: var(--paper-muted);
+  --text-tertiary: var(--cozy-ink-soft);
+  --border: var(--paper-line);
+  --hairline: var(--cozy-border);
+  --glass-border: var(--cozy-border);
+  --border-inset: var(--cozy-border);
+  --bento-border: var(--cozy-border);
+  --primary-50: var(--cozy-accent-soft);
+  --primary-100: var(--cozy-accent-soft);
+  --primary-400: var(--cozy-accent);
+  --primary-500: var(--paper-accent);
+  --primary-600: var(--paper-accent);
+  --primary-700: var(--cozy-accent-deep);
+  --secondary: var(--cozy-accent-2);
+  --gradient-primary: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  --gradient-primary-br: linear-gradient(135deg, var(--cozy-accent), var(--cozy-accent-2));
+  --ring: var(--paper-accent-soft);
+  --shadow-sm: 0 3px 10px var(--cozy-shadow);
+  --shadow-md: 0 8px 26px var(--cozy-shadow);
+  --shadow-lg: 0 14px 36px var(--cozy-shadow-lg);
+  --shadow-xl: 0 18px 42px var(--cozy-shadow-lg);
+  --paper-page: #f5f1e6;
+  --paper-surface: #fffdf6;
+  --paper-ink: #363c32;
+  --paper-muted: #6c7464;
+  --paper-line: #d9d5bd;
+  --paper-accent: #496e52;
+  --paper-accent-soft: #dcebcf;
+  --paper-warm: #f8dfaf;
+  --paper-shadow: #bfb9a250;
 }
-:root[data-admin-style="paper-island"][data-theme="dark"]{
- --paper-page:#262e26;--paper-surface:#30392e;--paper-ink:#edf0dc;--paper-muted:#b7c2a9;--paper-line:#525b49;--paper-accent:#b5d293;--paper-accent-soft:#465b40;--paper-warm:#62553c;--paper-shadow:#10171075;
- --cozy-paper-alt:#374134;--cozy-surface-muted:#3b4737;--cozy-ink-soft:#aab39c;--cozy-border-strong:#68755b;--cozy-accent-2:#a6ae77;--cozy-track:#4b5947;--cozy-shadow-lg:#0004
+
+/* Preserve existing saved decorative colors for inactive legacy palette fields. */
+[data-admin-style='paper-island'][data-cozy-palette='latte'] {
+  --cozy-topbar-bg: rgba(255, 253, 249, 0.82);
+  --cozy-blob-1: #f4d3b6;
+  --cozy-blob-2: #e9d9c8;
+  --cozy-blob-3: #d9ebd9;
+  --cozy-cursor-color: #cc8055;
+  --cozy-cursor-halo: rgba(204, 128, 85, 0.18);
 }
+
+[data-admin-style='paper-island'][data-cozy-palette='mint'] {
+  --cozy-topbar-bg: rgba(255, 255, 255, 0.8);
+  --cozy-blob-1: #bfe4cb;
+  --cozy-blob-2: #d8eeff;
+  --cozy-blob-3: #f7e9b8;
+  --cozy-cursor-color: #52a475;
+  --cozy-cursor-halo: rgba(82, 164, 117, 0.18);
+}
+
+:root[data-admin-style="paper-island"][data-theme="dark"] {
+  --cozy-paper-alt: #374134;
+  --cozy-surface-muted: #3b4737;
+  --cozy-topbar-bg: rgba(26, 25, 30, 0.82);
+  --cozy-ink-soft: #aab39c;
+  --cozy-border-strong: #68755b;
+  --cozy-shadow-lg: #0004;
+  --cozy-sky-bg: rgba(59, 123, 181, 0.22);
+  --cozy-sky-fg: #8bbbe5;
+  --cozy-mint-bg: rgba(58, 124, 79, 0.24);
+  --cozy-mint-fg: #8acf9c;
+  --cozy-peach-bg: rgba(181, 108, 56, 0.24);
+  --cozy-peach-fg: #f2aa77;
+  --cozy-lav-bg: rgba(110, 80, 165, 0.26);
+  --cozy-lav-fg: #c1a8f0;
+  --cozy-track: #4b5947;
+  --cozy-switch-off: rgba(255, 255, 255, 0.18);
+  --paper-page: #262e26;
+  --paper-surface: #30392e;
+  --paper-ink: #edf0dc;
+  --paper-muted: #b7c2a9;
+  --paper-line: #525b49;
+  --paper-accent: #b5d293;
+  --paper-accent-soft: #465b40;
+  --paper-warm: #62553c;
+  --paper-shadow: #10171075;
+  --cozy-accent-2: #a6ae77;
+}
+
 html[data-admin-bg-mode="default"] .cozy-blob,html[data-admin-bg-mode="default"] .cozy-grain{display:none}
 html[data-admin-bg-mode="default"] .login-orb,html[data-admin-bg-mode="default"] .login-waves{display:none}
 html[data-admin-style="paper-island"] .wc-page-header{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:7px 0 13px;border-radius:0;border-bottom:1px dashed var(--paper-line)}
@@ -47,8 +166,17 @@ html[data-admin-style="paper-island"] .cozy-quick-tile{border:1px dashed var(--p
 
 
 html[data-admin-style="paper-island"]:not([data-admin-bg-mode="default"]) :is(.wc-card,.bento-card,.settings-card,.card){background:color-mix(in srgb,var(--paper-surface) calc(var(--admin-card-alpha,.84)*100%),transparent)!important;backdrop-filter:blur(var(--admin-card-blur,0px))!important}
-html[data-admin-style="paper-island"] .admin-style-slider-row input[type=range]{appearance:none;-webkit-appearance:none;height:8px;border:1px solid var(--paper-line);border-radius:8px;background:var(--paper-accent-soft);box-shadow:inset 0 1px 1px var(--paper-shadow)}
-html[data-admin-style="paper-island"] .admin-style-slider-row input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;border:2px solid var(--paper-accent);border-radius:6px;background:var(--paper-surface);box-shadow:0 2px 0 var(--paper-shadow)}
-html[data-admin-style="paper-island"] .admin-style-slider-row input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--paper-accent);border-radius:6px;background:var(--paper-surface);box-shadow:0 2px 0 var(--paper-shadow)}
+html[data-admin-style="paper-island"] .admin-style-slider-row input[type=range]{--slider-track-size:8px;--slider-thumb-size:18px;--slider-thumb-radius:6px;--slider-thumb-fill:var(--paper-surface);--slider-thumb-border:2px solid var(--paper-accent);--slider-track-fill:var(--paper-accent-soft);--slider-thumb-shadow:0 1px 0 var(--paper-shadow)}
 html[data-admin-style="paper-island"] .cozy-cursor-ring{border-color:var(--paper-accent)}
 html[data-admin-style="paper-island"] .cozy-cursor-dot{background:var(--paper-accent)}
+
+/* Shared form and page-header guardrails: keep native layout and dropdown affordance. */
+html[data-admin-style="paper-island"] .wc-page-heading{margin-inline:0;padding-inline:0;max-width:100%}
+html[data-admin-style="paper-island"] .wc-select{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23828e7b%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right .75rem center!important;padding-right:2.25rem!important}
+
+/* Appearance controls are reused by comments/AI and other settings routes, including default-type inputs. */
+html[data-admin-style="paper-island"] :is(.appearance-input,.appearance-select,.appearance-textarea){background-color:var(--paper-surface);border-color:var(--paper-line);color:var(--paper-ink)}
+html[data-admin-style="paper-island"] :is(.appearance-input,.appearance-select,.appearance-textarea):focus{background-color:var(--paper-surface);border-color:var(--paper-accent);color:var(--paper-ink);box-shadow:0 0 0 3px var(--ring)}
+html[data-admin-style="paper-island"] :is(.appearance-input,.appearance-textarea)::placeholder{color:var(--paper-muted)}
+
+html[data-admin-style="paper-island"] :is(.wc-tab-active,.wc-tab-active:hover){background:var(--paper-accent);color:var(--paper-surface);box-shadow:0 2px 0 var(--paper-shadow)}

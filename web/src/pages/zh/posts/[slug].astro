@@ -1,5 +1,6 @@
 ---
 import {legacyPost} from "../../../utils/legacy-post";
 export const prerender=false;
-return legacyPost(Astro.params.slug || "");
+const legacy = await legacyPost(Astro.params.slug || "");
+return legacy.status === 404 ? Astro.rewrite("/404/") : legacy;
 ---

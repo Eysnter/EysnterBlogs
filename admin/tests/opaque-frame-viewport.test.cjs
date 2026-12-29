@@ -20,3 +20,9 @@ test('production broker uses exact secure pair at every viewport while retaining
  assert.equal(c.trustedWorkbenchOrigin(prod,true,1,1600,false),'https://blog.eysnter.cn');
  for(const [loc,supported,dpr,width,coarse] of [[prod,false,3,390,true],[{...prod,hostname:'admin.eysnter.cn.evil.example',origin:'https://admin.eysnter.cn.evil.example'},true,3,390,true],[{...prod,protocol:'http:',origin:'http://admin.eysnter.cn'},true,3,390,true],[{...prod,port:'8443',origin:'https://admin.eysnter.cn:8443'},true,3,390,true],[{...prod,hostname:'blog.eysnter.cn',origin:'https://blog.eysnter.cn'},true,3,390,true]])assert.equal(c.trustedWorkbenchOrigin(loc,supported,dpr,width,coarse),null);
 });
+test('article preview can opt into the trusted broker to avoid opaque loopback CSS blocking',()=>{
+ assert.equal(c.trustedWorkbenchOrigin(local,true,1,1600,false,true),'http://127.0.0.1:13471');
+ assert.equal(c.trustedWorkbenchOrigin(local,false,1,1600,false,true),null);
+ assert.equal(c.trustedWorkbenchOrigin({...local,hostname:'evil.example',origin:'http://evil.example:15173'},true,1,1600,false,true),null);
+ assert.equal(c.trustedWorkbenchOrigin({...local,port:'13471',origin:'http://127.0.0.1:13471'},true,1,1600,false,true),null);
+});

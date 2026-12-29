@@ -77,7 +77,7 @@ export interface ShironesOptions {
 	fonts?: ShironesFontOptions;
 
 	/**
-	 * Generate the Pagefind search index after `astro build`.
+	 * Deprecated compatibility flag; dynamic article search no longer emits a Pagefind index.
 	 * @default true
 	 */
 	pagefind?: boolean;

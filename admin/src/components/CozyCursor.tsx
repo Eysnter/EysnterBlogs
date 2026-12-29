@@ -38,7 +38,7 @@ export default function CozyCursor() {
 
     const allowed = () =>
       pointer.matches && !document.hidden &&
-      root.dataset.adminMode === 'cozy' &&
+      root.dataset.adminStyle === 'paper-island' &&
       !root.hasAttribute('data-admin-cursor-mode') &&
       !root.hasAttribute('data-chunyun-active');
 
@@ -114,7 +114,7 @@ export default function CozyCursor() {
 
     // A theme/cursor change can happen without pointer motion; remove the overlay immediately.
     const observer = new MutationObserver(() => { if (!allowed()) hide(); });
-    observer.observe(root, { attributes: true, attributeFilter: ['data-admin-mode', 'data-admin-cursor-mode', 'data-chunyun-active'] });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-admin-style', 'data-admin-cursor-mode', 'data-chunyun-active'] });
     const events = new AbortController();
     const passive = { capture: true, passive: true, signal: events.signal };
     document.addEventListener('pointerover', onMove, passive);

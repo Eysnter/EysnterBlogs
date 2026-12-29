@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import type {RadioTrack} from "./ChatRadioPanel";
+import {MiniRadioBar} from "./ChatMiniRadio";
 type Call=(path?:string,init?:RequestInit)=>Promise<any>;
 export type LyricLine={at_ms:number;text:string};
 export type RadioPlaylist={id:string;name:string;track_ids:number[]};
@@ -23,10 +24,15 @@ function useLyrics(call:Call,track:RadioTrack|null|undefined){
 export function RadioLyric({call,track,position}:{call:Call;track:RadioTrack|null|undefined;position:number}){
  const lines=useLyrics(call,track);
  if(!track)return null;
- const line=lines.findLast(x=>x.at_ms<=position);
- return <div className="chat-radio-lyrics" aria-label="当前歌词"><span>{line?.text??(lines.length?"歌词即将开始":"暂无授权歌词")}</span></div>
+ const active=lines.findLastIndex(x=>x.at_ms<=position),start=Math.max(0,active-2),end=Math.min(lines.length,Math.max(3,active+3));
+ return <div className="chat-radio-lyrics" aria-label="当前歌词">
+   {!lines.length?<span className="chat-radio-lyric-empty">暂无授权歌词，静静听一会儿吧。</span>:<>
+   {active<0&&<p className="chat-radio-lyric-current">歌词即将开始</p>}
+   {lines.slice(start,end).map((line,i)=><p key={start+i} className={start+i===active?"chat-radio-lyric-current":"chat-radio-lyric-near"} aria-current={start+i===active?"true":undefined}>{line.text}</p>)}
+   </>}
+ </div>
 }
-export function PrivateRadio({call,track,onNext,rotation,enabled,selectionKey}:{call:Call;track:RadioTrack|null;onNext:()=>void;rotation:string;enabled:boolean;selectionKey:number}){
+export function PrivateRadio({call,track,onNext,rotation,enabled,selectionKey,miniHost,miniVisible=false,onOpenRadio=()=>{},canNext=true}:{call:Call;track:RadioTrack|null;onNext:()=>void;rotation:string;enabled:boolean;selectionKey:number;miniHost?:HTMLElement|null;miniVisible?:boolean;onOpenRadio?:()=>void;canNext?:boolean}){
  const [playing,setPlaying]=useState(false),[position,setPosition]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(.65),[message,setMessage]=useState("");
  const audio=useRef<HTMLAudioElement>(null),wanted=useRef(false),source=safeRadioSource(track?.audio_url);
  // Selecting a track never initiates outside requests. Playback begins only
@@ -45,6 +51,7 @@ export function PrivateRadio({call,track,onNext,rotation,enabled,selectionKey}:{
    void el.play().catch((err:DOMException)=>{if(err.name!=="AbortError")setMessage("本机无法播放这首曲目，请重试。")});
  }
  return <div className="chat-radio-private">
+   <MiniRadioBar host={miniHost} visible={miniVisible} mode="private" title={track?.title||"私人聆听"} artist={track?.artist} status={!enabled?"播放授权暂不可用":!track?"打开曲库选择曲目":undefined} position={position} duration={duration} playing={playing} canPlay={!!source&&enabled} onToggle={toggle} onOpen={onOpenRadio} onNext={onNext} canNext={enabled&&canNext} error={message}/>
    <div className="chat-radio-now"><div className="chat-radio-disc">♫</div><div className="chat-radio-now-text"><strong>{track?.title||"选择私人聆听曲目"}</strong><small>{track?.artist||"仅自己可听，不影响房间电台"}</small></div></div>
    <RadioLyric call={call} track={track} position={position}/>
    <input className="chat-radio-private-seek" type="range" aria-label="私人播放进度" min={0} max={duration||1} step={100} value={Math.min(position,duration||1)} disabled={!audio.current?.readyState||!track} onChange={e=>{if(audio.current){audio.current.currentTime=Number(e.target.value)/1000;setPosition(Number(e.target.value))}}}/>

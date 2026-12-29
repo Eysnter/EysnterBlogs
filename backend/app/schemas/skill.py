@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from app.models.skill import SkillCategory, SkillLevel
 
 
 class SkillCategoryBase(BaseModel):
@@ -56,6 +57,13 @@ class SkillCreate(SkillBase):
     """创建技能请求模型"""
 
 
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, value: str) -> str:
+        if value not in {entry.value for entry in SkillCategory}:
+            raise ValueError("请选择有效的技能类别")
+        return value
+
 class SkillUpdate(BaseModel):
     """更新技能请求模型"""
 
@@ -64,6 +72,19 @@ class SkillUpdate(BaseModel):
     description: Optional[str] = Field(None, description="技能描述")
     current_level: Optional[str] = Field(None, description="当前等级")
 
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, value: Optional[str]) -> str:
+        if value not in {entry.value for entry in SkillCategory}:
+            raise ValueError("请选择有效的技能类别")
+        return value
+
+    @field_validator("current_level")
+    @classmethod
+    def validate_level(cls, value: Optional[str]) -> str:
+        if value not in {entry.value for entry in SkillLevel}:
+            raise ValueError("请选择有效的技能等级")
+        return value
 
 class Skill(SkillBase):
     """技能响应模型"""

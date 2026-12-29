@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Sun, Moon, type LucideIcon } from 'lucide-react';
 import { ADMIN_NAV_GROUPS } from '../config/adminNavigation';
@@ -31,10 +31,13 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId() + '-commands';
 
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const timer = setTimeout(() => inputRef.current?.focus(), 50);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); if(previous?.isConnected)previous.focus({preventScroll:true});else document.querySelector<HTMLElement>('.paper-search')?.focus({preventScroll:true}); };
   }, []);
 
   const runAndClose = (fn: () => void) => {
@@ -90,7 +93,10 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
         (cmd.keywords || '').toLowerCase().includes(query.toLowerCase()))
   );
 
+  useEffect(() => {listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});},[selectedIndex,query]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if(e.nativeEvent.isComposing)return;
+    if(e.key==='Tab'){e.preventDefault();inputRef.current?.focus();return;}
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev + 1) % (filtered.length || 1));
@@ -103,7 +109,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
         filtered[selectedIndex].action();
       }
     } else if (e.key === 'Escape') {
-      onClose();
+      e.preventDefault();e.stopPropagation();onClose();
     }
   };
 
@@ -111,7 +117,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
   return (
     <div className="cmd-palette-backdrop" onClick={onClose}>
       <div
-        className="cmd-palette-dialog"
+        className="cmd-palette-dialog" role="dialog" aria-modal="true" aria-label="全局功能搜索"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -120,7 +126,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
           <input
             ref={inputRef}
             type="text"
-            className="cmd-palette-input"
+            className="cmd-palette-input" role="combobox" aria-label="搜索后台功能" aria-autocomplete="list" aria-expanded="true" aria-controls={listId} aria-activedescendant={filtered[selectedIndex]?listId+"-option-"+selectedIndex:undefined}
             placeholder="搜索页面或输入命令..."
             value={query}
             onChange={(e) => {
@@ -131,7 +137,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
           <span className="cmd-palette-shortcut-badge">ESC 关闭</span>
         </div>
 
-        <div className="cmd-palette-list">
+        <div ref={listRef} id={listId} role="listbox" aria-label="搜索结果" className="cmd-palette-list">
           {filtered.length === 0 ? (
             <div className="wc-empty" style={{ padding: '2rem 1rem' }}>
               未找到匹配的命令或页面
@@ -143,7 +149,7 @@ function OpenPalette({ onClose, isSuperuser }: CommandPaletteProps) {
               return (
                 <div
                   key={item.id}
-                  className={`cmd-palette-item ${isSelected ? 'selected' : ''}`}
+                  className={`cmd-palette-item ${isSelected ? 'selected' : ''}`} role="option" id={listId+"-option-"+idx} aria-selected={isSelected}
                   onClick={item.action}
                   onMouseEnter={() => setSelectedIndex(idx)}
                 >

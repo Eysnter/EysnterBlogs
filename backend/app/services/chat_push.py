@@ -83,8 +83,8 @@ def deliver(row,payload,config):
 def send_to_room(db,room_id,message_id,online_ids,config,sender=deliver):
     room=db.get(ChatRoom,room_id);message=db.get(ChatMessage,message_id)
     if not room or not room.is_public or not message or message.room_id!=room_id or message.retracted_at:return 0
-    from app.services.chat_extensions import mention_ids
-    mentioned=set(mention_ids(db,message.id))
+    from app.services.chat_notifications import addressed_ids
+    mentioned=set(addressed_ids(db,message))
     rows=db.query(ChatPushSubscription).filter_by(room_id=room_id).limit(50).all();sent=0
     for row in rows:
         identity=db.get(ChatIdentity,row.identity_id)

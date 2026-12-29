@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { IslandHomeCardChoices } from './IslandHomeCardChoices';
+import { IslandColorIntensityChoices } from './IslandColorIntensityChoices';
 import {
   DEFAULT_ISLAND_SETTINGS, restoreIslandDecorDefaults,
   type IslandAccentId,
@@ -64,6 +65,7 @@ export function StudioIslandInspector({
         </div>
       </div>
 
+      <IslandColorIntensityChoices value={cur.colorIntensity} onChange={colorIntensity=>patch({colorIntensity})}/>
       <label className="ws-field">页面变色样式
         <select value={cur.colorStyle} onChange={e=>patch({colorStyle:e.target.value as IslandColorStyle})}>{([["native","原生暖纸"],["tonalSpot","柔和协调"],["vibrant","鲜艳活力"],["content","内容忠实"],["expressive","表现力撞色"],["rainbow","彩虹多彩"],["fruitSalad","果味双拼"],["monochrome","极简黑白"],["neutral","克制中性"],["fidelity","高保真主色"]] as const).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
       </label>

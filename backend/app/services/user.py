@@ -4,7 +4,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import BadRequestException, NotFoundException, ResourceConflictException
+from app.core.exceptions import BadRequestException, NotFoundException, ResourceConflictException, ForbiddenException
 from app.core.security import get_password_hash
 from app.models.about_page import AboutPage
 from app.models.album import Album
@@ -19,6 +19,12 @@ from app.schemas.user import UserCreate, UserUpdate
 from app.services.auth import AuthService
 from app.services.account_security import validate_username, validate_new_password
 
+
+def _lock_active_owner_ids(db: Session) -> set[int]:
+    # Serialize destructive owner-state changes in stable ID order before locking
+    # the target. Concurrent requests cannot deactivate/delete the last owner.
+    rows=db.query(User.id).filter(User.is_active.is_(True),User.is_superuser.is_(True)).order_by(User.id).with_for_update().all()
+    return {row.id for row in rows}
 
 class UserService:
     """用户服务"""
@@ -71,13 +77,19 @@ class UserService:
         return db_user
 
     @staticmethod
-    def update_user(db: Session, user_id: int, user_update: UserUpdate) -> User:
+    def update_user(db: Session, user_id: int, user_update: UserUpdate, actor_id: Optional[int] = None) -> User:
         """更新用户"""
+        owner_ids=_lock_active_owner_ids(db) if "is_active" in user_update.model_fields_set else set()
         db_user = db.query(User).filter(User.id == user_id).populate_existing().with_for_update().first()
         if not db_user:
             raise NotFoundException(f"用户 {user_id} 不存在")
 
         update_data = user_update.model_dump(exclude_unset=True)
+        owner_state_change="is_active" in update_data and db_user.is_superuser and update_data["is_active"]!=db_user.is_active
+        if owner_state_change and user_id in owner_ids and len(owner_ids)<=1 and update_data["is_active"] is not True:
+            raise ForbiddenException("不能停用最后一个有效站主")
+        if owner_state_change and actor_id is not None and actor_id not in owner_ids:
+            raise ForbiddenException("只有当前有效站主可更改管理账号状态")
         revoke_sessions = False
 
         # 如果更新密码，需要哈希处理
@@ -104,6 +116,9 @@ class UserService:
 
         if "is_active" in update_data and update_data["is_active"] != db_user.is_active:
             revoke_sessions = True
+        if owner_state_change and actor_id is not None:
+            from app.models.island_passport_rbac import IslandPassportAudit
+            db.add(IslandPassportAudit(actor_admin_id=actor_id,target_type="admin_user",target_id=user_id,before={"active":bool(db_user.is_active)},after={"active":update_data["is_active"] is True},reason="管理账号状态更改"))
         for field, value in update_data.items():
             setattr(db_user, field, value)
 
@@ -132,7 +147,14 @@ class UserService:
         if user_id == transfer_to:
             raise BadRequestException("不能删除当前登录的用户")
 
-        db_user = UserService.get_user(db, user_id)
+        owner_ids=_lock_active_owner_ids(db)
+        if transfer_to not in owner_ids:
+            raise ForbiddenException("只有当前有效站主可删除管理账号")
+        db_user=db.query(User).filter(User.id==user_id).populate_existing().with_for_update().first()
+        if not db_user:
+            raise NotFoundException("用户不存在")
+        if user_id in owner_ids and len(owner_ids)<=1:
+            raise ForbiddenException("不能删除最后一个有效站主")
 
         # 接收者必须存在
         if not db.query(User).filter(User.id == transfer_to).first():
@@ -157,6 +179,9 @@ class UserService:
                 .values(user_id=transfer_to)
             )
 
+        if db_user.is_superuser:
+            from app.models.island_passport_rbac import IslandPassportAudit
+            db.add(IslandPassportAudit(actor_admin_id=transfer_to,target_type="admin_user",target_id=user_id,before={"active":bool(db_user.is_active)},after={"deleted":True},reason="管理账号删除"))
         db.delete(db_user)
         db.commit()
         return True

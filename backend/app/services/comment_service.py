@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import time
 from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
+from sqlalchemy import inspect, text
+from fastapi import HTTPException
 
 from app.models.site_comment import SiteComment
 from app.models.site_config import SiteConfig
@@ -24,6 +27,46 @@ MOOD_META: dict[str, dict[str, str]] = {
 _QQ_RE = re.compile(r"^([1-9]\d{4,10})@qq\.com$", re.IGNORECASE)
 _RATE_BUCKETS: dict[str, list[float]] = {}
 _LIKE_DEDUPE: set[str] = set()
+
+
+def ensure_comment_identity_schema(conn) -> None:
+    """Add only the nullable member reference; preserve existing anonymous comments."""
+    if not inspect(conn).has_table("site_comments"):
+        SiteComment.__table__.create(conn,checkfirst=True)
+        return
+    if "chat_identity_id" not in {c["name"] for c in inspect(conn).get_columns("site_comments")}:
+        conn.execute(text("ALTER TABLE site_comments ADD COLUMN chat_identity_id INTEGER NULL"))
+
+
+def verified_comment_member(db: Session, request, required: bool = False):
+    """Bearer credentials are independent of admin JWTs and guest chat sessions."""
+    authorization=request.headers.get("authorization")
+    required=required or os.environ.get("WALINE_PASSPORT_REQUIRED","").lower()=="true"
+    if not authorization and not required:
+        return None
+    from app.services.chat_service import authenticate_identity, allowed_origins, ChatError
+    origin=request.headers.get("origin")
+    if (origin and origin.rstrip("/") not in allowed_origins()) or request.headers.get("sec-fetch-site")=="cross-site":
+        raise HTTPException(status_code=403,detail="评论账号请求来源不受信任")
+    scheme,_,token=(authorization or "").partition(" ")
+    if scheme.lower()!="bearer" or not re.fullmatch(r"eychat_[A-Za-z0-9_-]{43}",token):
+        raise HTTPException(status_code=401,detail="正式账号会话无效，请重新登录")
+    try:
+        member=authenticate_identity(db,token)
+    except ChatError as exc:
+        raise HTTPException(status_code=401,detail="正式账号会话无效，请重新登录") from exc
+    from app.services.chat_guest import verified
+    from app.services.chat_service import active_restrictions
+    allowed=member.role=="member" or (member.role=="guest" and verified(db,member.id))
+    if not allowed or member.source!="local" or member.admin_user_id is not None or any(x.kind=="ban" for x in active_restrictions(db,member)):
+        raise HTTPException(status_code=401,detail="请使用本站正式账号登录")
+    return member
+
+
+def comment_member_public(member):
+    from app.services.chat_service import serialize_identity
+    verified=serialize_identity(member)
+    return {"nickname":verified["nickname"],"avatar_url":verified.get("avatar_url") or ""}
 
 
 def read_comment_settings(db: Session) -> dict[str, Any]:
@@ -154,6 +197,7 @@ def serialize_public_comment(row: SiteComment, replies: list[dict] | None = None
         "mood_label": mood["label"],
         "mood_emoji": mood["emoji"],
         "is_owner": bool(row.is_owner),
+        "is_member": row.chat_identity_id is not None and not bool(row.is_owner),
         "is_pinned": bool(row.is_pinned),
         "likes": int(row.likes or 0),
         "ua_label": row.ua_label or "",
@@ -197,3 +241,4 @@ def seed_initial_comments(db: Session) -> None:
     )
     db.add(welcome)
     db.commit()
+

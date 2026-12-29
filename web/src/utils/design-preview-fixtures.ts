@@ -67,9 +67,14 @@ export function demoMusic() {
 export function demoMoments() {
  return ["整理新的学习笔记。","设计配色与排版的小实验。","今天记录一个小目标。","把一件小事做得更好。"].map((text,i)=>({id:"design-moment-"+i,published:"2026-01-"+String(20-i).padStart(2,"0")+"T09:00:00Z",html:"<p>示例 · "+text+"</p>",pinned:i===0,location:"",mood:"",filterTags:[],tags:[],images:[],encrypted:false as const,passwordHint:"" as const,payload:null}));
 }
-export function demoSkills() {
- return [{id:1,name:"TypeScript",category:"前端开发",description:"示例 · 记录类型与组件学习",level:"advanced",learning_days:180,project_ids:[1],icon:"simple-icons:typescript"},{id:2,name:"CSS",category:"前端开发",description:"示例 · 页面布局练习",level:"intermediate",learning_days:120,project_ids:[1],icon:"simple-icons:css"},{id:3,name:"Git",category:"开发工具",description:"示例 · 版本管理",level:"beginner",learning_days:30,project_ids:[2],icon:"simple-icons:git"}];
-}
+export function demoSkills(){return [
+ {id:1,name:"TypeScript",category:"前端开发",description:"示例 · 类型系统练习",level:"advanced",learning_days:180,project_ids:[1],updated_at:"2026-01-20"},
+ {id:2,name:"CSS",category:"前端开发",description:"示例 · 页面布局练习",level:"intermediate",learning_days:120,project_ids:[1],updated_at:"2026-01-18"},
+ {id:3,name:"Git",category:"开发工具",description:"示例 · 版本管理",level:"beginner",learning_days:30,project_ids:[2],updated_at:"2026-01-10"},
+ {id:4,name:"Java",category:"后端开发",description:"示例 · 后端练习",level:"junior",learning_days:90,project_ids:[],updated_at:"2026-01-09"},
+ {id:5,name:"MySQL",category:"数据库",description:"示例 · 数据库练习",level:"junior",learning_days:60,project_ids:[],updated_at:"2026-01-12"},
+ {id:6,name:"Figma",category:"其他技能",description:"示例 · 设计练习",level:"beginner",learning_days:10,project_ids:[],updated_at:"2026-01-08"}
+ ];}
 export function demoDashboard() {
  const now = Date.UTC(2026, 0, 20, 12, 0, 0);
  const content_activity = Array.from({ length: 48 }, (_, i) => {
@@ -78,3 +83,11 @@ export function demoDashboard() {
  }).sort((a, b) => b.localeCompare(a));
  return {uptime_days:365,uptime_hours:4,album_count:3,photo_count:24,diary_count:4,article_count:10,total_words:32600,content_activity};
 }
+
+/** Synthetic only: for isolated page-component preview, never public records. */
+export function demoAnime(): import("../data/anime").AnimeItem[]{return [
+ {id:-1,title:"示例 · 海岛旅人",cover:DESIGN_COVER,status:"watching",category:"anime",genres:["示例","治愈"],rating:8.5,year:"",progress:{watched:3,total:12},description:"仅用于组件工作台预览的虚构番剧。"},
+ {id:-2,title:"示例 · 星光邮局",cover:DESIGN_COVER,status:"completed",category:"anime",genres:["示例","幻想"],rating:9,year:"",progress:{watched:12,total:12}},
+ {id:-3,title:"示例 · 咖啡店日记",status:"planned",category:"drama",genres:["示例","日常"],rating:0,year:""},
+ {id:-4,title:"示例 · 海风随笔",status:"onHold",category:"other",genres:["示例","日常"],rating:0,year:""}
+];}

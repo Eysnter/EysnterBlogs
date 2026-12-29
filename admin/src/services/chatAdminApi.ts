@@ -12,7 +12,7 @@ const patch=<T>(url:string,data:unknown)=>axios.patch<T>(url,data,config()).then
 export type ChatSettings={enabled:boolean;allow_guest_read:boolean;allow_guest_write:boolean;allow_uploads:boolean;max_message_length:number;radio_enabled:boolean;radio_name:string;radio_description:string};
 export type ChatRoom={id:number;slug:string;title:string;description:string;announcement:string;kind:'text'|'radio';is_public:boolean;is_active:boolean;online?:number;message_count?:number};
 export type RoomForm=Omit<ChatRoom,'id'|'online'|'message_count'>;
-export type ChatIdentity={id:number;public_id:string;nickname:string;avatar_url?:string|null;role:'guest'|'admin';created_at?:string;is_active?:boolean};
+export type ChatIdentity={id:number;public_id:string;nickname:string;avatar_url?:string|null;role:'guest'|'member'|'admin'|'matrix';source?:'local'|'matrix';created_at?:string;is_active?:boolean};
 export type ChatMessage={id:number;room_id:number;room_title?:string;identity_id:number;author?:ChatIdentity;identity?:ChatIdentity;sender?:ChatIdentity;text?:string|null;attachment?:unknown;created_at:string;retracted_at?:string|null;is_pinned:boolean};
 export type ChatRestriction={id:number;identity:ChatIdentity|null;identity_id:number;room_id:number|null;room_title?:string|null;kind:'mute'|'ban';reason:string;expires_at?:string|null;is_active:boolean;effective_active:boolean;created_at:string};
 export type ChatReport={id:number;room_id:number;room_title?:string;message_id:number;message:ChatMessage|null;reporter:ChatIdentity|null;reason:string;status:'pending'|'reviewed'|'dismissed';review_note?:string;created_at:string};

@@ -3,7 +3,7 @@ export const prerender = false;
 /** 设备页：配置层规则在构建期结合数据层传入交互岛，路由负责开关与编排。 */
 import DeviceSection from "@components/organisms/DeviceSection.svelte";
 import I18nKey from "@i18n/i18nKey";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
+import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
 import { resolveI18nText } from "@utils/i18n-utils";
 import { devicesConfig } from "@/config/devicesConfig";
 import { resolveDevicesData } from "@/utils/feature-data";
@@ -21,10 +21,10 @@ const pageDescription = resolveI18nText(
 const items = resolveDevicesData(devicesConfig);
 ---
 
-<MainGridLayout
+<IslandJournalLayout
 	title={pageTitle}
 	description={pageDescription}
-	page="devices"
+	pageScope="default"
 >
 	<DeviceSection
 		categories={devicesConfig.categories}
@@ -92,4 +92,4 @@ const items = resolveDevicesData(devicesConfig);
 		setTimeout(function () { observer.disconnect(); }, 10000);
 	})();
 	</script>
-</MainGridLayout>
+</IslandJournalLayout>

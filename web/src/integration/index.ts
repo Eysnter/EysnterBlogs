@@ -19,7 +19,6 @@ import {
 import { publishMarkdownExtensions } from "../utils/markdown-extensions.mjs";
 import { ALIAS_NAMESPACES, aliasPattern, THEME_ALIASES } from "./aliases.ts";
 import { buildFontDeclarations } from "./fonts.ts";
-import { indexPagefindDirectory } from "./pagefind.ts";
 import {
 	emptyContributions,
 	loadPluginScripts,
@@ -41,7 +40,6 @@ import {
 	type OverrideRegistryRef,
 } from "./resolve/registry.ts";
 import { collectRoutes, filterRoutes } from "./routes.ts";
-import { sitemapNoIndexExclusion } from "./sitemap.ts";
 import type { ResolvedShironesPaths, ShironesOptions } from "./types.ts";
 import {
 	reportPeerViolations,
@@ -600,23 +598,7 @@ export function shirones(options: ShironesOptions = {}): AstroIntegration {
 					}
 				}
 
-				// The theme's own repository keeps its `pagefind --site dist` CLI
-				// build step, which honours the repository's `pagefind.yml`
-				// (workers, exclusions, ...). Indexing here as well would build
-				// the index twice.
-				if (options.pagefind === false || paths.isThemeRepo) return;
-				try {
-					const pagefind = await import("pagefind");
-					const { index } = await pagefind.createIndex({});
-					if (!index) throw new Error("Pagefind failed to create an index");
-					await indexPagefindDirectory(dir, index);
-					logger.info("pagefind index generated");
-				} catch (error) {
-					logger.warn(
-						`skipped Pagefind indexing: ${(error as Error).message}. ` +
-							"Set `pagefind: false` to silence this warning.",
-					);
-				}
+
 			},
 		},
 	};
@@ -688,7 +670,6 @@ async function createBundledIntegrations(
 		{ default: swup },
 		{ default: expressiveCode },
 		{ default: svelte, vitePreprocess },
-		{ default: sitemap },
 		{ default: mdx },
 		{ pluginCollapsibleSections },
 		{ pluginLineNumbers },
@@ -696,7 +677,6 @@ async function createBundledIntegrations(
 		import("@swup/astro"),
 		import("astro-expressive-code"),
 		import("@astrojs/svelte"),
-		import("@astrojs/sitemap"),
 		import("@astrojs/mdx"),
 		import("@expressive-code/plugin-collapsible-sections"),
 		import("@expressive-code/plugin-line-numbers"),
@@ -712,20 +692,6 @@ async function createBundledIntegrations(
 		lightTheme?: string;
 		darkTheme?: string;
 	};
-
-	// Loaded like the other config modules so a user's own copy wins. It ships
-	// inside the package (`dist/src/config/`), so `loadConfigModule`'s
-	// packageSrc fallback always finds it — users do not need it scaffolded
-	// into their project.
-	const sitemapModule = await loadConfigModule(
-		paths,
-		"sitemapFilter",
-		registryRef,
-	);
-	const sitemapFilter = sitemapModule.isSitemapPageAllowed;
-	if (typeof sitemapFilter !== "function") {
-		throw new Error("config/sitemapFilter.ts must export isSitemapPageAllowed");
-	}
 
 	const badge = await loadPackageModule(
 		paths,
@@ -770,16 +736,6 @@ async function createBundledIntegrations(
 			preprocess: [vitePreprocess({ script: true })],
 			compilerOptions: svelteCompilerOptions(command === "dev"),
 		}),
-		sitemap({
-			// Loaded through the registry rather than imported, so a user's own
-			// sitemapFilter wins. Without it disabled pages leak into
-			// sitemap.xml, which is what the source config has always filtered.
-			filter: (page: string) => sitemapFilter(page, options.base),
-		}),
-		// Must stay *after* `sitemap()`: it reads back the generated XML, and
-		// `astro:build:done` hooks run in integration order. Pages that declare
-		// `noindex` (unlisted posts) are dropped from the sitemap there.
-		sitemapNoIndexExclusion({ base: options.base }),
 		mdx(mdxOptions),
 	];
 }

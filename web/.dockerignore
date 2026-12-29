@@ -12,3 +12,11 @@ src/content/posts
 public/assets/music/local-default/
 
 public/assets/shirone-examples/
+
+public/_reference-aemeath/
+.local
+.local-*
+**/.local*
+test-results
+playwright-report
+coverage

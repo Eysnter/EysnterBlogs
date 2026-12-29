@@ -4,7 +4,6 @@ import { section } from "@utils/sections";
 import { renderArticle } from "@utils/preview-markdown";
 import { requestProfile } from "@utils/preview";
 import { mergeAppearance } from "@utils/appearance";
-import { resolveSiteTheme } from "@utils/site-theme";
 Astro.response.headers.set("Cache-Control","no-store");
 const [rawFiles, profile] = await Promise.all([
 	section("about").catch(() => []),
@@ -14,10 +13,8 @@ const files = await Promise.all(rawFiles.map(async file=>({
  title:file.title, ...await renderArticle(file.body)
 })));
 import { getEntry, render } from "astro:content";
-import Card from "@components/atoms/display/Card.svelte";
 import Markdown from "@components/content/Markdown.astro";
 import I18nKey from "@i18n/i18nKey";
-import MainGridLayout from "@layouts/MainGridLayout.astro";
 import IslandAboutIndex from "@components/island-journal/IslandAboutIndex.astro";
 import { profileConfig, siteConfig } from "@/config";
 import IslandJournalLayout from "@layouts/IslandJournalLayout.astro";
@@ -32,7 +29,6 @@ if (!aboutConfig.enable) {
 const pageTitle = resolveI18nText(aboutConfig.title, I18nKey.about);
 const pageDescription = resolveI18nText(aboutConfig.description, I18nKey.about);
 const appearance = mergeAppearance(profile?.appearance_settings);
-const siteTheme = resolveSiteTheme(Astro.cookies, Astro.url, appearance);
 
 const singleFile = files.length === 1 ? files[0] : undefined;
 const hasOwnTitle = singleFile?.headings[0]?.depth === 1;
@@ -49,7 +45,6 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 	remarkPluginFrontmatter.markdownSyntaxes,
 );
 ---
-{siteTheme === "island-journal" ? (
 	<IslandJournalLayout title={pageTitle} description={pageDescription}>
 		{markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
 		<div class="ij-tape-wrap">
@@ -91,26 +86,4 @@ const markdownStylesheetAssets = await getMarkdownStylesheetAssets(
 		.ij-about-sheet :global(.ij-prose h1:first-child) { margin-top: 0; }
 		.ij-about-sheet :global(h2[id]) { scroll-margin-top: 100px; }
 	</style>
-) : (
-<MainGridLayout title={pageTitle} description={pageDescription} page="about">
-    {markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
-    <div class="flex w-full rounded-[var(--shape-corner-l)] overflow-hidden relative min-h-32">
-        <Card color="var(--card-bg)" radius="l" class="z-10 p-6 lg:p-8 relative w-full">
-            <Markdown class="mt-2">
-                {files.length ? files.map(file=><section>
-                    <style is:inline set:html={file.css}/>
-                    {file.scripts.map(js=><script type="module" is:inline set:html={js}/>)}
-                    <h2>{file.title}</h2>
-                    <div set:html={file.html}/>
-                </section>) : <Content />}
-                <p id="langcore-source" class="text-sm">
-                    <a href="https://github.com/Misakago/langcore-live2d-studio" target="_blank" rel="noopener noreferrer">LangCore · Misakago</a>
-                    · <a href="/pio/langcore/model/NOTICE.txt">素材许可（CC BY-NC-ND）</a>
-                    · <a href="/pio/langcore/source/README.txt">播放器源码（AGPL）</a>
-                    · <a href="/pio/langcore/source/banana-live2d-player-0.18.0.zip">源码下载</a>
-                </p>
-            </Markdown>
-        </Card>
-    </div>
-</MainGridLayout>
-)}
+

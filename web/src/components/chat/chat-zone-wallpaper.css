@@ -1,0 +1,54 @@
+/* Four independent wallpaper layers. Only background paint is altered: no panel geometry,
+   positioning, z-index, scrolling or opacity/filter on interactive content. */
+.ec-root[data-chat-zone-left] .ec-room-panel,
+html[data-chat-skin="island"] .ec-root[data-chat-zone-left] .ec-room-panel{
+ background-color:var(--cz-left-base);background-image:var(--cz-left-image);background-size:var(--cz-left-size);background-repeat:var(--cz-left-repeat);background-position:center
+}
+.ec-root[data-chat-zone-right] .ec-inspector,
+html[data-chat-skin="island"] .ec-root[data-chat-zone-right] .ec-inspector{
+ background-color:var(--cz-right-base);background-image:var(--cz-right-image);background-size:var(--cz-right-size);background-repeat:var(--cz-right-repeat);background-position:center
+}
+.ec-root[data-chat-zone-center] .ec-chat-surface::before,
+html[data-chat-skin="island"] .ec-root[data-chat-background][data-chat-zone-center] .ec-chat-surface::before{
+ background-color:var(--cz-center-base);background-image:var(--cz-center-image);background-size:var(--cz-center-size);background-repeat:var(--cz-center-repeat);background-position:center;opacity:1
+}
+.ec-root[data-chat-zone-composer] .ec-composer,
+html[data-chat-skin="island"] .ec-root[data-chat-zone-composer] .ec-composer{
+ background-color:var(--cz-composer-base);background-image:var(--cz-composer-image);background-size:var(--cz-composer-size);background-repeat:var(--cz-composer-repeat);background-position:center
+}
+.ec-root[data-chat-zone-composer] .ec-join-compose,
+html[data-chat-skin="island"] .ec-root[data-chat-zone-composer] .ec-join-compose{
+ background-color:var(--cz-composer-base);background-image:var(--cz-composer-image);background-size:var(--cz-composer-size);background-repeat:var(--cz-composer-repeat);background-position:center
+}
+.ec-zone-wallpaper-settings{min-width:0}
+.ec-zone-help{font-size:12px;color:var(--chat-muted);line-height:1.6}
+.ec-zone-tabs,.ec-zone-fit,.ec-zone-reset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ec-zone-tabs button,.ec-zone-fit button{position:relative;border:1px solid var(--chat-line);border-radius:9px;padding:8px 6px;min-width:0;background:var(--chat-surface);color:var(--chat-muted);font-size:12px}
+.ec-zone-tabs button[aria-pressed=true],.ec-zone-fit button[aria-pressed=true]{background:var(--chat-accent-soft);border-color:var(--chat-accent);color:var(--chat-text)}
+.ec-zone-tabs i{display:inline-block;width:6px;height:6px;margin-left:5px;background:var(--chat-accent);border-radius:50%;vertical-align:middle}
+.ec-zone-preview{overflow:hidden;border-radius:11px;border:1px solid var(--chat-line);min-width:0;background:var(--chat-rail)}
+.ec-zone-preview-surface{min-height:74px;display:grid;align-content:center;gap:5px;padding:10px;background-color:var(--chat-rail);background-position:center}
+.ec-zone-preview-surface span{color:var(--chat-muted);font-size:11px}
+.ec-zone-preview-surface b{width:max-content;max-width:100%;padding:5px 8px;border-radius:8px;background:var(--chat-surface);font-size:12px;overflow-wrap:anywhere}
+.ec-zone-preview[data-chat-zone-left] .ec-zone-preview-surface{background-color:var(--cz-left-base);background-image:var(--cz-left-image);background-size:var(--cz-left-size);background-repeat:var(--cz-left-repeat)}
+.ec-zone-preview[data-chat-zone-center] .ec-zone-preview-surface{background-color:var(--cz-center-base);background-image:var(--cz-center-image);background-size:var(--cz-center-size);background-repeat:var(--cz-center-repeat)}
+.ec-zone-preview[data-chat-zone-right] .ec-zone-preview-surface{background-color:var(--cz-right-base);background-image:var(--cz-right-image);background-size:var(--cz-right-size);background-repeat:var(--cz-right-repeat)}
+.ec-zone-preview[data-chat-zone-composer] .ec-zone-preview-surface{background-color:var(--cz-composer-base);background-image:var(--cz-composer-image);background-size:var(--cz-composer-size);background-repeat:var(--cz-composer-repeat)}
+.ec-zone-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.ec-zone-choices button{display:grid;gap:4px;min-width:0;justify-items:stretch;border:1px solid var(--chat-line);border-radius:9px;padding:5px;background:var(--chat-surface);color:var(--chat-muted);font-size:11px;text-align:center}
+.ec-zone-choices button[aria-pressed=true]{border-color:var(--chat-accent);color:var(--chat-accent);background:var(--chat-accent-soft)}
+.ec-zone-option-preview{display:block;width:100%;height:30px;border-radius:6px;border:1px solid var(--chat-line);background:var(--chat-canvas)}
+.ec-zone-option-inherit{background:linear-gradient(135deg,var(--chat-surface) 48%,var(--chat-line) 48% 52%,var(--chat-rail) 52%)}
+.ec-zone-option-dots{background:radial-gradient(circle,var(--chat-line) 1px,transparent 1px) 0 0/10px 10px,var(--chat-canvas)}
+.ec-zone-option-paper{background:linear-gradient(var(--chat-line) 1px,transparent 1px),linear-gradient(90deg,var(--chat-line) 1px,transparent 1px),var(--chat-canvas);background-size:10px 10px}
+.ec-zone-option-glow{background:linear-gradient(135deg,var(--chat-accent-soft),oklch(.83 .08 calc(var(--chat-hue) + 75)))}
+.ec-zone-option-meadow{background:url('/images/eysnter-island/wallpaper-meadow.webp') center/cover}
+.ec-zone-option-twilight{background:url('/images/eysnter-island/wallpaper-twilight.webp') center/cover}
+.ec-zone-option-custom{background:linear-gradient(135deg,var(--chat-accent-soft),var(--chat-canvas))}
+.ec-zone-upload{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--chat-muted)}
+.ec-zone-upload input{max-width:100%;min-width:0;font-size:11px}
+.ec-zone-range{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:12px;color:var(--chat-muted)}
+.ec-zone-range input{grid-row:2;grid-column:1;width:100%;min-width:0;accent-color:var(--chat-accent)}
+.ec-zone-range output{grid-row:2;grid-column:2;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.ec-zone-reset button{min-width:0;white-space:normal;font-size:11px;padding:8px 5px}
+@media(max-width:767px){.ec-zone-tabs button,.ec-zone-fit button,.ec-zone-reset button{min-height:44px}}

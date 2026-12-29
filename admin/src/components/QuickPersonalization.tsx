@@ -3,7 +3,9 @@ import {Link} from 'react-router-dom';
 import {ArrowRight,Check,ChevronDown,LayoutGrid,Palette,Image,BookOpen,Settings2,Sparkles} from 'lucide-react';
 import type {AppearanceSettings,IslandThemeSettings} from '../pages/Appearance';
 import {StyleChoices} from './StyleChoices';
+import { ISLAND_POST_LIST_CHOICES, normalizeIslandPostList } from '../utils/islandArticleCardSettings';
 import {IslandHomeCardChoices} from './IslandHomeCardChoices';
+import {IslandColorIntensityChoices} from './IslandColorIntensityChoices';
 import AppearanceLivePreview from './AppearanceLivePreview';
 import './QuickPersonalization.css';
 
@@ -11,7 +13,7 @@ type Theme='shirone'|'island-journal';
 type Tab='theme'|'layout';
 type Props={settings:AppearanceSettings;setSettings:Dispatch<SetStateAction<AppearanceSettings>>;theme:Theme;tab:Tab;onThemeChange:(theme:Theme)=>void;details:ReactNode;sharedDetails?:ReactNode};
 type Choice<V extends string>={value:V;label:string};
-const themes=[{id:'shirone',name:'清新风',caption:'动态取色 · 清新通透'},{id:'island-journal',name:'海岛手账',caption:'手账纸纹 · 暖色岛屿'}] as const;
+const themes=[{id:'island-journal',name:'海岛手账',caption:'手账纸纹 · 暖色岛屿'}] as const;
 const accents=[{value:'mint',label:'薄荷',color:'#69c6bc'},{value:'peach',label:'蜜桃',color:'#efa5b5'},{value:'amber',label:'琥珀',color:'#f3c66d'},{value:'matcha',label:'抹茶',color:'#a8bb79'},{value:'lavender',label:'薰衣草',color:'#af9bdc'}] as const;
 
 function MiniBlog({theme}: {theme:Theme}){
@@ -30,18 +32,19 @@ function LazyDetail({title,children,shared=false}:{title:string;children:ReactNo
  const [open,setOpen]=useState(false);
  return <details className={'qpe-details'+(shared?' qpe-shared':'')} onToggle={e=>setOpen(e.currentTarget.open)}><summary><Settings2 size={17}/> {title} <ChevronDown size={17}/></summary>{open&&<div>{children}</div>}</details>;
 }
-export default function QuickPersonalization({settings:s,setSettings,theme,tab,onThemeChange,details,sharedDetails}:Props){
+export default function QuickPersonalization({settings:s,setSettings,theme:_theme,tab,onThemeChange,details,sharedDetails}:Props){
+ const theme="island-journal" as Theme;
  const island=theme==='island-journal',i=s.island;
  const islandPatch=<K extends keyof IslandThemeSettings>(key:K,value:IslandThemeSettings[K])=>setSettings(p=>({...p,island:{...p.island,[key]:value}}));
  const themePatch=<K extends keyof AppearanceSettings['theme']>(key:K,value:AppearanceSettings['theme'][K])=>setSettings(p=>({...p,theme:{...p.theme,[key]:value}}));
  const layoutPatch=<K extends keyof AppearanceSettings['layout']>(key:K,value:AppearanceSettings['layout'][K])=>setSettings(p=>({...p,layout:{...p.layout,[key]:value}}));
  const sidePatch=<K extends keyof AppearanceSettings['sidebar']>(key:K,value:AppearanceSettings['sidebar'][K])=>setSettings(p=>({...p,sidebar:{...p.sidebar,[key]:value}}));
- const defaultTheme=s.theme.siteTheme===theme;
+ const defaultTheme=true;
  const studioHref='/appearance?tab=widgets&theme='+theme;
  const isDual=island?i.sidebarEnable&&i.sidebarArrangement==='dual':s.sidebar.enable&&s.sidebar.arrangement==='dual';
  return <div className="qpe" data-quick-theme={theme} data-quick-tab={tab}>
   <div className="qpe-theme-selector" role="group" aria-label="选择编辑主题">
-   {themes.map(t=><button key={t.id} type="button" aria-pressed={theme===t.id} onClick={()=>onThemeChange(t.id)} className={'qpe-theme-choice'+(theme===t.id?' is-active':'')}><MiniBlog theme={t.id}/><span className="qpe-choice-text"><strong>{t.name}</strong><small>{t.caption}</small>{s.theme.siteTheme===t.id&&<span className="qpe-default-tag">访客默认</span>}</span>{theme===t.id&&<span className="qpe-check"><Check size={17}/></span>}</button>)}
+   {themes.map(t=><button key={t.id} type="button" aria-pressed={theme===t.id} onClick={()=>onThemeChange(t.id)} className={'qpe-theme-choice'+(theme===t.id?' is-active':'')}><MiniBlog theme={t.id}/><span className="qpe-choice-text"><strong>{t.name}</strong><small>{t.caption}</small>{defaultTheme&&<span className="qpe-default-tag">访客默认</span>}</span>{theme===t.id&&<span className="qpe-check"><Check size={17}/></span>}</button>)}
   </div>
   <section className="qpe-board">
    <header className="qpe-board-header"><div><span className="qpe-kicker"><Sparkles size={14}/> {island?'海岛个性化':'原版个性化'}</span><h2>{tab==='theme'?'主题外观':'页面布局'}</h2><p>当前主题单独编辑；共用项另列。</p></div><div className="qpe-actions">
@@ -51,6 +54,7 @@ export default function QuickPersonalization({settings:s,setSettings,theme,tab,o
    </div></header>
    {tab==='theme'?(island?<div className="qpe-grid qpe-grid-island">
     <Tile title="海岛配色" icon={<Palette size={18}/>}><div className="qpe-accent-list" role="group" aria-label="海岛配色">{accents.map(a=><button key={a.value} type="button" aria-pressed={i.accent===a.value} onClick={()=>islandPatch('accent',a.value)}><span style={{background:a.color}}>{i.accent===a.value&&<Check size={20}/>}</span>{a.label}</button>)}</div>
+      <IslandColorIntensityChoices value={i.colorIntensity} onChange={v=>islandPatch("colorIntensity",v)}/>
       <Choices label="页面变色样式" value={i.colorStyle} onChange={v=>islandPatch('colorStyle',v)} options={[{value:'native',label:'原生暖纸'},{value:'tonalSpot',label:'柔和协调'},{value:'vibrant',label:'鲜艳活力'},{value:'content',label:'内容忠实'},{value:'expressive',label:'表现撞色'},{value:'rainbow',label:'彩虹多彩'},{value:'fruitSalad',label:'果味双拼'},{value:'monochrome',label:'极简黑白'},{value:'neutral',label:'克制中性'},{value:'fidelity',label:'高保真主色'}]}/>
       <Choices label="手账纸纹" value={i.paperPattern} onChange={v=>islandPatch('paperPattern',v)} options={[{value:'dots',label:'点阵'},{value:'grid',label:'方格'},{value:'grain',label:'纸纹'},{value:'lined',label:'横线'},{value:'cross',label:'十字'},{value:'sprinkles',label:'彩屑'},{value:'plain',label:'纯色'},{value:'starlight',label:'星芒'},{value:'cyber-dots',label:'极客点阵'},{value:'topography',label:'等高线'},{value:'geometric',label:'几何'},{value:'sakura',label:'樱花'}]}/>
       {["starlight","cyber-dots","topography","geometric","sakura"].includes(i.paperPattern)&&<Slider label="纹理浓度" value={Math.round(i.textureOpacity*100)} min={0} max={35} unit="%" onChange={v=>islandPatch('textureOpacity',v/100)}/>}
@@ -80,7 +84,7 @@ export default function QuickPersonalization({settings:s,setSettings,theme,tab,o
      {island?<Slider label="当前页面最大宽度" min={!i.sidebarEnable?640:isDual?1080:840} max={!i.sidebarEnable?1440:isDual?1920:1680} step={20} unit="px" value={!i.sidebarEnable?i.pageWidthSolo:isDual?i.pageWidthDual:i.pageWidthSingle} onChange={v=>islandPatch(!i.sidebarEnable?'pageWidthSolo':isDual?'pageWidthDual':'pageWidthSingle',v)}/>:<Slider label="当前页面最大宽度" min={isDual?72:60} max={isDual?136:120} step={1} unit="rem" value={isDual?s.layout.pageWidthDual:s.layout.pageWidthSingle} onChange={v=>layoutPatch(isDual?'pageWidthDual':'pageWidthSingle',v)}/>}
     </Tile>
     <Tile title="文章卡片布局" icon={<BookOpen size={18}/>}>
-     {island?<StyleChoices kind="island-post-list" label="海岛列表" options={[{value:'grid',label:'双栏'},{value:'list',label:'单栏'},{value:'list-right',label:'封面在右'}]} value={i.listMode} onChange={v=>islandPatch('listMode',v)}/>:<StyleChoices kind="post-list" label="原版列表" options={[{value:'list',label:'经典列表'},{value:'grid',label:'瀑布流'}]} value={s.layout.listMode} onChange={v=>layoutPatch('listMode',v)}/>}
+     {island?<StyleChoices kind="island-post-list" label="海岛列表" options={ISLAND_POST_LIST_CHOICES} value={normalizeIslandPostList(i.listMode)} onChange={v=>islandPatch('listMode',v)}/>:<StyleChoices kind="post-list" label="原版列表" options={[{value:'list',label:'经典列表'},{value:'grid',label:'瀑布流'}]} value={s.layout.listMode} onChange={v=>layoutPatch('listMode',v)}/>}
      <Slider label="每页文章数" value={island?i.pageSize:s.layout.pageSize} min={island?1:3} max={30} unit="篇" onChange={v=>island?islandPatch('pageSize',v):layoutPatch('pageSize',v)}/>
     </Tile>
     <Tile title="首页与内页" icon={<Image size={18}/>}>

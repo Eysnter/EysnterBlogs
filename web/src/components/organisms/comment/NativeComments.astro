@@ -65,7 +65,10 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 					<button type="button" data-nc-cancel-reply>取消回复</button>
 				</div>
 
-				<div class="nc-visitor-grid">
+                <div class="nc-member-row" data-nc-member-row>
+                    <span data-nc-member-status>也可以匿名留言</span><a data-nc-member-link href="/chat/">登录或注册正式账号</a><button type="button" data-nc-member-retry hidden>重试验证</button>
+                </div>
+				<div class="nc-visitor-grid" data-nc-visitor-grid>
 					<label class="nc-field">
 						<span>昵称 <em>*</em></span>
 						<input type="text" name="nickname" maxlength="40" placeholder="怎么称呼你？" required />
@@ -241,13 +244,19 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 		font-size: 0.75rem;
 		cursor: pointer;
 	}
+    .nc-member-row {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--on-surface-variant);font-size:.82rem;}
+    .nc-member-row a,.nc-member-row button{color:var(--primary);font:inherit;border:0;background:transparent;text-decoration:none;cursor:pointer;}
+    .nc-member-row[data-member="true"]{color:var(--primary);font-weight:650;}
+    .nc-visitor-grid[hidden]{display:none}
+    .nc-wrap :global(.nc-badge--member) {color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,transparent);}
 	.nc-visitor-grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.65rem;
 	}
 	@media (max-width: 720px) {
-		.nc-visitor-grid {
+
+	.nc-visitor-grid {
 			grid-template-columns: 1fr;
 		}
 	}
@@ -661,6 +670,7 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 </style>
 
 <script>
+    import {commentMemberToken,verifyCommentMember,subscribeCommentMemberChanges,savedGuestNickname,type MemberState} from "../../../utils/native-comment-member";
 	interface PublicComment {
 		id: number;
 		page_key: string;
@@ -675,6 +685,7 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 		mood_label: string;
 		mood_emoji: string;
 		is_owner: boolean;
+        is_member?:boolean;
 		is_pinned: boolean;
 		likes: number;
 		ua_label: string;
@@ -752,6 +763,7 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 			? `<a class="nc-name" href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer nofollow">${safeName}</a>`
 			: `<span class="nc-name">${safeName}</span>`;
 		const ownerBadge = c.is_owner ? `<span class="nc-badge nc-badge--owner">站主</span>` : "";
+        const memberBadge = c.is_member===true&&!c.is_owner ? '<span class="nc-badge nc-badge--member">注册成员</span>' : "";
 		const pinBadge = c.is_pinned ? `<span class="nc-badge nc-badge--pin">★ 置顶</span>` : "";
 		const moodBadge = c.mood_label
 			? `<span class="nc-badge nc-badge--mood">${escapeHtml(c.mood_emoji || "💬")} ${escapeHtml(c.mood_label)}</span>`
@@ -771,7 +783,7 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 				${renderAvatar(c)}
 				<div class="nc-main">
 					<div class="nc-meta">
-						${nameHtml}${ownerBadge}${pinBadge}${moodBadge}${uaHtml}
+						${nameHtml}${ownerBadge}${memberBadge}${pinBadge}${moodBadge}${uaHtml}
 						<time class="nc-time" datetime="${escapeHtml(c.created_at)}">${escapeHtml(formatTime(c.created_at))}</time>
 					</div>
 					<p class="nc-content">${replyAt}${escapeHtml(c.content)}</p>
@@ -790,7 +802,9 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 		`;
 	}
 
+    const identitySubscriptions=new Map<HTMLElement,()=>void>();
 	function initNativeComments() {
+        for (const [root,cleanup] of identitySubscriptions) if(!root.isConnected){cleanup();identitySubscriptions.delete(root)}
 		for (const root of document.querySelectorAll<HTMLElement>("[data-nc-root]")) {
 			if (root.dataset.bound === "true") continue;
 			root.dataset.bound = "true";
@@ -829,6 +843,34 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 			} catch {
 				// ignore
 			}
+
+            const memberRow=form.querySelector<HTMLElement>("[data-nc-member-row]");
+            const memberStatus=form.querySelector<HTMLElement>("[data-nc-member-status]");
+            const memberLink=form.querySelector<HTMLElement>("[data-nc-member-link]");
+            const memberRetry=form.querySelector<HTMLButtonElement>("[data-nc-member-retry]");
+            const visitorGrid=form.querySelector<HTMLElement>("[data-nc-visitor-grid]");
+            if(nickInput&&!nickInput.value)nickInput.value=savedGuestNickname();
+            let member:MemberState={kind:"anonymous"};
+            let verifyAbort:AbortController|null=null;
+            const showMember=(value:MemberState)=>{
+                member=value;
+                if(memberRow)memberRow.dataset.member=String(value.kind==="member");
+                if(visitorGrid)visitorGrid.hidden=value.kind==="member";
+                if(memberLink)memberLink.textContent=value.kind==="member"?"账号管理":"登录或注册正式账号";
+                if(memberStatus)memberStatus.textContent=value.kind==="member"?"已登录账号 · "+value.profile.nickname:value.kind==="checking"?"正在验证账号…":value.notice||"也可以匿名留言";
+                if(memberRetry)memberRetry.hidden=value.kind!=="error";
+            };
+            const refreshMember=()=>{
+                verifyAbort?.abort();
+                const token=commentMemberToken();
+                if(!token){showMember({kind:"anonymous"});return}
+                const c=new AbortController();verifyAbort=c;showMember({kind:"checking",token});
+                void verifyCommentMember(token,c.signal).then(v=>{if(!c.signal.aborted&&root.isConnected&&commentMemberToken()===token)showMember(v)}).catch(()=>{});
+            };
+            const unsub=subscribeCommentMemberChanges(refreshMember);
+            identitySubscriptions.set(root,()=>{unsub();verifyAbort?.abort()});
+            memberRetry?.addEventListener("click",refreshMember);
+            refreshMember();
 
 			let activeMood = "";
 			let replyToId: number | null = null;
@@ -958,7 +1000,10 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 				const email = (emailInput?.value || "").trim();
 				const website = (siteInput?.value || "").trim();
 				const content = (contentInput?.value || "").trim();
-				if (!nickname) {
+                const token=commentMemberToken();
+                const authenticated=member.kind==="member"&&member.token===token;
+                if((member.kind==="member"&&!authenticated)||member.kind==="checking"||member.kind==="error"||(token&&member.kind==="anonymous"&&member.rejectedToken!==token)){refreshMember();showOverlay("rejected","账号状态已变化","请确认身份后再发送。");return;}
+				if (!authenticated&&!nickname) {
 					showOverlay("rejected", "请先填写昵称", "留下一个称呼，大家才认识你哦～");
 					nickInput?.focus();
 					return;
@@ -974,14 +1019,11 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 				try {
 					const res = await fetch("/api/comments/", {
 						method: "POST",
-						headers: { "Content-Type": "application/json" },
+						headers: { "Content-Type": "application/json",...(authenticated?{Authorization:"Bearer "+token}:{}) },
 						body: JSON.stringify({
 							page_key: pageKey,
 							page_title: pageTitle,
-							nickname,
-							email,
-							website,
-							content,
+							nickname:authenticated?"":nickname,email:authenticated?"":email,website:authenticated?"":website,content,
 							mood_tag: activeMood,
 							reply_to_id: replyToId,
 							hp: hpInput?.value || "",
@@ -993,11 +1035,12 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 						detail?: string;
 					};
 					if (!res.ok) {
+                        if(authenticated&&res.status===401)refreshMember();
 						showOverlay("rejected", "未能发布评论", payload.detail || "提交被拒绝，请检查内容后再试。");
 						return;
 					}
 
-					try {
+					if(!authenticated)try {
 						localStorage.setItem(STORAGE_KEY, JSON.stringify({ nickname, email, website }));
 					} catch {
 						// ignore
@@ -1026,3 +1069,5 @@ const QUICK_EMOJIS = ["(｡･ω･｡)", "(≧▽≦)", "(*/ω＼*)", "✨", "�
 	initNativeComments();
 	document.addEventListener("swup:content:replace", initNativeComments);
 </script>
+
+

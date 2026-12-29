@@ -1,4 +1,6 @@
 ---
+import IslandOriginalToc from "./IslandOriginalToc.astro";
+import { DEFAULT_APPEARANCE, type AppearanceSettings } from "@utils/appearance";
 import { widgetType } from "@utils/island-center-layout";
 import { IslandSideWidgets, type IslandHeading } from "./IslandSideWidgets";
 import { isIslandNativeWidget, islandDataForItem } from "./island-sidebar-plan";
@@ -7,8 +9,8 @@ import UniversalWidgetRenderer from "@components/widgets/UniversalWidgetRenderer
 import { widgetItemHostAttrs } from "@utils/widget-card-bg";
 import type { PageWidgetItem } from "@utils/page-widgets";
 
-interface Props { items: IslandWidgetPlacement[]; data: IslandSidebarData; design: boolean; preview: boolean; isPostPage: boolean; headings: IslandHeading[]; }
-const {items,data,design,preview,isPostPage,headings}=Astro.props;
+interface Props { items: IslandWidgetPlacement[]; data: IslandSidebarData; design: boolean; preview: boolean; isPostPage: boolean; headings: IslandHeading[]; articleAppearance?:AppearanceSettings["article"]; }
+const {items,data,design,preview,isPostPage,headings,articleAppearance=DEFAULT_APPEARANCE.article}=Astro.props;
 const groups=[{slot:"top",className:"ij-col-flow"},{slot:"sticky",className:"ij-col-sticky"}] as const;
 ---
 
@@ -33,9 +35,9 @@ const groups=[{slot:"top",className:"ij-col-flow"},{slot:"sticky",className:"ij-
      data-design-profile-days={design&&item.id==="profile"?data.stats.days:undefined}
      {...widgetItemHostAttrs(item)}
      data-widget-collapsed={item.defaultCollapsed?"true":undefined}>
-    {native ? (preview
-      ? <IslandSideWidgets item={rendererItem} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} isPreview />
-      : <IslandSideWidgets client:load item={rendererItem} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} />
+    {type==="toc"&&isPostPage&&widgetHeadings.length>0&&articleAppearance.tocStyle==="tree" ? <IslandOriginalToc headings={widgetHeadings} settings={articleAppearance} item={item} preview={preview}/> : native ? (preview
+      ? <IslandSideWidgets item={rendererItem} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} initialNow={Date.now()} isPreview />
+      : <IslandSideWidgets client:load item={rendererItem} data={widgetData} headings={widgetHeadings} isPostPage={isPostPage} initialNow={Date.now()} />
     ) : <UniversalWidgetRenderer item={item as PageWidgetItem} />}
    </div>
   );

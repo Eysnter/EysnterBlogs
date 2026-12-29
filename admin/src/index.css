@@ -1,5 +1,5 @@
 @import './styles/design-tokens.css';
-@import './styles/cozy-theme.css';
+@import './styles/admin-controls.css';
 
 * {
   box-sizing: border-box;

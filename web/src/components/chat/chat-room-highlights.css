@@ -1,0 +1,33 @@
+/* Island paper accents; preserve column tracks and user layout preferences. */
+.ec-root .ec-room-highlight{min-height:40px;display:flex;gap:8px;align-items:center;text-align:left;padding:5px 9px;white-space:normal;transition:background-color .16s ease;color:var(--chat-text);cursor:pointer}
+.ec-root .ec-room-highlight:hover{background:var(--chat-accent-soft)}
+.ec-root .ec-highlight-mark{flex:none;display:grid;place-items:center;width:28px;height:28px;background:var(--chat-surface);border:1px solid var(--chat-line);border-radius:9px;color:var(--chat-accent)}
+.ec-root .ec-highlight-copy{display:flex;align-items:baseline;gap:7px;flex:1;min-width:0}
+.ec-root .ec-highlight-copy b{white-space:nowrap;color:var(--chat-text);font-weight:740}
+.ec-root .ec-highlight-copy>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--chat-muted)}
+.ec-root .ec-highlight-count{flex:none;border:1px solid var(--chat-line);border-radius:999px;background:var(--chat-surface);font-variant-numeric:tabular-nums;font-size:11px;padding:2px 7px;color:var(--chat-muted)}
+.ec-root .ec-room-highlight>svg:last-child{flex:none;color:var(--chat-accent);transform:rotate(180deg)}
+.ec-root .ec-left-announcement header{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ec-root .ec-left-announcement header h3{margin:0}
+.ec-root .ec-left-announcement header button{border:0;background:transparent;color:var(--chat-accent);font-size:11px;font-weight:700;white-space:nowrap;padding:4px 0;text-decoration:none}
+.ec-root .ec-left-announcement header button:hover{text-decoration:underline;text-underline-offset:3px}
+.ec-root .ec-left-announcement p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ec-root .ec-mobile-announcement{cursor:pointer;text-align:left}
+.ec-announce-paper{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;border:1px solid var(--chat-line);border-radius:14px;background:var(--chat-canvas);padding:16px;margin:5px 0 14px;max-height:55vh;overflow:auto}
+.ec-announce-stamp{width:42px;height:42px;border:1px solid var(--chat-line);border-radius:12px;background:var(--chat-surface);color:var(--chat-accent);display:grid;place-items:center}
+.ec-announce-paper p{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--chat-text);line-height:1.75;margin:0}
+.ec-unread-toast{position:absolute;z-index:5;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:0;background:var(--chat-accent);color:var(--chat-on-accent);border:1px solid color-mix(in srgb,var(--chat-on-accent) 24%,transparent);border-radius:999px;box-shadow:var(--chat-shadow);white-space:nowrap}
+.ec-unread-toast button{border:0;background:transparent;color:inherit;display:flex;gap:8px;align-items:center;padding:8px 12px;min-height:36px;font-size:12px;font-weight:700;border-radius:999px;text-decoration:none;cursor:pointer}
+.ec-unread-toast button:first-child svg{transform:rotate(-90deg)}
+.ec-unread-toast button:last-child{border-left:1px solid color-mix(in srgb,var(--chat-on-accent) 28%,transparent);padding-inline:9px}
+.ec-unread-toast button:hover{background:color-mix(in srgb,var(--chat-on-accent) 12%,transparent)}
+@media(max-width:420px){.ec-root .ec-highlight-copy{flex-direction:column;gap:1px;align-items:flex-start}.ec-root .ec-highlight-copy>span{max-width:100%}.ec-root .ec-highlight-count{padding-inline:5px}.ec-announce-paper{grid-template-columns:1fr;padding:12px}}
+/* Quiet message tools: keep existing hit areas, virtual row geometry and keyboard actions. */
+html[data-chat-skin="island"] .ec-root .ec-message-actions .ec-icon-btn{background:transparent;box-shadow:none;border:1px solid transparent;color:var(--chat-muted)}
+html[data-chat-skin="island"] .ec-root .ec-message:hover .ec-message-actions .ec-icon-btn:hover,
+html[data-chat-skin="island"] .ec-root .ec-message-actions .ec-icon-btn:focus-visible,
+html[data-chat-skin="island"] .ec-root .ec-message-actions .ec-icon-btn[aria-expanded=true]{background:var(--chat-surface);border-color:var(--chat-line);color:var(--chat-accent)}
+html[data-chat-skin="island"] .ec-root .ec-reactions:has(>.ec-reaction-add:only-child) .ec-reaction-add summary{background:transparent;border-color:transparent;color:var(--chat-muted)}
+html[data-chat-skin="island"] .ec-root .ec-reactions:has(>.ec-reaction-add:only-child) .ec-reaction-add:is(:focus-within,[open]) summary,
+html[data-chat-skin="island"] .ec-root .ec-message-group:hover .ec-reaction-add summary{background:var(--chat-surface);border-color:var(--chat-line);color:var(--chat-accent)}
+@media (hover:hover) and (pointer:fine){html[data-chat-skin="island"] .ec-root .ec-reactions:has(>.ec-reaction-add:only-child) .ec-reaction-add{opacity:0}html[data-chat-skin="island"] .ec-root .ec-message-group:is(:hover,:focus-within) .ec-reaction-add,html[data-chat-skin="island"] .ec-root .ec-reaction-add[open]{opacity:1}}

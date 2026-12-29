@@ -2,6 +2,7 @@ import { useId, type Dispatch, type SetStateAction } from 'react';
 import type { AppearanceSettings, IslandThemeSettings } from '../pages/Appearance';
 import { InspectorDefault, InspectorSwitchField } from './InspectorDefaults';
 import { StyleChoices } from './StyleChoices';
+import { ISLAND_POST_LIST_CHOICES, normalizeIslandPostList } from '../utils/islandArticleCardSettings';
 import { IslandArticleCardControls } from './IslandArticleCardControls';
 
 type Props={settings:AppearanceSettings;setSettings:Dispatch<SetStateAction<AppearanceSettings>>};
@@ -35,7 +36,7 @@ export function IslandCoverControl(props:Props){
 }
 export function IslandFeedControls(props:Props){
  const {island:i,update}=useIsland(props);
- return <div className="ws-ctx-controls"><h5>文章卡片</h5><StyleChoices kind="island-post-list" label="文章列表布局" options={[{value:'grid',label:'双栏'},{value:'list',label:'单栏'},{value:'list-right',label:'封面在右'}]} value={i.listMode} onChange={v=>update('listMode',v)}/><InspectorDefault path="island.listMode" label="文章列表布局"/>
+ return <div className="ws-ctx-controls"><h5>文章卡片</h5><StyleChoices kind="island-post-list" label="文章列表布局" options={ISLAND_POST_LIST_CHOICES} value={normalizeIslandPostList(i.listMode)} onChange={v=>update('listMode',v)}/><InspectorDefault path="island.listMode" label="文章列表布局"/>
  <Slider field="pageSize" label="每页文章数" min={1} max={30} value={i.pageSize} unit="篇" onChange={v=>update('pageSize',v)}/>
  <InspectorSwitchField path="island.showCategoryBar" label="分类导航" checked={i.showCategoryBar} onChange={checked=>update('showCategoryBar',checked)}/>
  <IslandCoverControl {...props}/>

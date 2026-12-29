@@ -1,0 +1,174 @@
+/* Owner-selected navigation presets and independent variables. No configuration
+   means no new styles, preserving the original Island header geometry. */
+html[data-site-theme="island-journal"] .ij-header-shell{--nav-bg:var(--nav-light-bg,var(--ij-paper));--nav-text:var(--nav-light-text,var(--ij-ink));--nav-highlight:var(--nav-accent,var(--ij-mint))}
+html.dark[data-site-theme="island-journal"] .ij-header-shell{--nav-bg:var(--nav-dark-bg,var(--ij-paper));--nav-text:var(--nav-dark-text,var(--ij-ink))}
+html[data-site-theme="island-journal"][data-ij-nav-width="custom"] body.ij-body .ij-header-shell{max-width:min(100%,var(--nav-max-width,1440px));width:100%}
+html[data-site-theme="island-journal"][data-ij-nav-width="custom"] body.ij-body .ij-header-bar{max-width:none;width:100%}
+.ij-header-shell .ij-brand-copy{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.18;gap:3px}
+.ij-brand-copy>span,.ij-brand-copy>small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ij-brand-copy>small{font-size:11px;font-weight:500;color:var(--ij-ink-soft)}
+html:not(.dark) .ij-header-shell[style*="--nav-light-text"] :is(.ij-brand,.ij-nav-pill,.ij-nav-dropdown-item,.ij-icon-pill),html.dark .ij-header-shell[style*="--nav-dark-text"] :is(.ij-brand,.ij-nav-pill,.ij-nav-dropdown-item,.ij-icon-pill){color:var(--nav-text)}
+.ij-header-shell[style*="--nav-text-size"] :is(.ij-nav-pill,.ij-nav-dropdown-item){font-size:var(--nav-text-size)}
+.ij-header-shell[style*="--nav-icon-size"] :is(.ij-nav-pill,.ij-nav-dropdown-item,.ij-icon-pill) svg{width:var(--nav-icon-size);height:var(--nav-icon-size)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-height"] .ij-header-bar{min-height:var(--nav-height)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-padding"] .ij-header-bar{padding-inline:var(--nav-padding)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-gap"] :is(.ij-header-bar,.ij-nav-desktop,.ij-header-actions){gap:var(--nav-gap)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="glass"] .ij-header-bar{background:color-mix(in srgb,var(--nav-bg) var(--nav-opacity,68%),transparent);border:1px solid color-mix(in srgb,var(--ij-border) 45%,transparent);box-shadow:0 8px 30px color-mix(in srgb,var(--ij-ink) 9%,transparent);border-radius:22px;backdrop-filter:blur(20px)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="minimal"] .ij-header-bar{background:var(--nav-bg);border:0;border-bottom:1px solid var(--ij-border);box-shadow:none;border-radius:0;backdrop-filter:none}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="minimal"] :is(.ij-nav-pill,.ij-icon-pill){border:0;background:transparent;border-radius:4px}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="minimal"] .ij-nav-pill.is-active{color:var(--nav-highlight);box-shadow:inset 0 -2px var(--nav-highlight)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] .ij-header-bar{background:transparent;border:0;box-shadow:none;backdrop-filter:none;gap:12px}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] :is(.ij-brand,.ij-nav-desktop,.ij-header-actions){background:color-mix(in srgb,var(--nav-bg) 94%,transparent);border:1px solid var(--ij-border);border-radius:999px;padding:4px 7px;box-shadow:var(--ij-shadow-card)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] .ij-nav-pill.is-active{background:var(--nav-highlight);border-color:transparent;color:var(--ij-paper)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-opacity"] .ij-header-bar,html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-light-bg"] .ij-header-bar,html.dark[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-dark-bg"] .ij-header-bar{background:color-mix(in srgb,var(--nav-bg) var(--nav-opacity,92%),transparent)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-radius"] .ij-header-bar{border-radius:var(--nav-radius)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-border"] .ij-header-bar{border-style:solid;border-width:var(--nav-border)}
+html[data-site-theme="island-journal"] .ij-header-shell[style*="--nav-blur"] .ij-header-bar{backdrop-filter:blur(var(--nav-blur));-webkit-backdrop-filter:blur(var(--nav-blur))}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-shadow="false"] :is(.ij-header-bar,.ij-brand,.ij-nav-desktop,.ij-header-actions){box-shadow:none}
+.ij-header-shell[data-nav-active="line"] .ij-nav-pill.is-active{background:transparent;border-color:transparent;border-radius:0;color:var(--nav-highlight);box-shadow:inset 0 -2px var(--nav-highlight)}
+.ij-header-shell[data-nav-active="text"] .ij-nav-pill.is-active{background:transparent;border-color:transparent;box-shadow:none;color:var(--nav-highlight)}
+.ij-header-shell[data-nav-active="pill"] .ij-nav-pill.is-active,.ij-header-shell[style*="--nav-accent"]:not([data-nav-active="line"]):not([data-nav-active="text"]) .ij-nav-pill.is-active{background:color-mix(in srgb,var(--nav-highlight) 17%,var(--nav-bg));color:var(--nav-text);border-color:color-mix(in srgb,var(--nav-highlight) 55%,transparent)}
+.ij-header-shell[data-nav-trigger="hover"] .ij-nav-dropdown{top:100%}
+.ij-nav-dropdown::before{content:"";height:7px;position:absolute;top:-7px;left:0;right:0}
+.ij-nav-badge{font-size:10px;line-height:1.4;padding:1px 5px;border-radius:6px;background:var(--ij-mint-soft);color:var(--ij-ink-strong);font-weight:700;white-space:nowrap}
+.ij-nav-badge[style]{color:#fff;text-shadow:0 1px 2px #0008}
+.ij-nav-separator{display:block;height:24px;width:1px;flex-shrink:0;background:var(--ij-border)}
+.ij-nav-dropdown-separator{border:0;border-top:1px dashed var(--ij-border);height:1px;min-width:0;grid-column:1/-1;margin:4px 6px}
+.ij-nook-list{grid-template-columns:1fr!important}
+.ij-nook-list .ij-nook-app{flex-direction:row;justify-content:flex-start;gap:10px}
+.ij-nav-language select{background:transparent;border:0;color:inherit;font:inherit;max-width:100px}
+.ij-nav-language select option{color:var(--ij-ink);background:var(--ij-paper)}
+@media(min-width:1024px){
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="left"] .ij-header-bar,
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="right"] .ij-header-bar,
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="compact"] .ij-header-bar,
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-regions="custom"] .ij-header-bar{display:flex;justify-content:space-between}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="left"] .ij-header-actions{margin-left:auto}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="right"] .ij-nav-desktop{margin-left:auto}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-layout="compact"] .ij-header-bar{width:max-content;max-width:100%;margin-inline:auto;justify-content:center;gap:14px}
+ .ij-header-shell:not([data-ij-nav-overflow="true"]) .ij-nav-drawer-button[data-required="true"]{display:none}
+}
+@media(max-width:1023px){
+ .ij-header-shell[data-nav-enhanced=true] .ij-header-bar{max-width:100%;gap:6px}
+ .ij-header-shell .ij-nav-language select{max-width:62px}
+ .ij-header-shell .ij-nav-shortcut{display:none}
+ .ij-header-shell[data-nav-enhanced=true] .ij-header-actions{gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:78%}
+ .ij-header-shell[data-nav-enhanced=true] .ij-icon-pill{min-width:32px;padding-inline:6px}
+ .ij-header-shell .ij-brand-copy>small{display:none}
+}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-behavior="flow"]{position:relative;top:auto}
+html[data-site-theme="island-journal"] .ij-header-shell:is([data-nav-behavior="sticky"],[data-nav-behavior="hide"]){position:sticky;top:12px;transition:transform .22s ease}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-behavior="floating"]{position:sticky;top:12px}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-behavior="floating"] .ij-header-bar{border-radius:999px;box-shadow:var(--ij-shadow-hover)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-scroll-hidden="true"]:not(:focus-within):not(:hover){transform:translateY(calc(-100% - 28px))}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-top-blur="false"]::before,
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-behavior="flow"]::before{display:none}
+html[data-site-theme="island-journal"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-header-shell[data-nav-hero-transparent="true"] .ij-header-bar{background:color-mix(in srgb,var(--nav-bg) 22%,transparent);box-shadow:none;border-color:transparent;backdrop-filter:blur(6px)}
+@media(prefers-reduced-motion:reduce){.ij-header-shell{transition:none!important}}
+
+/* Explicit owner scroll selection beats inherited visitor hero positioning. */
+html[data-site-theme="island-journal"] body.ij-body .ij-header-shell[data-nav-behavior="flow"]{position:relative;top:auto;left:auto;transform:none;margin:12px auto 0}
+html[data-site-theme="island-journal"] body.ij-body .ij-header-shell:is([data-nav-behavior="sticky"],[data-nav-behavior="floating"],[data-nav-behavior="hide"]){position:sticky;top:12px;left:auto;transform:none;margin:12px auto 0}
+html[data-site-theme="island-journal"][data-ij-has-hero="true"]:not([data-ij-nav-position="content"]) body.ij-body .ij-header-shell:is([data-nav-behavior="sticky"],[data-nav-behavior="floating"],[data-nav-behavior="hide"]){position:fixed;top:12px;left:50%;transform:translateX(-50%);margin:0}
+html[data-site-theme="island-journal"] body.ij-body .ij-header-shell:is([data-nav-behavior="flow"],[data-nav-behavior="sticky"],[data-nav-behavior="floating"],[data-nav-behavior="hide"]) .ij-header-bar{position:relative;top:auto;left:auto;transform:none}
+html[data-site-theme="island-journal"] body.ij-body .ij-header-shell[data-nav-scroll-hidden="true"]:not(:focus-within):not(:hover){transform:translateY(calc(-100% - 28px))}
+html[data-site-theme="island-journal"][data-ij-has-hero="true"]:not([data-ij-nav-position="content"]) body.ij-body .ij-header-shell[data-nav-scroll-hidden="true"]:not(:focus-within):not(:hover){transform:translate(-50%,calc(-100% - 28px))}
+
+@media(min-width:1024px){
+ .ij-header-shell[data-nav-enhanced=true] .ij-header-actions>.ij-icon-pill{flex-shrink:0}
+ .ij-header-shell[data-nav-enhanced=true] .ij-icon-pill--label{white-space:nowrap}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-ij-nav-overflow=true] .ij-header-bar{display:flex;justify-content:space-between}
+ .ij-header-shell[data-ij-nav-overflow=true] .ij-header-actions{margin-left:auto}
+}
+html[data-appearance-preview] .ij-header-shell[data-studio-nav-overflow=true]::after{content:"菜单过宽，已收入便携导航";display:block;position:relative;margin-top:4px;font-size:11px;color:var(--ij-ink-soft);text-align:center}
+
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-shadow=true] .ij-header-bar{box-shadow:var(--ij-shadow-card)}
+.ij-header-shell .ij-brand:empty{visibility:hidden;padding:0}@media(min-width:1024px){
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] .ij-header-bar{display:flex;justify-content:space-between}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] :is(.ij-nav-desktop,.ij-header-actions){margin:0;flex-shrink:0}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-density="compact"] .ij-nav-pill{padding-inline:8px;gap:4px}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-density="compact"] .ij-nav-desktop{gap:2px}
+}
+/* Audit: readable active labels in either color mode; preserve owner accent as
+   the fill/underline, but mix the foreground with the existing ink token. */
+html[data-site-theme="island-journal"] .ij-header-shell{--nav-highlight-ink:color-mix(in srgb,var(--nav-highlight) 42%,var(--ij-ink-strong))}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="minimal"] .ij-nav-pill.is-active,
+html[data-site-theme="island-journal"] .ij-header-shell:is([data-nav-active="line"],[data-nav-active="text"]) .ij-nav-pill.is-active{color:var(--nav-highlight-ink)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"]:not([data-nav-active="line"]):not([data-nav-active="text"]) .ij-nav-pill.is-active{background:color-mix(in srgb,var(--nav-highlight) 25%,var(--nav-bg));color:var(--ij-ink-strong);border-color:color-mix(in srgb,var(--nav-highlight) 55%,transparent)}
+.ij-nav-dropdown[data-studio-nav-menu][hidden]{display:none!important}
+.ij-nav-dropdown-item[aria-current="page"]{background:var(--ij-mint-soft);color:var(--ij-ink-strong)}
+.ij-nav-badge[style]{text-shadow:none}
+.ij-nav-language select:focus-visible,.ij-nook-app:focus-visible{outline:2px solid var(--ij-mint);outline-offset:2px}
+.ij-nook-custom{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.ij-nook-custom>.ij-nook-group,.ij-nook-custom>.ij-nav-dropdown-separator{grid-column:1/-1}
+.ij-nook-custom>.ij-nook-app{min-width:0;min-height:76px;justify-self:stretch}
+.ij-nook-custom.ij-nook-list{display:grid;grid-template-columns:1fr;gap:6px}
+.ij-nook-custom.ij-nook-list>.ij-nook-app,.ij-nook-grid.ij-nook-list>.ij-nook-app{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;padding:6px 10px;min-height:44px;height:auto}
+.ij-nook-list .ij-nook-custom-icon{width:30px;height:30px;border-radius:9px;flex-shrink:0}
+.ij-nook-list .ij-nook-custom-icon svg{width:18px;height:18px}
+.ij-nook-list .ij-nook-app>span:last-child{min-width:0;text-align:left;overflow-wrap:anywhere}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] .ij-header-bar{background:transparent;border:0;box-shadow:none;backdrop-filter:none}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"] :is(.ij-brand,.ij-nav-desktop,.ij-header-actions){background:color-mix(in srgb,var(--nav-bg) var(--nav-opacity,94%),transparent);border-width:var(--nav-border,1px);border-radius:var(--nav-radius,999px);backdrop-filter:blur(var(--nav-blur,0px))}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"][data-nav-shadow="false"] :is(.ij-brand,.ij-nav-desktop,.ij-header-actions){box-shadow:none}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"][data-nav-shadow="true"] :is(.ij-brand,.ij-nav-desktop,.ij-header-actions){box-shadow:var(--ij-shadow-card)}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-style="capsule"][data-nav-shadow="true"] .ij-header-bar{box-shadow:none}
+html[data-site-theme="island-journal"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-header-shell[data-nav-style="capsule"][data-nav-hero-transparent="true"] :is(.ij-brand,.ij-nav-desktop,.ij-header-actions){background:color-mix(in srgb,var(--nav-bg) 22%,transparent);backdrop-filter:blur(6px)}
+html[data-site-theme="island-journal"][data-ij-has-hero="true"]:not(.ij-hero-scrolled) .ij-header-shell[data-nav-style="capsule"][data-nav-hero-transparent="true"] .ij-header-bar{background:transparent;backdrop-filter:none}
+@media(min-width:1024px){
+ html[data-site-theme="island-journal"]:not([data-ij-nav-position="floating"]):has(.ij-header-shell[data-nav-enhanced=true]) .ij-col-sticky,
+ html[data-site-theme="island-journal"]:has(.ij-header-shell:is([data-nav-behavior="sticky"],[data-nav-behavior="hide"],[data-nav-behavior="floating"])) .ij-col-sticky{top:var(--ij-owner-nav-clearance,86px)}
+ html[data-site-theme="island-journal"]:has(.ij-header-shell[data-nav-behavior="flow"]) .ij-col-sticky{top:12px}
+}
+html[data-site-theme="island-journal"]:not([data-ij-nav-position="floating"]):has(.ij-header-shell[data-nav-enhanced=true]) .ij-prose :is(h1,h2,h3,h4,h5,h6),
+html[data-site-theme="island-journal"]:has(.ij-header-shell:is([data-nav-behavior="sticky"],[data-nav-behavior="hide"],[data-nav-behavior="floating"])) .ij-prose :is(h1,h2,h3,h4,h5,h6){scroll-margin-top:calc(var(--ij-owner-nav-clearance,86px) + 6px)}
+html[data-site-theme="island-journal"]:has(.ij-header-shell[data-nav-behavior="flow"]) .ij-prose :is(h1,h2,h3,h4,h5,h6){scroll-margin-top:12px}
+
+/* Long labels retain their full accessible text/title, without forcing the
+   entire desktop menu or portable grid wider than its available viewport. */
+.ij-header-shell:is([data-nav-enhanced=true],[data-ij-nav-custom=true]) .ij-nav-pill>span{max-width:min(20vw,210px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ij-header-shell .ij-nav-pill>svg{flex-shrink:0}
+.ij-header-shell .ij-nav-dropdown{width:max-content;max-width:min(320px,calc(100vw - 24px));max-height:var(--nav-menu-height,min(60vh,420px));overflow:auto;overscroll-behavior:contain;transform:translateX(var(--nav-dropdown-shift,0px))}
+.ij-header-shell .ij-nav-dropdown[data-nav-drop-up=true]{top:auto;bottom:calc(100% + 6px)}
+.ij-header-shell[data-nav-trigger=hover] .ij-nav-dropdown[data-nav-drop-up=true]{top:auto;bottom:100%}
+.ij-header-shell .ij-nav-dropdown-item{min-width:0;text-align:left;white-space:normal}
+.ij-header-shell .ij-nav-dropdown-item>span{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.ij-header-shell .ij-nav-dropdown-item>svg{flex-shrink:0}
+.ij-nook-grid:not(.ij-nook-list) .ij-nook-app>span:last-child,.ij-nook-custom:not(.ij-nook-list)>.ij-nook-app>span:last-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:100%;line-height:1.35;overflow-wrap:anywhere}
+.ij-nook-list .ij-nook-app>span:last-child{display:block;flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+@media(max-width:360px){.ij-nook-grid:not(.ij-nook-list){grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* The list track must not inherit a long label's intrinsic width. */
+.ij-nook-custom.ij-nook-list,.ij-nook-grid.ij-nook-list{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+.ij-nook-list>.ij-nook-app,.ij-nook-custom>.ij-nook-group{min-width:0;max-width:100%}
+
+/* Keep the brand name readable when extra mobile tools are enabled. Tools
+   may wrap in their own space; do not squeeze the brand to a single glyph. */
+@media(max-width:1023px){
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-brand[data-display-name="true"]{flex:0 1 auto;min-width:100px;max-width:44%}
+ html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-header-actions{flex:1 1 128px;min-width:0;max-width:none}
+}
+/* Search cards may contain unbroken identifiers, URLs, categories or long
+   titles; intrinsic grid sizing must not force the modal to clip them. */
+.ij-search-content,.ij-search-results,.ij-search-result,.ij-search-result-heading{min-width:0}
+.ij-search-results{grid-template-columns:minmax(0,1fr);overflow-x:hidden;overscroll-behavior:contain}
+.ij-search-result{grid-template-columns:minmax(0,1fr);max-width:100%;overflow-wrap:anywhere}
+.ij-search-result-heading{flex-wrap:wrap}
+.ij-search-result-heading>strong{min-width:0;flex:1 1 14ch;overflow-wrap:anywhere}
+.ij-search-result-summary{min-width:0;overflow-wrap:anywhere}
+.ij-search-result [class*="animal-tag"]{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:1024px){html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-brand[data-display-name="true"]{max-width:min(32vw,280px)}}
+
+.ij-search-result-heading>strong,.ij-search-result-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+/* Prevent intrinsic text width painting over adjacent tool buttons, including
+   tablet widths where the baseline mobile ellipsis rule does not apply. */
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-brand{overflow:hidden}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-brand>span:not(.ij-brand-badge):not(.ij-brand-copy){display:block;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+html[data-site-theme="island-journal"] .ij-header-shell[data-nav-enhanced=true] .ij-header-bar .ij-brand>.ij-brand-copy{flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden}
+/* Public subscription guide and footer must fit long host names/brand names. */
+.ij-feed-guide,.ij-feed-guide>.ij-widget-card,.ij-feed-guide>.ij-tape-wrap{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ij-feed-xml-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--ij-border-strong);border-radius:999px;background:var(--ij-paper-warm);color:var(--ij-ink-strong);font-size:13px;font-weight:700;padding:7px 12px;text-decoration:none!important}
+.ij-feed-xml-link:focus-visible{outline:2px solid var(--ij-mint);outline-offset:3px}
+.ij-footer-status,.ij-footer-status>span,.ij-footer-bar>div,.ij-footer-credit{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ij-footer-status>svg{flex-shrink:0}
+.ij-footer-credit :is(p,span,div){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}

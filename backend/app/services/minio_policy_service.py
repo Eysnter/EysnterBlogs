@@ -18,8 +18,7 @@ from minio.error import S3Error
 
 from app.core.config import settings
 from app.core.storage_paths import (
-    DIARY_IMAGES_PREFIX,
-    DIARY_IMAGES_V2_PREFIX,
+    ACCESS_CONTROLLED_PREFIXES,
     PUBLIC_READ_PREFIXES,
 )
 
@@ -29,7 +28,7 @@ logger = logging.getLogger(__name__)
 _PUBLIC_PRINCIPALS = ("*", {"AWS": "*"}, {"AWS": ["*"]})
 
 # 必须保持私有的前缀（业务上通过代理记录级鉴权访问，不允许桶级公开读）
-_PRIVATE_PREFIXES = ("md_files/",)
+_PRIVATE_PREFIXES = ACCESS_CONTROLLED_PREFIXES
 
 
 def _is_public_get_object_statement(statement: dict) -> bool:
@@ -58,11 +57,6 @@ class MinIOPolicyService:
         bucket_name = self.bucket_name
         resources = [
             f"arn:aws:s3:::{bucket_name}/{prefix}*" for prefix in PUBLIC_READ_PREFIXES
-        ]
-        # 日记图片存在嵌套子目录，需要额外的 */* 通配
-        resources += [
-            f"arn:aws:s3:::{bucket_name}/{prefix}*/*"
-            for prefix in (DIARY_IMAGES_PREFIX, DIARY_IMAGES_V2_PREFIX)
         ]
         return resources
 

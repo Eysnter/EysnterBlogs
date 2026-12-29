@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from urllib.parse import urlsplit
 
-CHAT_PREFIXES = ("/public/chat", "/api/v1/chat", "/api/v1/chat-admin", "/api/chat")
+CHAT_PREFIXES = ("/public/chat", "/api/v1/chat", "/api/v1/chat-admin", "/api/chat", "/internal/waline-ai", "/api/v1/waline-ai", "/public/waline-ai")
 
 
 def is_chat_private_path(value: str) -> bool:

@@ -63,7 +63,7 @@
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: all 0.16s ease;
+  transition: box-shadow 0.16s ease;
 }
 
 .admin-style-seg-btn:hover {
@@ -242,3 +242,5 @@
 
 .admin-style-form-scope{border:0;padding:0;margin:0;min-inline-size:0;display:grid;gap:16px}
 .admin-style-form-scope:disabled{opacity:1}
+/* A selected label changes foreground/background together during theme changes. */
+.admin-style-page .admin-style-seg-btn{transition-property:box-shadow!important}

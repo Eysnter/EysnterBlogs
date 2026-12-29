@@ -8,7 +8,7 @@ def upgrade_core_schema(conn):
     for model in (VisitAnalyticsSite,VisitAnalyticsSettings,VisitAnalyticsSession,VisitAnalyticsView):
         model.__table__.create(conn,checkfirst=True)
     additions={
-        "visit_analytics_settings":{"performance_enabled":"BOOLEAN NOT NULL DEFAULT 0","article_public_enabled":"BOOLEAN NOT NULL DEFAULT 0","dashboard_enabled":"BOOLEAN NOT NULL DEFAULT 0"},
+        "visit_analytics_settings":{"performance_enabled":"BOOLEAN NOT NULL DEFAULT 0","article_public_enabled":"BOOLEAN NOT NULL DEFAULT 0","dashboard_enabled":"BOOLEAN NOT NULL DEFAULT 0","demo_data_enabled":"BOOLEAN NOT NULL DEFAULT 0"},
         "visit_analytics_sessions":{"site_id":"INTEGER NOT NULL DEFAULT 1"},
         "visit_analytics_views":{"site_id":"INTEGER NOT NULL DEFAULT 1","last_active_at":"DATETIME NULL",
             "country":"VARCHAR(64) NOT NULL DEFAULT '未知'","province":"VARCHAR(64) NOT NULL DEFAULT '未知'"},

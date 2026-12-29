@@ -126,3 +126,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Constrain the table's intrinsic width to its own scrollport. */
+.sponsors-page,.sponsors-page>*,.sp-table-wrap{min-width:0;max-width:100%}
+.sponsors-page>:is(.wc-card,.sp-summary){width:100%;box-sizing:border-box}
+.sp-table-wrap{width:100%;overscroll-behavior-x:contain}
+@media(max-width:720px){
+  .sponsors-page .sp-table{display:block}
+  .sponsors-page .sp-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .sponsors-page .sp-table tbody{display:grid;gap:.75rem}
+  .sponsors-page .sp-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem;padding:.8rem;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--bg-primary)}
+  .sponsors-page .sp-table td{display:flex;align-items:center;gap:.35rem;white-space:normal;max-width:none;min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+  .sponsors-page .sp-table td:nth-child(1),.sponsors-page .sp-table td:nth-child(2),.sponsors-page .sp-table td:nth-child(8){grid-column:1/-1}
+  .sponsors-page .sp-table td:nth-child(1){font-weight:700}
+  .sponsors-page .sp-table td:nth-child(2){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-bottom:.2rem}
+  .sponsors-page .sp-table td:nth-child(3)::before{content:'金额'}
+  .sponsors-page .sp-table td:nth-child(4)::before{content:'来源'}
+  .sponsors-page .sp-table td:nth-child(5)::before{content:'时间'}
+  .sponsors-page .sp-table td:nth-child(6)::before{content:'排序'}
+  .sponsors-page .sp-table td:nth-child(7)::before{content:'状态'}
+  .sponsors-page .sp-table td:nth-child(n+3):nth-child(-n+7)::before{color:var(--text-secondary);font-size:.75rem;flex-shrink:0}
+  .sponsors-page .sp-table-actions{padding-top:.5rem;flex-wrap:wrap;border-top:1px solid var(--hairline)}
+  .sponsors-page .sp-table-actions .wc-btn{min-height:36px}
+}

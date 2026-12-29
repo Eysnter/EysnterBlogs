@@ -135,7 +135,9 @@ class RequestStatsMiddleware(BaseHTTPMiddleware):
 
         # 确保日志表已创建（延迟到第一次请求时）
         if not self._table_created:
-            self._create_request_logs_table()
+            from app.core.config import settings
+            if settings.ENVIRONMENT.lower()!="production":
+                self._create_request_logs_table()
             self._table_created = True
 
         # 获取客户端IP

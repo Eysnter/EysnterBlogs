@@ -2,7 +2,7 @@ FROM node:26-bookworm-slim AS build
 WORKDIR /srv
 RUN npm install -g pnpm@11.28.2
 COPY . .
-RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm exec astro build
+RUN pnpm install --frozen-lockfile --ignore-scripts && BLOG_LOCAL_ASSETS=0 pnpm exec astro build && node --input-type=module -e "import { assertReleaseOutput } from './scripts/release-assets.mjs'; await assertReleaseOutput('dist')"
 FROM node:26-bookworm-slim
 WORKDIR /srv
 COPY --from=build /srv/node_modules node_modules

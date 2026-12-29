@@ -1,15 +1,17 @@
 import type { IslandColorStyle,IslandPaperPattern } from "@utils/appearance";
+import { normalizeIslandArticleListMode } from "./island-article-card-settings.ts";
+import { ISLAND_COLOR_INTENSITIES, normalizeIslandColorIntensity, type IslandColorIntensity } from "./island-color-intensity.ts";
 export const ISLAND_AMBIENT_TEXTURES = ["starlight","cyber-dots","topography","geometric","sakura"] as const;
 export const ISLAND_PAPER_PATTERNS = ["dots","grid","grain","lined","cross","sprinkles","plain",...ISLAND_AMBIENT_TEXTURES] as const;
 export const ISLAND_COLOR_STYLES = ["native","tonalSpot","vibrant","content","expressive","rainbow","fruitSalad","monochrome","neutral","fidelity"] as const;
 export const islandAmbientTexture = (paper:unknown) => (ISLAND_AMBIENT_TEXTURES as readonly unknown[]).includes(paper)?String(paper):"none";
 export interface IslandDisplayPrefs {
- paperPattern?:IslandPaperPattern; colorStyle?:IslandColorStyle; textureOpacity?:number; textureMotion?:boolean;
- language?:'zh-CN'|'zh-TW'|'en'|'ja'; cardStyle?:'rain-postcard'|'glass'|'journal'|'summer-letter'; font?:'original'|'wenkai'; hue?:number; decoration?:'soft'|'flat'; navbarBehavior?:'auto'|'static'; navPosition?:'wallpaper'|'content'|'floating'; wallpaperMode?:'banner'|'fullscreen'|'overlay'|'none'; wallpaperIndex?:number; carousel?:boolean; mobileCompactHero?:boolean; excludeFeatured?:boolean; title?:boolean; waves?:boolean; gradient?:boolean; dim?:number; blur?:number; cardOpacity?:number; entrance?:boolean; introCharacter?:'character-01'|'character-02'|'character-03'|'character-04'|'character-original';introTop?:'wuthering'|'original';introBottom?:'wuthering'|'original'; sakura?:boolean; layout?:'list'|'grid'|'list-right';
+ paperPattern?:IslandPaperPattern; colorStyle?:IslandColorStyle; colorIntensity?:IslandColorIntensity; textureOpacity?:number; textureMotion?:boolean;
+ musicPlayerStyle?:'pocket'|'turntable'; language?:'zh-CN'|'zh-TW'|'en'|'ja'; cardStyle?:'rain-postcard'|'glass'|'journal'|'summer-letter'; font?:'original'|'wenkai'; hue?:number; decoration?:'soft'|'flat'; navbarBehavior?:'auto'|'static'; navPosition?:'wallpaper'|'content'|'floating'; wallpaperMode?:'banner'|'fullscreen'|'overlay'|'none'; wallpaperIndex?:number; carousel?:boolean; mobileCompactHero?:boolean; excludeFeatured?:boolean; title?:boolean; waves?:boolean; gradient?:boolean; dim?:number; blur?:number; cardOpacity?:number; entrance?:boolean; introCharacter?:'character-01'|'character-02'|'character-03'|'character-04'|'character-original';introTop?:'wuthering'|'original';introBottom?:'wuthering'|'original'; sakura?:boolean; layout?:'list'|'grid'|'list-right'|'grid-wide-3';
 }
 export const ISLAND_DISPLAY_KEY='eysnter-island-display-v1';
 export const ISLAND_DISPLAY_COOKIE='eysnter_island_display';
-const enums={paperPattern:ISLAND_PAPER_PATTERNS,colorStyle:ISLAND_COLOR_STYLES,language:['zh-CN','zh-TW','en','ja'],cardStyle:['rain-postcard','glass','journal','summer-letter'],font:['original','wenkai'],decoration:['soft','flat'],navbarBehavior:['auto','static'],navPosition:['wallpaper','content','floating'],wallpaperMode:['banner','fullscreen','overlay','none'],layout:['list','grid','list-right'],introCharacter:['character-01','character-02','character-03','character-04','character-original'],introTop:['wuthering','original'],introBottom:['wuthering','original']} as const;
+const enums={paperPattern:ISLAND_PAPER_PATTERNS,colorStyle:ISLAND_COLOR_STYLES,colorIntensity:ISLAND_COLOR_INTENSITIES,musicPlayerStyle:['pocket','turntable'],language:['zh-CN','zh-TW','en','ja'],cardStyle:['rain-postcard','glass','journal','summer-letter'],font:['original','wenkai'],decoration:['soft','flat'],navbarBehavior:['auto','static'],navPosition:['wallpaper','content','floating'],wallpaperMode:['banner','fullscreen','overlay','none'],layout:['list','grid','list-right','grid-wide-3'],introCharacter:['character-01','character-02','character-03','character-04','character-original'],introTop:['wuthering','original'],introBottom:['wuthering','original']} as const;
 export function cleanIslandDisplayPrefs(raw:unknown):IslandDisplayPrefs {
  const res:Record<string,unknown>={};
  if(!raw||typeof raw!=='object')return res as IslandDisplayPrefs;
@@ -19,6 +21,7 @@ export function cleanIslandDisplayPrefs(raw:unknown):IslandDisplayPrefs {
  for(const [key,min,max] of [['textureOpacity',0,.35],['hue',0,360],['wallpaperIndex',0,120],['dim',0,.72],['blur',0,28],['cardOpacity',.12,1]] as const){
   const n=obj[key];if(typeof n==='number'&&Number.isFinite(n))res[key]=Math.max(min,Math.min(max,key==='wallpaperIndex'?Math.floor(n):n));
  }
+ if(res.layout!==undefined)res.layout=normalizeIslandArticleListMode(res.layout);
  return res as IslandDisplayPrefs;
 }
 export function parseIslandDisplayPrefs(raw:string|undefined):IslandDisplayPrefs{
@@ -27,7 +30,7 @@ export function parseIslandDisplayPrefs(raw:string|undefined):IslandDisplayPrefs
 }
 let currentDefaults:IslandDisplayPrefs={};
 export function readIslandDisplayPrefs(defaults?:IslandDisplayPrefs):IslandDisplayPrefs {
- if(typeof window==='undefined')return defaults||{};
+ if(typeof window==='undefined')return cleanIslandDisplayPrefs(defaults);
  if(defaults)currentDefaults=cleanIslandDisplayPrefs(defaults);
  if((document.documentElement.hasAttribute('data-appearance-preview')||document.documentElement.dataset.ijAllowDisplay==='false'))return {...currentDefaults};
  try{return {...currentDefaults,...parseIslandDisplayPrefs(localStorage.getItem(ISLAND_DISPLAY_KEY)||undefined)}}catch{return {...currentDefaults}}
@@ -35,7 +38,7 @@ export function readIslandDisplayPrefs(defaults?:IslandDisplayPrefs):IslandDispl
 export function applyIslandDisplayPrefs(p:IslandDisplayPrefs){
  if(typeof document==='undefined')return;
  const root=document.documentElement;if(root.dataset.siteTheme!=='island-journal'||root.hasAttribute('data-appearance-preview'))return;
- for(const [name,v] of Object.entries({'font':p.font,'decoration':p.decoration,'navbar-behavior':p.navbarBehavior,'nav-position':root.dataset.ijHasHero==='true'||p.navPosition==='floating'?p.navPosition:'wallpaper','list':p.layout,'mobile-compact-hero':p.mobileCompactHero===true})){
+ for(const [name,v] of Object.entries({'font':p.font,'decoration':p.decoration,'navbar-behavior':p.navbarBehavior,'nav-position':root.dataset.ijHasHero==='true'||p.navPosition==='floating'?p.navPosition:'wallpaper','list':p.layout===undefined?undefined:normalizeIslandArticleListMode(p.layout),'mobile-compact-hero':p.mobileCompactHero===true})){
   if(v===undefined)root.removeAttribute('data-ij-'+name);else root.setAttribute('data-ij-'+name,String(v));
  }
  if(p.language){root.lang=p.language;root.dataset.ijLanguage=p.language;}
@@ -45,6 +48,8 @@ export function applyIslandDisplayPrefs(p:IslandDisplayPrefs){
  root.dataset.texturePreset=islandAmbientTexture(p.paperPattern);
  root.dataset.ijTextureMotion=String(p.textureMotion!==false);
  root.style.setProperty("--texture-opacity",String(p.textureOpacity??.12));
+ root.dataset.ijIntensity=normalizeIslandColorIntensity(p.colorIntensity);
+ root.dataset.ijMusicPlayer=p.musicPlayerStyle??(root.dataset.ijMusicPlayer==='turntable'?'turntable':'pocket');
  const colorStyle=p.colorStyle??"native";
  if(colorStyle==="native"){delete root.dataset.ijPaletteRequest;root.dataset.ijColorStyle="native";for(let i=root.style.length-1;i>=0;i--){const name=root.style.item(i);if(name.startsWith("--ijp-"))root.style.removeProperty(name)}}
  else {const hue=p.hue??190;const requested=colorStyle+"|"+hue;root.dataset.ijPaletteRequest=requested;

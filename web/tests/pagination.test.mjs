@@ -120,5 +120,5 @@ test("the post list page normalises pageSize before paginating", async () => {
 		fileURLToPath(new URL("../src/pages/[...page].astro", import.meta.url)),
 		"utf8",
 	);
-	assert.match(source, /normalizePageSize\(postListConfig\.pageSize\)/);
+	assert.match(source, /normalizePageSize\(appearance\.island\.pageSize\)/);
 });

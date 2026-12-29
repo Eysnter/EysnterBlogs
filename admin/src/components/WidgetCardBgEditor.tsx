@@ -129,12 +129,21 @@ export default function WidgetCardBgEditor({ value, dark = false, onChange, cent
 
       {onPresets&&<details className="wbg-presets"><summary>背景预设库（{presets.length}）</summary><label className="wbg-select-field"><span>选取已有预设</span><select value={presetChoice} onChange={e=>{const n=e.target.value;setPresetChoice(n);const hit=presets.find(p=>p.name===n);if(hit)onChange({...hit.background})}}><option value="">选择背景预设</option>{presets.map(p=><option key={p.name} value={p.name}>{p.name}</option>)}</select></label>{presetChoice&&<button type="button" className="wbg-reset-btn" onClick={()=>{onPresets(presets.filter(p=>p.name!==presetChoice));setPresetChoice('')}}>删除所选预设</button>}<label className="wbg-url-field"><span>保存当前背景为新预设</span><input maxLength={32} value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder="例如：樱粉手账"/></label><button type="button" className="wbg-upload-btn" disabled={!value||!presetName.trim()||presets.length>=24||presets.some(p=>p.name===presetName.trim())} onClick={()=>{if(value&&presetName.trim()){onPresets([...presets,{name:presetName.trim(),background:{...value}}]);setPresetChoice(presetName.trim());setPresetName('')}}}>保存预设</button></details>}
       <div className="wbg-modes" role="radiogroup" aria-label="卡片背景模式">
-        {modes.map((m) => (
+        {modes.map((m, index) => (
           <button
             key={m.key}
             type="button"
             role="radio"
             aria-checked={mode === m.key}
+            tabIndex={mode === m.key || (!modes.some(option => option.key === mode) && index === 0) ? 0 : -1}
+            onKeyDown={event => {
+              const key = event.key;
+              if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+              event.preventDefault();
+              const nextIndex = key === 'Home' ? 0 : key === 'End' ? modes.length - 1 : (index + (key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1) + modes.length) % modes.length;
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
+              selectMode(modes[nextIndex].key);
+            }}
             className={mode === m.key ? 'is-active' : ''}
             onClick={() => selectMode(m.key)}
           >

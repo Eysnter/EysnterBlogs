@@ -267,3 +267,27 @@
   height: 48px;
   width: 280px;
 }
+
+/* A song list must not be clipped to fit tiny viewports. */
+.music-playlist-title,.music-detail-title,.music-detail-desc{overflow-wrap:anywhere;min-width:0}
+.music-detail-meta{flex-wrap:wrap}
+@media(max-width:720px){
+ .music-detail-header-card{padding:1rem;gap:.7rem;flex-wrap:wrap}
+ .music-detail-cover{width:3.5rem;height:3.5rem}
+ .music-detail-info{flex:1 1 140px}
+ .music-detail-header-actions{flex-basis:100%;justify-content:flex-end}
+ .music-track-table-card{min-width:0}
+ .music-track-row{grid-template-columns:1.3rem minmax(0,1fr) minmax(0,.8fr) auto;grid-template-areas:"num title title actions" ". artist duration actions" ". album album actions";padding:.7rem;gap:.25rem .45rem;min-width:0}
+ .music-track-row-header{display:none}
+ .music-track-row .col-num{grid-area:num}
+ .music-track-row .col-title{grid-area:title;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+ .music-track-row .col-artist{grid-area:artist}
+ .music-track-row .col-album{grid-area:album}
+ .music-track-row .col-duration{grid-area:duration;min-width:0}
+ .music-track-row .col-actions{grid-area:actions;align-self:center}
+ .music-track-row .col-actions .wc-btn{min-height:36px}
+}
+.music-page .wc-page-heading,.music-page .wc-page-heading>div{min-width:0}
+@media(max-width:720px){
+ .music-detail-title,.music-detail-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+}

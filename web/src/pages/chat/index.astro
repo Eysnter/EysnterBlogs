@@ -1,5 +1,7 @@
 ---
 import ChatApp from "@components/chat/ChatApp";
+import "@components/chat/chat-island-skin.css";
+import "@components/chat/chat-island-tearoom.css";
 import { chatAdminOrigin,chatSocketUrl } from "@utils/chat-socket-url";
 export const prerender=false;
 // Chat is a standalone application: no inherited blog shell, theme widgets,
@@ -11,7 +13,7 @@ Astro.response.headers.set("Referrer-Policy","no-referrer");
 Astro.response.headers.set("X-Content-Type-Options","nosniff");
 ---
 <!DOCTYPE html>
-<html lang="zh-CN" data-chat-app="true">
+<html lang="zh-CN" data-chat-app="true" data-chat-skin="island">
 <head>
  <meta charset="utf-8"/>
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
@@ -21,7 +23,7 @@ Astro.response.headers.set("X-Content-Type-Options","nosniff");
  <meta name="description" content="Eysnter Blog 岛屿聊天室，与朋友轻松聊天。"/>
  <link rel="manifest" href="/chat.webmanifest"/>
  <link rel="apple-touch-icon" href="/favicon/favicon-light-180.png"/>
- <meta name="theme-color" content="#6d997e"/>
+ <meta name="theme-color" content="#fcfaf2"/>
  <meta name="apple-mobile-web-app-capable" content="yes"/>
  <style is:global>
   html[data-chat-app="true"],html[data-chat-app="true"] body{margin:0;min-height:100%;min-width:0}
@@ -31,7 +33,10 @@ Astro.response.headers.set("X-Content-Type-Options","nosniff");
 </head>
 <body>
  <ChatApp client:load apiBase="/api/chat" wsUrl={wsUrl} adminOrigin={adminOrigin} siteName="Eysnter Blog" homeHref="/" />
- <script>import {registerChatWorker} from "@components/chat/chat-device";void registerChatWorker().catch(()=>undefined);</script>
+ <script>import {registerChatWorker} from "@components/chat/chat-device";void registerChatWorker().catch(()=>undefined);
+ const themeColor=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');const chatRoot=document.querySelector<HTMLElement>(".ec-root");
+ if(themeColor&&chatRoot){const sync=()=>{themeColor.content=chatRoot.dataset.chatScheme==="dark"?"#24211b":"#fcfaf2"};sync();const themeObserver=new MutationObserver(sync);themeObserver.observe(chatRoot,{attributes:true,attributeFilter:["data-chat-scheme"]});window.addEventListener("pagehide",event=>{if(!event.persisted)themeObserver.disconnect()})}
+ </script>
  <noscript>聊天室需要启用 JavaScript。<a href="/">返回博客</a></noscript>
 </body>
 </html>

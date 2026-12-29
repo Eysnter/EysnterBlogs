@@ -1,0 +1,47 @@
+/* Independent visual skin; all player/card geometry and controls remain inherited. */
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable){
+ background:repeating-linear-gradient(9deg,#78533d15 0 1px,transparent 1px 5px),linear-gradient(140deg,#c4a080,#946c4f);
+ border-color:#8f705a;box-shadow:inset 0 0 0 2px #f6d8ad55,0 2px 0 #684c37;isolation:isolate;
+}
+html.dark[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable){
+ background:repeating-linear-gradient(9deg,#e1c5a410 0 1px,transparent 1px 5px),linear-gradient(140deg,#735644,#47372e);
+ border-color:#8e7661;box-shadow:inset 0 0 0 2px #b591652e,0 2px 0 #332820
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable)::before{
+ content:"";position:absolute;inset:3px;border:1px solid #5b44385c;border-radius:7px;pointer-events:none;
+ background:radial-gradient(circle at 3px 3px,#edd6b6 0 1px,transparent 1.4px),radial-gradient(circle at calc(100% - 3px) 3px,#edd6b6 0 1px,transparent 1.4px),radial-gradient(circle at 3px calc(100% - 3px),#edd6b6 0 1px,transparent 1.4px)
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record{
+ z-index:1;border:1.5px solid #121918;background:repeating-radial-gradient(circle at 50% 50%,#26302f 0 2px,#151b1b 2.5px 3.5px);color:#f0d9ae;box-shadow:0 2px 5px #30261d85,inset 0 0 0 2px #dedac81a;animation:ij-spin-disc 12s linear infinite;animation-play-state:paused
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record.is-playing{animation-play-state:running}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record::before{
+ content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 24deg,transparent 0 15%,#faf8df1c 18%,transparent 32% 63%,#faf8df16 70%,transparent 87%)
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record img{inset:29%;width:42%;height:42%;border:1px solid #d3b58a;box-shadow:0 0 0 1px #171b19}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record::after{background:#f2e6cf;border-color:#635746}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-arm,.ij-music-arm){
+ z-index:2;background:linear-gradient(90deg,#725d4c,#e9e0ca 37%,#a39178 62%,#f7e8ca);border-color:#756251;box-shadow:1px 2px 3px #30261d70;transform:rotate(-10deg);transition:transform .45s cubic-bezier(.22,1,.36,1)
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-body[data-playing=true] .ij-music-pocket-arm{transform:rotate(calc(23deg + var(--ij-stylus-travel,0deg)))}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-arm.is-playing{transform:rotate(calc(25deg + var(--ij-stylus-travel,0deg)))}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-arm::before,html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-pocket-arm::before{
+ content:"";position:absolute;top:-3px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f8ede0,#9f886f);border:1px solid #66523e;box-shadow:0 1px 2px #30261d50
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-arm::before{width:13px;height:13px;left:-5px}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-arm,.ij-music-pocket-arm)::after{
+ background:linear-gradient(155deg,#434c49,#252c2b);border:1px solid #1c2724;box-shadow:inset 0 -2px #bba285;transform:rotate(-12deg)
+}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-turntable>i{background:#83694e;border:1px solid #554536;z-index:3}
+html[data-site-theme="island-journal"][data-ij-music-player="turntable"] .ij-music-turntable:has(.is-playing)>i{background:#b0d6a1;box-shadow:0 0 6px #cce7ad8c}
+@media(prefers-reduced-motion:reduce){html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-deck,.ij-music-turntable) .ij-music-record{animation:none!important}html[data-site-theme="island-journal"][data-ij-music-player="turntable"] :is(.ij-music-pocket-arm,.ij-music-arm){transition:none}}
+/* In-panel thumbnails: just the two decks, no media or playback. */
+.ij-music-style-sample{position:relative;display:block;margin:3px auto;width:64px;height:49px;border-radius:8px;background:#e5d5b8;border:1px solid #bbac91;box-shadow:0 2px #a89578}
+.ij-music-style-sample.is-retro{background:repeating-linear-gradient(9deg,#6d493924 0 1px,transparent 1px 5px),linear-gradient(140deg,#c8a180,#946c4f);border-color:#8f705a;box-shadow:0 2px #684c37}
+.ij-music-style-sample i{position:absolute;width:38px;height:38px;border-radius:50%;top:5px;left:7px;background:repeating-radial-gradient(circle,#40382f 0 3px,#655445 4px 5px);border:1px solid #282721}
+.ij-music-style-sample.is-retro i{background:repeating-radial-gradient(circle,#26302f 0 2px,#151b1b 2.5px 3.5px)}
+.ij-music-style-sample i::after{content:"";position:absolute;inset:30%;background:#d7bd93;border:1px solid #e4d8b5;border-radius:50%}
+.ij-music-style-sample b{position:absolute;right:11px;top:8px;width:3px;height:27px;border-radius:3px;background:#88715a;transform:rotate(22deg);transform-origin:top}
+.ij-music-style-sample.is-retro b{background:linear-gradient(90deg,#756451,#e9e0ca,#a39178);box-shadow:1px 1px 1px #40382f}
+.ij-music-style-sample b::after{content:"";position:absolute;bottom:0;left:-2px;width:7px;height:7px;border-radius:2px;background:#403e37}
+.ij-music-style-sample em{position:absolute;right:6px;bottom:6px;width:5px;height:5px;border-radius:50%;background:#768e66}

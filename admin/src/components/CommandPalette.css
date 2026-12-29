@@ -184,3 +184,14 @@
     transform: scale(1) translateY(0);
   }
 }
+
+/* Constrain the shared search dialog to the viewport, without hiding its results. */
+.cmd-palette-backdrop{padding-bottom:1rem}
+.cmd-palette-dialog{max-height:calc(100dvh - 12vh - 1rem);min-height:0}
+.cmd-palette-header,.cmd-palette-footer{flex:none;min-width:0}
+.cmd-palette-input{min-width:0}
+.cmd-palette-list{min-height:0;flex:1 1 auto;overscroll-behavior:contain}
+.cmd-palette-item-left{min-width:0;overflow-wrap:anywhere}
+.cmd-palette-footer{flex-wrap:wrap;gap:.5rem}
+@media(max-width:700px),(pointer:coarse){.cmd-palette-header,.cmd-palette-footer{padding-inline:.8rem}.cmd-palette-item{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.cmd-palette-dialog,.cmd-palette-backdrop{animation:none}}

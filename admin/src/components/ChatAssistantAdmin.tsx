@@ -24,7 +24,7 @@ export default function ChatAssistantAdmin({rooms}:{rooms:ChatRoom[]}){
  <div className="cha-card-body">{status&&<p role="status">{status}</p>}{draft&&<form onSubmit={e=>{e.preventDefault();void save()}}>
  <div className="cha-meta"><span className={'cha-badge '+(draft.provider_available?'good':'muted')}>{draft.provider_available?'模型服务已配置':'模型服务未配置'}</span></div>
  <label className="cha-consent"><input type="checkbox" checked={draft.enabled} onChange={e=>edit('enabled',e.target.checked)}/>启用聊天室 AI 助手</label>
- <label className="cha-consent"><input type="checkbox" checked={draft.allow_guests} onChange={e=>edit('allow_guests',e.target.checked)}/>允许访客显式提问</label>
+ <label className="cha-consent"><input type="checkbox" checked={draft.allow_guests} onChange={e=>edit('allow_guests',e.target.checked)}/>允许临时访客显式提问（关闭后注册成员仍可使用）</label>
  <div className="cha-form-grid">
  <label className="cha-field">助手名称<input required maxLength={40} className="wc-input" value={draft.name} onChange={e=>edit('name',e.target.value)}/></label>
  <label className="cha-field">模型提供商<select className="wc-input" value={draft.provider} onChange={e=>{edit('provider',e.target.value as Settings['provider']);edit('model','')}}><option value="glm">GLM</option><option value="deepseek">DeepSeek</option></select></label>

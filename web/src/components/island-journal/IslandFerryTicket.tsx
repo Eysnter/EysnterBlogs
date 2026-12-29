@@ -128,10 +128,10 @@ export const IslandFerryTicket: React.FC<Props> = ({
 
 						<div className="ij-ferry-heading-block">
 							<div className="ij-ferry-kicker">
-								<span>{profileName || siteName}</span>
+								<span title={profileName || siteName}>{profileName || siteName}</span>
 								{days > 0 && <span className="ij-ferry-day-pill">航行第 {days} 天</span>}
 							</div>
-							<h1 className="ij-ferry-title">{heading}</h1>
+							<h1 className="ij-ferry-title" title={heading}>{heading}</h1>
 						</div>
 					</div>
 

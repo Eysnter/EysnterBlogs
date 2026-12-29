@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import CommandPalette from './CommandPalette';
-import CozyShell from './CozyShell';
+
 import PaperIslandShell from './PaperIslandShell';
 import { getCurrentUser } from '../utils/auth';
 import { getTheme,getAppliedTheme,setTheme,THEME_PREFERENCE_EVENT,type Theme } from '../utils/theme';
@@ -46,12 +46,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     setThemeState(next);
   };
 
-  const Shell = uiStyle.layoutMode === 'paper-island' ? PaperIslandShell : CozyShell;
+
   return <>
-    <Shell uiStyle={uiStyle} theme={theme} onToggleTheme={handleToggleTheme}
+    <PaperIslandShell uiStyle={uiStyle} theme={theme} onToggleTheme={handleToggleTheme}
       onOpenCmd={() => setCmdOpen(true)} user={user} workbenchRoute={workbenchRoute}>
       {children}
-    </Shell>
+    </PaperIslandShell>
     <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} isSuperuser={!!user?.is_superuser} />
   </>;
 }

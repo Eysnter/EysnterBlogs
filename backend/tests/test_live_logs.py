@@ -117,6 +117,8 @@ class TestLiveLogs:
     def test_excluded_ips_filtered(self, live_client, db, monkeypatch):
         from app.core.config import settings as app_settings
 
+        # Production filters loopback/backend self-calls; development intentionally retains local preview traffic.
+        monkeypatch.setattr(app_settings, "ENVIRONMENT", "production")
         monkeypatch.setattr(app_settings, "VISITOR_EXCLUDED_IPS", "testclient")
         monkeypatch.setattr(app_settings, "BACKEND_BASE_URL", "http://1.2.3.4:8000")
         _seed_request_logs(
@@ -130,6 +132,12 @@ class TestLiveLogs:
         resp = live_client.get("/api/v1/site-stats/live-logs")
         paths = [item["path"] for item in resp.json()["logs"]]
         assert paths == ["/real-visitor"]
+
+        monkeypatch.setattr(app_settings, "ENVIRONMENT", "development")
+        development = live_client.get("/api/v1/site-stats/live-logs").json()
+        assert [item["path"] for item in development["logs"]] == [
+            "/real-visitor", "/loopback", "/ssr-self-call"
+        ]
 
     def test_log_item_shape(self, live_client, db):
         _seed_request_logs([("114.114.114.114", "/posts", 1)])

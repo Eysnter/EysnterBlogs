@@ -1,7 +1,10 @@
 ---
 import WidgetLayout from "./WidgetLayout.astro";
 import { activeAppearancePreview } from "@utils/appearance-preview-context";
-const design = activeAppearancePreview()?.purpose === "design";
+import {requestProfile} from "@utils/preview";
+import {isLocalDemoData,localDemoRequestAllowed} from "@utils/local-demo-data";
+const demo=localDemoRequestAllowed(Astro.request)&&isLocalDemoData(await requestProfile(Astro.request).catch(()=>null),Astro.request);
+const design = activeAppearancePreview()?.purpose === "design" || demo;
 
 interface Props {
 	class?: string;
@@ -26,6 +29,7 @@ const COLLAPSED_HEIGHT = "9.8rem";
 	<div
 		class="weather-container"
 		data-weather-init
+        data-weather-simulated={demo?"true":undefined}
 		data-city={city}
 		data-adcode={adcode}
 		data-extended={extended ? "true" : "false"}
@@ -52,7 +56,7 @@ const COLLAPSED_HEIGHT = "9.8rem";
 					<svg class="location-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 						<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
 					</svg>
-					<span class="city-name" data-city>{design ? "示例城市" : "--"}</span>
+					<span class="city-name" data-city>{demo?"示例海岛 · 模拟数据":design ? "示例城市" : "--"}</span>
 					<span class="district" data-district></span>
 				</div>
 				<div class="weather-icon-wrapper" data-weather-icon-slot aria-hidden="true">
@@ -543,7 +547,7 @@ const COLLAPSED_HEIGHT = "9.8rem";
 
 	function initAllWeatherWidgets() {
 		document.querySelectorAll<HTMLElement>("[data-weather-init]").forEach((container) => {
-			if (container.dataset.weatherInited === "true") return;
+			if (container.dataset.weatherInited === "true" || container.dataset.weatherSimulated === "true") return;
 			container.dataset.weatherInited = "true";
 
 			const adcode = container.dataset.adcode || "";

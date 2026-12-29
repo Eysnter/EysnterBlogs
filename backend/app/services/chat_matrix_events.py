@@ -73,6 +73,7 @@ def attachment_ids(db,message):
 def action(db,state,message,identity_id,remote,kind,payload,sender=None):
     delivery=sender or sender_details(db,state,identity_id)
     if not delivery:return False
+    if kind in ("edit","reaction","receipt") and (not mx().outbound_actor_allowed(db,db.get(ChatIdentity,identity_id),message.room_id) or not mx().reserve_outbound(db,state,identity_id)):return False
     actor,account_id,generation=delivery
     db.add(ChatMatrixAction(generation=state.generation,room_id=message.room_id,matrix_room_id=remote,message_id=message.id,identity_id=identity_id,kind=kind,payload=payload,sender_user_id=actor,account_id=account_id,account_generation=generation,txn_id="eysnter-"+uuid4().hex));return True
 
@@ -306,7 +307,7 @@ async def apply_events(db,state,ready,result,client,staged):
                 old=mx().event_mapping(db,state,local,remote,rel.get("event_id")) if isinstance(rel.get("event_id"),str) else None
                 if not old or old.redacted or not old.local_message_id or old.sender_user_id!=sender or (old.actor_key and old.actor_key!=actor_info["key"]):continue
                 message=db.get(ChatMessage,old.local_message_id);body=mx().clean_text(actor_info["body"],max_length)
-                if not message or message.retracted_at or not body:continue
+                if not message or message.retracted_at or not body or mx().identity_blocked(db,db.get(ChatIdentity,message.identity_id),local):continue
                 stamp=event.get("origin_server_ts");stamp=stamp if type(stamp) is int and 0<stamp<=int(datetime.now(timezone.utc).timestamp()*1000)+300000 else int(datetime.now(timezone.utc).timestamp()*1000)
                 if old.edited_event_ts and stamp<=int(old.edited_event_ts):continue
                 message.text=body;message.edited_at=datetime.utcnow();old.edited_event_ts=str(stamp)
@@ -352,9 +353,13 @@ async def drain_actions(db,state,bot_client,ready,client_factory=None):
     for job in jobs:
         db.refresh(job)
         if job.state!="pending":continue
+        if job.kind in ("media","edit","reaction","receipt") and job.created_at<datetime.utcnow()-mx().MAX_DELIVERY_AGE:
+            job.state="cancelled";job.error="delivery_expired";db.commit();continue
         message=db.get(ChatMessage,job.message_id);identity=db.get(ChatIdentity,job.identity_id)
         if not message or message.room_id!=job.room_id or not identity or identity.source!="local" or not mx().room_eligible(db,job.room_id) or not mx().chat_enabled(db):
             job.state="cancelled";job.error="message_or_room_unavailable";db.commit();continue
+        if job.kind in ("media","edit","reaction","receipt") and not mx().outbound_actor_allowed(db,identity,job.room_id):
+            job.state="cancelled";job.error="actor_not_permitted";db.commit();continue
         if remote_rooms.get(job.room_id)!=job.matrix_room_id:
             job.error="room_not_public_joined_or_encrypted";job.next_attempt_at=datetime.utcnow()+timedelta(seconds=60);db.commit();continue
         original=mx().message_mapping(db,state,message.id)
@@ -364,11 +369,15 @@ async def drain_actions(db,state,bot_client,ready,client_factory=None):
             job.state="cancelled";job.error="message_withdrawn";db.commit();continue
         if job.kind=="reaction" and not db.query(ChatReaction).filter_by(message_id=message.id,identity_id=identity.id,emoji=job.payload.get("emoji")).first():
             job.state="cancelled";job.error="delivery_unknown" if job.attempts else "reaction_removed";db.commit();continue
+        if job.kind in ("media","edit","reaction","receipt") and not mx().dispatch_allowed(db,identity.id):
+            job.next_attempt_at=datetime.utcnow()+timedelta(seconds=5);job.error="delivery_rate_limited";db.commit();continue
         job.attempts+=1;db.commit()
         try:
             async with delivery_client(db,state,bot_client,job,client_factory) as client:
                 if not await client.room_ready(job.matrix_room_id,bool(state.allow_invite_rooms)):raise mx().MatrixError("room_not_public_joined_or_encrypted")
                 if not mx().room_eligible(db,job.room_id) or not mx().chat_enabled(db):raise mx().MatrixError("message_or_room_unavailable",403)
+                if job.kind in ("media","edit","reaction","receipt") and not mx().outbound_actor_allowed(db,db.get(ChatIdentity,identity.id,populate_existing=True),job.room_id):
+                    job.state="cancelled";job.error="actor_not_permitted";db.commit();continue
                 if job.kind=="redact_relation":
                     target=relation(db,state,job.room_id,job.matrix_room_id,job.payload.get("event_id"))
                     if not target or target.redacted:job.state="sent";job.error=None;db.commit();continue

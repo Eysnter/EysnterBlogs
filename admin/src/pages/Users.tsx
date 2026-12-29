@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Mail, Calendar, Crown, User as UserIcon, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { Service } from '../services';
+import { getCurrentUser } from '../utils/auth';
 import type { User as UserModel } from '../services/models/User';
 import { useToast } from '../components/useToast';
 import { ConfirmModal } from '../components/Modal';
@@ -10,6 +11,8 @@ import './Users.css';
 
 export default function Users() {
   const [users, setUsers] = useState<UserModel[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  useEffect(() => { let active = true; void getCurrentUser().then(current => { if (active) setCurrentUserId(current.id); }).catch(() => {}); return () => { active = false; }; }, []);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   useAdminPaginationScroll(page);
@@ -42,7 +45,7 @@ export default function Users() {
   }, [loadUsers]);
 
   const confirmDelete = async () => {
-    if (!deleteTargetId) return;
+    if (!deleteTargetId || currentUserId === null || deleteTargetId === currentUserId) return;
     try {
       await Service.deleteUserApiV1UsersUserIdDelete(deleteTargetId);
       toast.success('用户已成功删除');
@@ -67,6 +70,7 @@ export default function Users() {
         <p className="wc-list-row-desc"><Mail size={14} /> {user.email || '无邮箱'}</p>
         <div className="wc-list-row-meta">
           <span className="user-id">ID: {user.id}</span>
+          {currentUserId === user.id && <span className="wc-badge wc-badge-muted">当前账号</span>}
           <span className={user.is_superuser ? 'wc-badge wc-badge-warning' : 'wc-badge wc-badge-muted'}>
             {user.is_superuser ? <><Crown size={10} /> 超级用户</> : <><UserIcon size={10} /> 普通用户</>}
           </span>
@@ -75,7 +79,7 @@ export default function Users() {
       </div>
       <div className="wc-list-row-actions">
         <Link to={`/users/${user.id}/edit`} className="wc-icon-btn" title="编辑"><Pencil size={15} /></Link>
-        <button type="button" className="wc-icon-btn wc-icon-btn-danger" onClick={() => setDeleteTargetId(user.id)} title="删除"><Trash2 size={15} /></button>
+        <button type="button" className="wc-icon-btn wc-icon-btn-danger" disabled={currentUserId === null || currentUserId === user.id} onClick={() => setDeleteTargetId(user.id)} title={currentUserId === user.id ? "不能删除当前登录账号" : currentUserId === null ? "正在核验当前账号" : "删除"} aria-label={currentUserId === user.id ? "不能删除当前登录账号" : "删除用户"}><Trash2 size={15} /></button>
       </div>
     </div>
   );

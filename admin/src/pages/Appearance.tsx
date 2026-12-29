@@ -1,13 +1,16 @@
+import { normalizeIslandNavigation,normalizeIslandNavigationWidth,normalizeNavigationOptions,normalizeNavigationOverrides,navigationDraftIssues,type NavigationOptions,type NavigationOverrides,type IslandNavigationItem,type IslandNavigationWidth } from '../utils/islandNavigation';
 import { resetArticleScope } from '../utils/articleScopeReset';
 import { publicBlogHref } from '../utils/publicBlogNavigation';
 import {FontPreviewCard} from '../components/FontPreviewCard';
 import {IslandClockStyleControls} from '../components/IslandClockStyleControls';
+import {IslandMusicStyleControls} from '../components/IslandMusicStyleControls';
 import { InspectorDefaultsProvider, InspectorDefault, useInspectorDefaults, WidgetCollapseDefault, defaultWidgetCount } from '../components/InspectorDefaults';
 import {AppearanceDraftGuard,useAppearanceConfirmation} from '../components/AppearanceSafeguard';
 import {useAppearanceHistory,equalAppearanceValue} from '../utils/useAppearanceHistory';
+import {buildAppearancePatch} from '../utils/appearanceSavePatch';
 import {HistoryButtons,useHistoryShortcuts,useInputEditGroup} from '../components/AppearanceHistoryTools';
 
-import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, type IslandArticleCardSettings } from "../utils/islandArticleCardSettings";
+import { DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS, normalizeIslandArticleCardSettings, normalizeIslandPostList, type IslandArticleCardSettings } from "../utils/islandArticleCardSettings";
 import StudioContextControls from '../components/StudioContextControls';
 import {IslandLayoutControls,IslandFeedControls,IslandArticleWidthControl} from '../components/IslandLayoutControls';
 import {IslandTypographyControls} from '../components/IslandTypographyControls';
@@ -60,7 +63,7 @@ import {
   sanitizeCustomWidgets,
   sanitizeCenterCardBackgrounds, sanitizeCenterCardMinHeights, type CenterCardMinHeights,
   sanitizeCardBgPresets,
-  applyCenterCardBackgroundChange,
+  applyCenterCardBackgroundChange, applyCenterCardHeightChange,
   clearSideBackgrounds,
   findDuplicateSideBackgrounds,
   type CenterCardBackgrounds,
@@ -137,6 +140,7 @@ interface SidebarWidgetConfig {
 export type IslandAccentId = 'mint' | 'peach' | 'amber' | 'matcha' | 'lavender';
 export type IslandPaperPattern = 'dots' | 'grid' | 'grain' | 'lined' | 'cross' | 'sprinkles' | 'plain' | 'starlight' | 'cyber-dots' | 'topography' | 'geometric' | 'sakura';
 export type IslandColorStyle = 'native' | 'tonalSpot' | 'vibrant' | 'content' | 'expressive' | 'rainbow' | 'fruitSalad' | 'monochrome' | 'neutral' | 'fidelity';
+export type IslandColorIntensity = 'calm' | 'journal' | 'vivid';
 export type IslandWallpaperStyle = 'aemeath-hero' | 'journal-hero' | 'banner-waves' | 'glass-overlay' | 'none';
 export type IslandCardPatternMode = 'colorful' | 'cream' | 'dashed';
 export type IslandCursorStyle = 'system' | 'island-default' | 'island-raindrop';
@@ -144,6 +148,7 @@ export type IslandClockStyle = "digital" | "analog" | "flip" | "lcd";
 export type IslandChartTooltipMode = 'docked' | 'floating' | 'corner' | 'smart';
 
 export interface IslandThemeSettings extends IslandArticleCardSettings {
+  archiveDefaultFold: "all-open"|"latest-year"|"collapsed";
   pageWidthSingle: number;
   pageWidthDual: number;
   pageWidthSolo: number;
@@ -152,7 +157,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   articleMaxWidth: number;
   columnGap: number;
   pageSize: number;
-  listMode: "grid" | "list" | "list-right";
+  listMode: "grid" | "list" | "list-right" | "grid-wide-3";
   globalCoverDisplay: "follow" | "hide" | "show";
   showCategoryBar: boolean;
   mobileMainFirst: boolean;
@@ -165,10 +170,15 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   accent: IslandAccentId;
   paperPattern: IslandPaperPattern;
   colorStyle: IslandColorStyle;
+  colorIntensity: IslandColorIntensity;
   textureOpacity: number;
   textureMotion: boolean;
   wallpaperStyle: IslandWallpaperStyle;
   wallpaperNavPosition: 'wallpaper' | 'content';
+  navigationWidth: IslandNavigationWidth;
+  navigationLinks: IslandNavigationItem[]|null;
+  navigationOptions: NavigationOptions;
+  navigationOverrides: NavigationOverrides;
   allowVisitorDisplaySettings: boolean;
   referencePackEnabled: boolean;
   homeCardStyle: 'auto' | 'rain-postcard' | 'glass' | 'journal' | 'summer-letter';
@@ -194,6 +204,7 @@ export interface IslandThemeSettings extends IslandArticleCardSettings {
   cursor: IslandCursorStyle;
   profileCardStyle: ProfileCardStyle;
   chartTooltipMode: IslandChartTooltipMode;
+  musicPlayerStyle: "pocket" | "turntable";
 }
 
 const DEFAULT_ISLAND_FONTS: AppearanceSettings["fonts"]={
@@ -203,7 +214,7 @@ const DEFAULT_ISLAND_FONTS: AppearanceSettings["fonts"]={
  headingPreset:"inherit",headingWeight:800,cardTitleSize:17.5,baseFontSize:15.5,articleLineHeight:1.85,codeFontSize:14,
 };
 export function restoreIslandDecorDefaults(current:IslandThemeSettings):IslandThemeSettings{
- const keys=['accent','paperPattern','colorStyle','textureOpacity','textureMotion','wallpaperStyle','wallpaperNavPosition','allowVisitorDisplaySettings','referencePackEnabled','homeCardStyle','wallpaperWaves','wallpaperStickers','wallpaperScrollZoom','wallpaperDim','wallpaperGlassBlur','wallpaperGlassOpacity','cardPatternMode','showWashiTape','showTornEdge','showHighlighter','showHomeCarousel','collapseEmptySidebars','cursor','chartTooltipMode'] as const;
+ const keys=['accent','paperPattern','colorStyle','colorIntensity','textureOpacity','textureMotion','wallpaperStyle','wallpaperNavPosition','allowVisitorDisplaySettings','referencePackEnabled','homeCardStyle','wallpaperWaves','wallpaperStickers','wallpaperScrollZoom','wallpaperDim','wallpaperGlassBlur','wallpaperGlassOpacity','cardPatternMode','showWashiTape','showTornEdge','showHighlighter','showHomeCarousel','collapseEmptySidebars','cursor','chartTooltipMode','musicPlayerStyle'] as const;
  return {...current,...Object.fromEntries(keys.map(k=>[k,DEFAULT_ISLAND_SETTINGS[k]]))};
 }
 export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
@@ -216,6 +227,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
     columnGap: 22,
     pageSize: 8,
     ...DEFAULT_ISLAND_ARTICLE_CARD_SETTINGS,
+  archiveDefaultFold:"all-open",
     listMode: "grid",
     globalCoverDisplay: "follow",
     showCategoryBar: true,
@@ -229,10 +241,15 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   accent: 'mint',
   paperPattern: 'dots',
   colorStyle:'native',
+  colorIntensity:'calm',
   textureOpacity:0.12,
   textureMotion:true,
   wallpaperStyle: 'aemeath-hero',
   wallpaperNavPosition: 'wallpaper',
+  navigationWidth:'content',
+  navigationLinks:null,
+  navigationOptions:{},
+  navigationOverrides:{},
   allowVisitorDisplaySettings: true,
   referencePackEnabled: true,
   homeCardStyle: 'auto',
@@ -260,6 +277,7 @@ export const DEFAULT_ISLAND_SETTINGS: IslandThemeSettings = {
   cursor: 'island-default',
   profileCardStyle: 'witchcat',
   chartTooltipMode: 'docked',
+  musicPlayerStyle: 'pocket',
 };
 
 export interface AppearanceSettings {
@@ -421,6 +439,7 @@ export interface AppearanceSettings {
     calendarMilestones: Array<{ month: number; day: number; label: string; emoji?: string }>;
     greetingSignature: string;
     comments: {
+      provider: 'native' | 'waline';
       enable: boolean;
       requireModeration: boolean;
       guestbookWelcome: string;
@@ -453,8 +472,8 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     textureOpacity: 0.12,
     textureMotion: true,
     skinPreset: 'default',
-    siteTheme: 'shirone',
-    allowVisitorSiteThemeSwitch: true,
+    siteTheme: 'island-journal',
+    allowVisitorSiteThemeSwitch: false,
     siteThemeVersion: 1,
   },
   island: { ...DEFAULT_ISLAND_SETTINGS },
@@ -614,6 +633,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
     calendarMilestones: [{ month: 3, day: 20, label: '博客建站纪念日', emoji: '🎂' }],
     greetingSignature: '',
     comments: {
+      provider: 'native',
       enable: true,
       requireModeration: false,
       guestbookWelcome: '欢迎来到 Eysnter 的星光留言板！无论路过打卡、交流技术还是交换友链，都欢迎留下你的脚印 ✨',
@@ -1111,6 +1131,14 @@ function mergeWithDefaults(raw: Partial<AppearanceSettings> | null | undefined):
       ...(s.sidebar?.side!==undefined?{sidebarSide:s.sidebar.side}:{}),
       ...(s.island||{}),
       ...normalizeIslandArticleCardSettings(s.island),
+      navigationWidth:normalizeIslandNavigationWidth(s.island?.navigationWidth),
+      navigationLinks:normalizeIslandNavigation(s.island?.navigationLinks),
+      navigationOptions:normalizeNavigationOptions(s.island?.navigationOptions),
+      navigationOverrides:normalizeNavigationOverrides(s.island?.navigationOverrides),
+      archiveDefaultFold:s.island?.archiveDefaultFold==="latest-year"||s.island?.archiveDefaultFold==="collapsed"?s.island.archiveDefaultFold:"all-open",
+      listMode: normalizeIslandPostList(s.island?.listMode),
+      colorIntensity: s.island?.colorIntensity === "journal" || s.island?.colorIntensity === "vivid" ? s.island.colorIntensity : "calm",
+      musicPlayerStyle: s.island?.musicPlayerStyle==="turntable"?"turntable":"pocket",
       fonts: s.island?.fonts
         ? {...DEFAULT_ISLAND_FONTS,...s.island.fonts}
         : {...DEFAULT_ISLAND_FONTS,...s.fonts,baseFontSize:15.5,cardTitleSize:17.5,headingWeight:800,articleLineHeight:s.fonts?.articleLineHeight!==undefined&&s.fonts.articleLineHeight!==1.75?s.fonts.articleLineHeight:1.85},
@@ -1483,7 +1511,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
   const parentDefaults=useInspectorDefaults();
   const ref = useRef<HTMLDialogElement>(null);
   const {scope,col,id} = target;
-  const theme=target.theme??settings.theme.siteTheme??'shirone';
+  const theme='island-journal';
   const island=theme==='island-journal',widgetKey=island?'islandPageWidgets':'pageWidgets';
   const meta = resolveWidgetCatalogEntry(id);
   const selected = settings[widgetKey][scope][col].find(w => w.id === id);
@@ -1513,7 +1541,7 @@ function WidgetSettingsDialog({target,initial,onApply,onClose}: {
       {(island?id==='profile':['profile','tags','announcement','toc'].includes(id)) && <p className="appearance-hint">{island?'海岛资料卡样式独立设置。社交链接为两主题共用。':'样式作用于使用该组件的所有页面。'}</p>}
       {id==='profile' && <>            <div className="appearance-field">
               <label>侧边栏个人资料卡样式</label>
-              <ProfileCardStyleFields settings={settings} setSettings={setSettings} theme={target.theme??settings.theme.siteTheme??"shirone"}/>
+              <ProfileCardStyleFields settings={settings} setSettings={setSettings} theme={"island-journal"}/>
             </div>
             <div className="appearance-field">
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
@@ -1698,7 +1726,7 @@ function ScopeBlock({
   filter: ThemeScopeFilter;
   children: React.ReactNode;
 }) {
-  if (filter !== 'all' && filter !== scope) return null;
+  if (scope === 'shirone' || (filter !== 'all' && filter !== scope)) return null;
   const meta = THEME_SCOPE_BADGE[scope];
   return (
     <div style={{ position: 'relative' }}>
@@ -1746,10 +1774,10 @@ export default function Appearance() {
 
   const history=useAppearanceHistory<AppearanceDraft>(draftOf(DEFAULT_SETTINGS),{limit:60,groupWindowMs:800});
   const {settings,desktopUrlInput,mobileUrlInput}=history.value;
-  const requestedTheme=searchParams.get('theme');
-  const quickTheme:SiteThemeId=requestedTheme==='shirone'||requestedTheme==='island-journal'?requestedTheme:(settings.theme.siteTheme==='island-journal'?'island-journal':'shirone');
+  // Legacy theme deep links render the active island editor without rewriting saved settings.
+  const quickTheme='island-journal' as SiteThemeId;
   const isQuickTab=activeTab==='theme'||activeTab==='layout';
-  const chooseQuickTheme=(theme:SiteThemeId)=>setSearchParams(p=>{const next=new URLSearchParams(p);next.set('theme',theme);return next;},{replace:true});
+  const chooseQuickTheme=(_theme:SiteThemeId)=>setSearchParams(p=>{const next=new URLSearchParams(p);next.set('theme','island-journal');return next;},{replace:true});
   const savedSnapshot=history.baseline.settings;
   const latestDraft=useRef(history.value);latestDraft.current=history.value;
   const inputGroup=useInputEditGroup(history.breakGroup);
@@ -1883,31 +1911,33 @@ export default function Appearance() {
     options?: { resetVisitorCache?: boolean; successMessage?: string; pushSavedOnly?:boolean },
   ) => {
     if(requestPending.current)return;
+    const navIssues=navigationDraftIssues(nextSettings.island);if(navIssues.length){toast.error('导航栏配置未保存：'+navIssues[0]);return;}
     const submitted=history.value;requestPending.current=true;setSaving(true);
     try {
       // A stale tab must not silently replace another admin's newer configuration.
       const current=await axios.get('/api/v1/site-config/appearance',authConfig());
-      const remote=mergeWithDefaults(current.data?.settings??current.data?.appearance_settings);
-      if(!equalAppearanceValue({...remote,adminUi:undefined},{...savedSnapshot,adminUi:undefined})){
+      const rawRemote=current.data?.settings??current.data?.appearance_settings??{};
+      const remote=mergeWithDefaults(rawRemote);
+      if(!equalAppearanceValue({...remote,adminUi:undefined,admin:undefined},{...savedSnapshot,adminUi:undefined,admin:undefined})){
         if(options?.pushSavedOnly){toast.info('服务器外观已改变，请刷新后推送最新版本');return;}
-        const overwrite=await confirmation.request({title:'服务器上的外观已更新',message:'其他窗口保存了修改。继续将用提交时的草稿覆盖服务器版本；取消会保留你的草稿。',confirmText:'覆盖并保存',cancelText:'保留草稿',danger:true});
+        const overwrite=await confirmation.request({title:'服务器上的外观已更新',message:'其他窗口保存了修改。继续将仅合并本次编辑；取消会保留你的草稿。',confirmText:'合并并保存',cancelText:'保留草稿',danger:true});
         if(!overwrite)return;
       }
-      const res = await axios.put(
-        '/api/v1/site-config/appearance',
-        {
-          settings: nextSettings,
-          reset_visitor_cache: Boolean(options?.resetVisitorCache),
-          preserve_admin_ui: true,
-        },
-        authConfig(),
-      );
+      const normalized={...nextSettings,island:{...nextSettings.island,navigationWidth:normalizeIslandNavigationWidth(nextSettings.island.navigationWidth),navigationLinks:normalizeIslandNavigation(nextSettings.island.navigationLinks),navigationOptions:normalizeNavigationOptions(nextSettings.island.navigationOptions),navigationOverrides:normalizeNavigationOverrides(nextSettings.island.navigationOverrides)}};
+      const patch=buildAppearancePatch(rawRemote,savedSnapshot,normalized,Object.keys(DEFAULT_SETTINGS));
+      const revision=current.data?.revision;
+      const reset=Boolean(options?.resetVisitorCache);
+      const res=typeof revision==='string'
+        ? await axios.patch('/api/v1/site-config/appearance',{patch,expected_revision:revision,reset_visitor_cache:reset},authConfig())
+        // Older backend: merge into the exact raw settings rather than
+        // serializing normalized defaults and unrelated partitions.
+        : await axios.put('/api/v1/site-config/appearance',{settings:{...rawRemote,...patch},preserve_admin_ui:true,reset_visitor_cache:reset},authConfig());
       const saved = mergeWithDefaults(res.data?.settings ?? res.data?.appearance_settings ?? nextSettings);
       history.acceptSave(submitted,draftOf(saved));
       toast.success(latestDraft.current!==submitted?'已保存提交时的版本；后续修改仍在草稿中':options?.successMessage || '配置已保存，刷新前台立即生效');
     } catch (err) {
       console.error('保存个性化配置失败:', err);
-      toast.error('保存失败，请检查后端服务状态');
+      toast.error(axios.isAxiosError(err) && err.response?.status===409 ? '外观已被其他窗口修改；草稿已保留，请重新检查服务器版本后保存' : '保存失败，请检查后端服务状态');
     } finally {
       requestPending.current=false;setSaving(false);
     }
@@ -1919,14 +1949,17 @@ export default function Appearance() {
       .map((item) => item.trim())
       .filter((item) => /^(https?:\/\/|\/\/|\/)/i.test(item));
 
+  const mergeBannerUrls = (current: string[], incoming: string[]) => [...new Set([...current, ...incoming])];
+
   const appendDesktopBannerUrls = () => {
     const urls = parseBannerUrls(desktopUrlInput);
     if (urls.length === 0) {
       toast.error('请输入以 http://、https:// 或 / 开头的有效壁纸图片链接');
       return;
     }
-    history.setValue(d=>({...d,desktopUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,desktopImages:[...d.settings.banner.desktopImages,...urls]}}}));
-    toast.success(`已添加 ${urls.length} 张桌面端轮播壁纸，点击「保存配置」后立即生效`);
+    history.setValue(d=>({...d,desktopUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,desktopImages:mergeBannerUrls(d.settings.banner.desktopImages,urls)}}}));
+    const added=new Set(urls.filter(url=>!settings.banner.desktopImages.includes(url))).size;
+    if(added)toast.success(`已添加 ${added} 张桌面端轮播壁纸，点击「保存配置」后立即生效`);else toast.info('壁纸已存在，没有重复添加');
   };
 
   const appendMobileBannerUrls = () => {
@@ -1935,8 +1968,9 @@ export default function Appearance() {
       toast.error('请输入以 http://、https:// 或 / 开头的有效壁纸图片链接');
       return;
     }
-    history.setValue(d=>({...d,mobileUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,mobileImages:[...d.settings.banner.mobileImages,...urls]}}}));
-    toast.success(`已添加 ${urls.length} 张移动端轮播壁纸，点击「保存配置」后立即生效`);
+    history.setValue(d=>({...d,mobileUrlInput:'',settings:{...d.settings,banner:{...d.settings.banner,mobileImages:mergeBannerUrls(d.settings.banner.mobileImages,urls)}}}));
+    const added=new Set(urls.filter(url=>!settings.banner.mobileImages.includes(url))).size;
+    if(added)toast.success(`已添加 ${added} 张移动端轮播壁纸，点击「保存配置」后立即生效`);else toast.info('壁纸已存在，没有重复添加');
   };
 
   const handleSave = () => {
@@ -1949,8 +1983,8 @@ export default function Appearance() {
             ...settings,
             banner: {
               ...settings.banner,
-              desktopImages: [...settings.banner.desktopImages, ...pendingDesktop],
-              mobileImages: [...settings.banner.mobileImages, ...pendingMobile],
+              desktopImages: mergeBannerUrls(settings.banner.desktopImages,pendingDesktop),
+              mobileImages: mergeBannerUrls(settings.banner.mobileImages,pendingMobile),
             },
           }
         : settings;
@@ -2006,7 +2040,7 @@ export default function Appearance() {
         },
       };
     } else if (activeTab === 'article') {
-      next = resetArticleScope(settings, DEFAULT_SETTINGS, themeScopeFilter);
+      next = themeScopeFilter==='all' ? resetArticleScope(resetArticleScope(settings,DEFAULT_SETTINGS,'shared'),DEFAULT_SETTINGS,'island') : resetArticleScope(settings, DEFAULT_SETTINGS, themeScopeFilter);
     } else if (activeTab === 'manage') {
       next = {
         ...settings,
@@ -2023,18 +2057,12 @@ export default function Appearance() {
   const handleResetAllSections = async () => {
     if(!await confirmation.request({title:'恢复全部外观默认设置？',message:'仅修改外观草稿，不影响后台样式。你可以撤销，保存后才会影响访客。',confirmText:'恢复全部默认',danger:true}))return;
     const fresh: AppearanceSettings = {
-      ...DEFAULT_SETTINGS,
-      version: settings.version,
-      sidebar: {
-        ...DEFAULT_SETTINGS.sidebar,
-        widgets: DEFAULT_SETTINGS.sidebar.widgets.map((w) => ({ ...w })),
-      },
-      extras: {
-        ...DEFAULT_SETTINGS.extras,
-        visitorPanel: { ...DEFAULT_SETTINGS.extras.visitorPanel },
-      },
-      pageWidgets: clonePageWidgets(DEFAULT_PAGE_WIDGETS),
-      ...(settings.adminUi ? { adminUi: settings.adminUi } : {}),
+      ...settings,
+      island: {...DEFAULT_ISLAND_SETTINGS},
+      islandPageWidgets: clonePageWidgets(DEFAULT_ISLAND_PAGE_WIDGETS),
+      theme:{...settings.theme,defaultMode:DEFAULT_SETTINGS.theme.defaultMode},
+      article: resetArticleScope(settings,DEFAULT_SETTINGS,'shared').article,
+      extras:{...DEFAULT_SETTINGS.extras,visitorPanel:{...DEFAULT_SETTINGS.extras.visitorPanel}},
     };
     history.setValue(draftOf(fresh));toast.info('已恢复默认草稿，可撤销；保存后才会生效');
   };
@@ -2638,7 +2666,7 @@ export default function Appearance() {
                             ...prev,
                             banner: {
                               ...prev.banner,
-                              desktopImages: [...prev.banner.desktopImages, url],
+                              desktopImages: mergeBannerUrls(prev.banner.desktopImages,[url]),
                             },
                           }));
                         });
@@ -2713,7 +2741,7 @@ export default function Appearance() {
                             ...prev,
                             banner: {
                               ...prev.banner,
-                              mobileImages: [...prev.banner.mobileImages, url],
+                              mobileImages: mergeBannerUrls(prev.banner.mobileImages,[url]),
                             },
                           }));
                         });
@@ -3846,15 +3874,14 @@ export default function Appearance() {
           <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
             当前默认风格：
             <strong style={{ color: 'var(--text-primary)', marginLeft: 4 }}>
-              {settings.theme.siteTheme === 'island-journal' ? '样式二 · 海岛手账风' : '样式一 · 清新风'}
+              海岛手账风
             </strong>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="按主题作用域筛选配置">
             {([
               ['all', '全部配置'],
-              ['shared', '双主题共用'],
-              ['shirone', '仅样式一 清新风'],
-              ['island', '仅样式二 海岛风'],
+              ['shared', '共用配置'],
+              ['island', '海岛专属'],
             ] as const).map(([val, label]) => {
               const active = themeScopeFilter === val;
               return (
@@ -3889,7 +3916,7 @@ export default function Appearance() {
             {/* 3. 页面组件管理（按页面独立编排左右栏组件 + 二级组件库添加弹窗） */}
       {activeTab === 'widgets' && (
         <section className="appearance-widget-shell">
-          <PageWidgetsManager key={requestedTheme||'default'} initialTheme={requestedTheme==='island-journal'||requestedTheme==='shirone'?requestedTheme:undefined}
+          <PageWidgetsManager key='island-journal' initialTheme='island-journal'
             fullscreenActions={<><span role="status">{isDirty?'未保存草稿':'已保存'}</span><HistoryButtons {...historyControls}/>{isDirty&&<button type="button" onClick={handleDiscard} disabled={saving}>放弃</button>}<button type="button" onClick={handleSave} disabled={saving||!isDirty}>保存配置</button></>}
             onConfigure={(id,scope,col,theme)=>setWidgetTarget({id,scope,col,theme})}
             value={settings.pageWidgets}
@@ -3909,11 +3936,11 @@ export default function Appearance() {
               dashboardSections: settings.layout.dashboardSections,
               backgrounds:settings.layout.centerCardBackgrounds,
               heights:settings.layout.centerCardMinHeights,
-              onChangeHeight:(id,height)=>setSettings(prev=>({...prev,layout:{...prev.layout,centerCardMinHeights:sanitizeCenterCardMinHeights({...prev.layout.centerCardMinHeights,[id]:height})}})),
+              onChangeHeight:(id,height,target)=>setSettings(prev=>({...prev,layout:{...prev.layout,centerCardMinHeights:applyCenterCardHeightChange(prev.layout.centerCardMinHeights,id,height,target)}})),
               presets:settings.layout.cardBgPresets,
               onPresets:(v)=>setSettings(prev=>({...prev,layout:{...prev.layout,cardBgPresets:sanitizeCardBgPresets(v)}})),
               onChangeCenterBg:async(key,bg,target)=>{
-                if(target&&!await confirmation.request({title:'批量应用中央卡片背景？',message:target==='page'?'将修改当前页面所有主栏卡片的通用背景，保留每篇文章独立配置与左右栏。':'将修改所有页面主栏卡片的通用背景，保留每篇文章独立配置与左右栏。',confirmText:'确认应用主栏',cancelText:'取消'}))return;
+                if((target==='page'||target==='all')&&!await confirmation.request({title:'批量应用中央卡片背景？',message:target==='page'?'将修改当前页面所有主栏卡片的通用背景，保留每篇文章独立配置与左右栏。':'将修改所有页面主栏卡片的通用背景，保留每篇文章独立配置与左右栏。',confirmText:'确认应用主栏',cancelText:'取消'}))return;
                 setSettings(prev=>({...prev,layout:{...prev.layout,centerCardBackgrounds:applyCenterCardBackgroundChange(prev.layout.centerCardBackgrounds,key,bg,target)}}));
               },
               onRepairSideBg:async(scope)=>{
@@ -3932,11 +3959,11 @@ export default function Appearance() {
               dashboardSections: settings.island.dashboardSections,
               backgrounds: settings.island.centerCardBackgrounds,
               heights:settings.island.centerCardMinHeights,
-              onChangeHeight:(id,height)=>setSettings(prev=>({...prev,island:{...prev.island,centerCardMinHeights:sanitizeCenterCardMinHeights({...prev.island.centerCardMinHeights,[id]:height})}})),
+              onChangeHeight:(id,height,target)=>setSettings(prev=>({...prev,island:{...prev.island,centerCardMinHeights:applyCenterCardHeightChange(prev.island.centerCardMinHeights,id,height,target)}})),
               presets: settings.island.cardBgPresets,
               onPresets: (v)=>setSettings(prev=>({...prev,island:{...prev.island,cardBgPresets:sanitizeCardBgPresets(v)}})),
               onChangeCenterBg: async(key,bg,target)=>{
-                if(target&&!await confirmation.request({title:'应用海岛主栏背景？',message:target==='page'?'修改海岛本页主栏通用背景，保留单卡与左右栏。':'修改海岛所有主栏通用背景，不影响 清新风。',confirmText:'应用',cancelText:'取消'}))return;
+                if((target==='page'||target==='all')&&!await confirmation.request({title:'应用海岛主栏背景？',message:target==='page'?'修改海岛本页主栏通用背景，保留单卡与左右栏。':'修改海岛所有主栏通用背景，不影响 清新风。',confirmText:'应用',cancelText:'取消'}))return;
                 setSettings(prev=>({...prev,island:{...prev.island,centerCardBackgrounds:applyCenterCardBackgroundChange(prev.island.centerCardBackgrounds,key,bg,target)}}));
               },
               onRepairSideBg: async(scope)=>{
@@ -3965,6 +3992,7 @@ export default function Appearance() {
             renderQuick={(id,theme)=>{
               const shared=(label:string,control:React.ReactNode)=><><h5>跨页共享</h5><label className="ws-field">{label}{control}</label></>;
               if(id==='profile')return <><h5>{theme==='island-journal'?'海岛主题 · 跨页共享':'原版主题 · 跨页共享'}</h5><div className="ws-field"><span>资料卡样式</span><ProfileCardStyleFields compact settings={settings} setSettings={setSettings} theme={theme}/></div></>;
+              if(theme==='island-journal'&&(id==='music'||id==='music-player'))return <><h5>海岛主题 · 跨页共享</h5><div className="ws-field"><span>播放器外观</span><IslandMusicStyleControls value={settings.island.musicPlayerStyle} onChange={musicPlayerStyle=>setSettings(p=>({...p,island:{...p.island,musicPlayerStyle}}))}/></div></>;
               if(theme==='island-journal')return null;
               if(id==='tags')return <><h5>跨页共享</h5><div className="ws-field"><span>标签外观</span><StyleChoices compact kind="tag-chip" label="侧栏与文章卡片标签风格" options={TAG_CHIP_STYLE_OPTIONS} value={settings.sidebar.tagChipStyle} onChange={v=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagChipStyle:v}}))}/><InspectorDefault path="sidebar.tagChipStyle" label="标签外观" choices={TAG_CHIP_STYLE_OPTIONS}/></div><label className="ws-field">标签排序<select value={settings.sidebar.tagSortMode} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,tagSortMode:e.target.value as TagSortMode}}))}>{TAG_SORT_MODE_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></label><InspectorDefault path="sidebar.tagSortMode" label="标签排序" choices={TAG_SORT_MODE_OPTIONS}/></>;
               if(id==='announcement')return <>{shared('公告关闭按钮',<select value={settings.sidebar.announcementClosable?'show':'hide'} onChange={e=>setSettings(p=>({...p,sidebar:{...p.sidebar,announcementClosable:e.target.value==='show'}}))}><option value="show">允许访客关闭</option><option value="hide">不允许关闭</option></select>)}<InspectorDefault path="sidebar.announcementClosable" label="公告关闭按钮"/></>;

@@ -4,3 +4,8 @@
 .user-edit {
   max-width: 980px;
 }
+
+.user-edit .wc-check-row{flex-wrap:wrap;align-items:flex-start}
+.user-edit .user-role-readonly{min-width:0;flex:1 1 280px}
+.user-edit .user-role-readonly .wc-badge{align-self:flex-start}
+.user-edit .user-role-readonly small{color:var(--text-secondary);line-height:1.5}

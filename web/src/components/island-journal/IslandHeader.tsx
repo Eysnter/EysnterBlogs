@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Drawer, Input, Modal, NoData, Tag } from "animal-island-ui";
+import { PassportEntry } from "@components/island-passport/PassportEntry";
+import {usePassport} from '@components/island-passport/passport-session';
+import {DEFAULT_NAV_TOOLS,visibleNavigation,navigationOpensNewTab,isNavigationActive,navigationAvailableItems,type NavigationOptions,type IslandNavigationWidth,type NavTool} from '@utils/island-navigation';
+import {updateIslandDisplayPrefs} from './island-display-prefs';
+import {ISLAND_LANGUAGES} from './island-locale';
+import './island-navigation-workbench.css';
 import { isStandaloneChatHref } from "@utils/nav-utils";
+import { IslandContextMenu } from "./IslandContextMenu";
 import { IslandIcon, resolveNavIconName } from "./IslandIcon";
 import type { IslandNavItem, IslandPostSummary } from "./types";
 import { IslandDisplaySettings, type IslandDisplayTab, type IslandWallpaperOption } from "./IslandDisplaySettings";
@@ -13,16 +20,21 @@ interface IslandHeaderProps {
 	avatar?: string;
 	currentPath: string;
 	navLinks: IslandNavItem[];
+	customNavigation?: boolean;
+	navigationWidth?:IslandNavigationWidth;
+	options?:NavigationOptions;
+	defaultNavigation?: IslandNavItem[];
+	unavailableNavigationRoutes?:string[];
+	disabledRoutes?:string[];
 	searchablePosts: IslandPostSummary[];
-	allowThemeSwitch?: boolean;
 	allowDisplaySettings?: boolean;
-	siteThemeVersion?: number;
 	lightCodeTheme?: string;
 	darkCodeTheme?: string;
 	displayDefaults?: IslandDisplayPrefs;
 	wallpaperOptions?: IslandWallpaperOption[];
 	introOptions?: IslandIntroOptions;
 	initialLanguage?: IslandLanguage;
+	passportPreview?: boolean; designNavigationPreview?:boolean;
 }
 
 const NOOK_APPS: { name: string; url: string; icon: ReturnType<typeof resolveNavIconName>; tint: string }[] = [
@@ -41,7 +53,6 @@ const NOOK_APPS: { name: string; url: string; icon: ReturnType<typeof resolveNav
 	{ name: "技能树", url: "/skills/", icon: "skills", tint: "#e8f5e8" },
 	{ name: "时间轴", url: "/timeline/", icon: "timeline", tint: "#fff0e8" },
 	{ name: "关于", url: "/about/", icon: "about", tint: "#f5f0e0" },
-	{ name: "RSS 订阅", url: "/rss/", icon: "rss", tint: "#ffe8e8" },
 ];
 
 export const IslandHeader: React.FC<IslandHeaderProps> = ({
@@ -49,26 +60,71 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 	avatar,
 	currentPath,
 	navLinks,
+	customNavigation = false,
+	navigationWidth='content',
+	options={},
+	defaultNavigation,
+	unavailableNavigationRoutes,
+	disabledRoutes=[],
 	searchablePosts,
-	allowThemeSwitch = true,
 	allowDisplaySettings = true,
-	siteThemeVersion = 1,
 	lightCodeTheme = "github-light",
 	darkCodeTheme = "github-dark",
 	displayDefaults,
 	wallpaperOptions,
 	introOptions,
 	initialLanguage = "zh-CN",
+	passportPreview = false,designNavigationPreview=false,
 }) => {
 	const language = useIslandLanguage(initialLanguage);
+ const declaredTools=(options.tools??DEFAULT_NAV_TOOLS).filter(tool=>tool!=='music'||!disabledRoutes.includes('/music'));
+ const hasIdentityRules=[...navLinks,...(options.shortcuts??[])].some(r=>[r,...(r.children??[])].some(x=>x.visibility&&x.visibility!=='all'&&x.visibility!=='hidden'));
+ const passport=usePassport(passportPreview||!hasIdentityRules);
+ // The public passport backend intentionally rejects CMS administrator sessions.
+ // Never infer a site owner from a nickname or guest credential.
+ const identity=passport.phase==='ready'&&passport.profile?.identity.role==='member'?'member':'guest';
+ const availableLinks=navigationAvailableItems(navLinks,disabledRoutes);
+ const availableShortcuts=navigationAvailableItems(options.shortcuts??[],disabledRoutes);
+ const desktopLinks=visibleNavigation(availableLinks,'desktop',identity);
+ const mobileLinks=visibleNavigation(availableLinks,'mobile',identity);
+ const desktopShortcuts=visibleNavigation(availableShortcuts,'desktop',identity);
+ const mobileShortcuts=visibleNavigation(availableShortcuts,'mobile',identity);
+ const [small,setSmall]=useState(false);
+ const [hiddenOnScroll,setHiddenOnScroll]=useState(false);
+ const headerStyles=Object.fromEntries(([['maxWidth','--nav-max-width','px'],['height','--nav-height','px'],['padding','--nav-padding','px'],['gap','--nav-gap','px'],['textSize','--nav-text-size','px'],['iconSize','--nav-icon-size','px'],['radius','--nav-radius','px'],['border','--nav-border','px'],['opacity','--nav-opacity','%'],['blur','--nav-blur','px'],['lightBackground','--nav-light-bg',''],['darkBackground','--nav-dark-bg',''],['lightText','--nav-light-text',''],['darkText','--nav-dark-text',''],['accent','--nav-accent','']] as const).flatMap(([k,css,unit])=>options[k]===undefined?[]:[[css,String(options[k])+unit]])) as React.CSSProperties;
+ const regionOrder=options.regionOrder??['brand','menu','tools'];
+ const orderStyle=(key:'brand'|'menu'|'tools')=>options.regionOrder?{order:regionOrder.indexOf(key),'--nav-region':regionOrder.indexOf(key)+1} as React.CSSProperties:undefined;
+ const tools=declaredTools.includes('drawer')?declaredTools:[...declaredTools,'drawer'] as NavTool[];
+ useEffect(()=>{const mq=window.matchMedia('(max-width:1023px)');const sync=()=>setSmall(mq.matches);sync();mq.addEventListener('change',sync);return()=>mq.removeEventListener('change',sync)},[]);
+ useEffect(()=>{if(options.behavior!=='hide'){setHiddenOnScroll(false);return}let previous=window.scrollY,travel=0;const scroll=()=>{const y=window.scrollY,delta=y-previous;previous=y;if(y<80){setHiddenOnScroll(false);travel=0;return}travel=Math.sign(delta)===Math.sign(travel)?travel+delta:delta;if(travel>36){setHiddenOnScroll(true);travel=0}else if(travel< -16){setHiddenOnScroll(false);travel=0}};window.addEventListener('scroll',scroll,{passive:true});return()=>window.removeEventListener('scroll',scroll)},[options.behavior]);
+ const itemIcon=(item:IslandNavItem,size=17)=>options.showIcons!==false?<IslandIcon name={item.icon??resolveNavIconName(item.pageKey,item.url,item.name)} size={size}/>:null;
+ const badge=(item:IslandNavItem)=>{if(!item.badge)return null;let color:string|undefined;if(item.badgeColor){const channels=item.badgeColor.slice(1).match(/.{2}/g)?.map(v=>Number.parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)??[];const lum=.2126*channels[0]+.7152*channels[1]+.0722*channels[2];color=lum>.179?'#212121':'#fff'}return <small className="ij-nav-badge" style={item.badgeColor?{backgroundColor:item.badgeColor,color}:undefined}>{item.badge}</small>};
+
 	const t = (text: string) => translateIsland(text, language);
 	const [openMenu, setOpenMenu] = useState<string | null>(null);
+ const menuButtons=useRef<Record<string,HTMLButtonElement|null>>({});
+ const openMenuRef=useRef<string|null>(null);openMenuRef.current=openMenu;
+ useEffect(()=>{if(!openMenu)return;const group=menuButtons.current[openMenu]?.parentElement,dropdown=group?.querySelector<HTMLElement>('.ij-nav-dropdown');if(!group||!dropdown)return;const fit=()=>{const r=group.getBoundingClientRect(),below=innerHeight-r.bottom-14,above=r.top-14,up=below<180&&above>below;dropdown.dataset.navDropUp=String(up);dropdown.style.setProperty('--nav-menu-height',Math.max(80,Math.min(420,up?above:below))+'px');dropdown.style.removeProperty('--nav-dropdown-shift');const menu=dropdown.getBoundingClientRect(),shift=Math.max(12-menu.left,Math.min(0,innerWidth-12-menu.right));if(shift)dropdown.style.setProperty('--nav-dropdown-shift',Math.round(shift)+'px')};fit();const ro=new ResizeObserver(fit);ro.observe(group);ro.observe(dropdown);window.addEventListener('resize',fit);return()=>{ro.disconnect();window.removeEventListener('resize',fit)}},[openMenu]);
+ const focusMenu=(key:string,end=false)=>requestAnimationFrame(()=>{const links=menuButtons.current[key]?.parentElement?.querySelectorAll<HTMLAnchorElement>('.ij-nav-dropdown a');if(links?.length)links[end?links.length-1:0]?.focus()});
+ const menuKeyDown=(event:React.KeyboardEvent<HTMLButtonElement>,key:string)=>{if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;event.preventDefault();setOpenMenu(key);focusMenu(key,event.key==='ArrowUp')};
+ const dropdownKeyDown=(event:React.KeyboardEvent<HTMLDivElement>)=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const links=[...event.currentTarget.querySelectorAll<HTMLAnchorElement>('a')];if(!links.length)return;const pos=links.indexOf(document.activeElement as HTMLAnchorElement);event.preventDefault();links[event.key==='Home'?0:event.key==='End'?links.length-1:(pos+(event.key==='ArrowDown'?1:-1)+links.length)%links.length]?.focus()};
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [isDark, setIsDark] = useState(false);
 	const [mounted, setMounted] = useState(false);
 	const navRef = useRef<HTMLDivElement>(null);
+	const [menuOverflow,setMenuOverflow]=useState(false);
+	
+ useEffect(()=>{
+  const bar=navRef.current,shell=bar?.closest<HTMLElement>('.ij-header-shell');if(!bar||!shell||(!Object.keys(options).length&&navigationWidth!=='custom'))return;
+  const root=document.documentElement;let last='';
+  const sync=()=>{const amount=Math.max(86,Math.ceil(bar.getBoundingClientRect().height)+26)+'px';if(last===amount&&root.style.getPropertyValue('--ij-owner-nav-clearance')===amount)return;last=amount;root.style.setProperty('--ij-owner-nav-clearance',amount)};
+  sync();const observer=new ResizeObserver(sync);observer.observe(bar);return()=>{observer.disconnect();if(!document.querySelector('.ij-header-shell')||document.querySelector('.ij-header-shell')===shell)root.style.removeProperty('--ij-owner-nav-clearance')};
+ },[options,navigationWidth]);
+const searchButtonRef = useRef<HTMLButtonElement>(null);
+	const searchInputWrap = useRef<HTMLDivElement>(null);
+	const searchWasOpen = useRef(false);
 	const settingsButtonRef = useRef<HTMLButtonElement>(null);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [settingsTab, setSettingsTab] = useState<IslandDisplayTab>("appearance");
@@ -86,12 +142,14 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 		} catch {}
 		setIsDark(document.documentElement.classList.contains("dark"));
 		const onKeyDown = (e: KeyboardEvent) => {
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+			if (declaredTools.includes('search') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.isComposing && !e.defaultPrevented && e.key.toLowerCase() === "k") {
+				if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]")) return;
 				e.preventDefault();
-				setSearchOpen((prev) => !prev);
+				setSearchOpen(true);
 			}
 			if (e.key === "Escape") {
-				setOpenMenu(null);
+				const current=openMenuRef.current;if(current!==null){setOpenMenu(null);menuButtons.current[current]?.focus({preventScroll:true});e.preventDefault();}
+				setSearchOpen(false);
 			}
 		};
 		const onClickOutside = (e: MouseEvent) => {
@@ -105,11 +163,25 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 			window.removeEventListener("keydown", onKeyDown);
 			document.removeEventListener("mousedown", onClickOutside);
 		};
-	}, []);
+	}, [declaredTools.includes('search'),allowDisplaySettings]);
 
-	// React closes (and unmounts) these links before Swup's delegated click arrives.
+	useEffect(() => {
+        if (searchOpen) {
+            searchWasOpen.current = true;
+            const timer = window.setTimeout(() => searchInputWrap.current?.querySelector("input")?.focus(), 100);
+            return () => window.clearTimeout(timer);
+        }
+        if (searchWasOpen.current) {
+            searchWasOpen.current = false;
+            searchButtonRef.current?.focus({preventScroll:true});
+        }
+    }, [searchOpen]);
+
+    // React closes (and unmounts) these links before Swup's delegated click arrives.
 	const followMenuLink = (event: React.MouseEvent<HTMLAnchorElement>, close: () => void) => {
 		const anchor = event.currentTarget;
+        // Let the browser perform modified and named-window activation before unmounting the link.
+        if(anchor.target&&anchor.target!=='_self'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0){window.setTimeout(close,0);return;}
 		const swup = window.swup;
 		if(isStandaloneChatHref(anchor.getAttribute("href")||"")&&!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
 		 event.preventDefault();close();window.location.assign(anchor.href);return;
@@ -131,17 +203,18 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 		} catch {}
 	};
 
-	const switchToShirone = () => {
-		document.cookie = "eysnter_site_theme=shirone; path=/; max-age=31536000; SameSite=Lax";
-		document.cookie = `eysnter_site_theme_ver=${encodeURIComponent(String(siteThemeVersion))}; path=/; max-age=31536000; SameSite=Lax`;
-		try {
-			localStorage.setItem("eysnter_site_theme", "shirone");
-		} catch {}
-		const nextUrl = new URL(window.location.href);
-		nextUrl.searchParams.delete("siteTheme");
-		window.location.assign(nextUrl.pathname + nextUrl.search + nextUrl.hash);
-	};
 
+ // Oversized custom menus move into the fully labelled drawer instead of
+ // overlapping the brand/actions or clipping a dropdown.
+ useEffect(()=>{
+  if(!customNavigation&&!Object.keys(options).length&&navigationWidth==='content'){setMenuOverflow(false);return}
+  const bar=navRef.current,nav=bar?.querySelector<HTMLElement>('.ij-nav-desktop'),brand=bar?.querySelector<HTMLElement>('.ij-brand'),actions=bar?.querySelector<HTMLElement>('.ij-header-actions');
+  if(!bar||!nav||!brand||!actions)return;
+  const measure=()=>{const shell=bar.closest<HTMLElement>('.ij-header-shell');if(!shell)return;const style=getComputedStyle(bar),available=bar.clientWidth-parseFloat(style.paddingLeft||'0')-parseFloat(style.paddingRight||'0')-(options.style==='capsule'||options.layout==='left'||options.layout==='right'||options.layout==='compact'||options.regionOrder?brand.scrollWidth+actions.scrollWidth:Math.max(brand.scrollWidth,actions.scrollWidth)*2)-24;shell.removeAttribute('data-nav-density');if(nav.scrollWidth>available)shell.dataset.navDensity='compact';setMenuOverflow(nav.scrollWidth>available)};
+  const observer=new ResizeObserver(measure);observer.observe(bar);observer.observe(nav);observer.observe(actions);
+  const fonts=document.fonts;fonts?.ready.then(measure);measure();
+  return()=>observer.disconnect();
+ },[customNavigation,navLinks,language,identity,options,navigationWidth]);
 	const filteredPosts = useMemo(() => {
 		const q = query.trim().toLowerCase();
 		if (!q) return searchablePosts.slice(0, 8);
@@ -155,63 +228,52 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 		});
 	}, [query, searchablePosts]);
 
-	const isPathActive = (url?: string) => {
-		if (!url) return false;
-		if (url === "/") return currentPath === "/" || /^\/\d+\/?$/.test(currentPath);
-		return currentPath.startsWith(url);
-	};
+	const isPathActive = (url?: string) => isNavigationActive(currentPath,url);
 
-	return (
-		<>
-			<header className="ij-header-shell">
-				<div className="ij-header-bar" ref={navRef}>
-					<a href="/" className="ij-brand" aria-label={siteName}>
-						<span className="ij-brand-badge">
+  const drawerLink=(item:IslandNavItem,key:number)=><a key={key} href={item.url||"/"} data-no-swup={isStandaloneChatHref(item.url)?"true":undefined} target={navigationOpensNewTab(item)?"_blank":undefined} rel={navigationOpensNewTab(item)?"noopener noreferrer":undefined} className="ij-nook-app" title={item.name} aria-current={isPathActive(item.url)?"page":undefined} onClick={event=>followMenuLink(event,()=>setDrawerOpen(false))}>{options.showIcons!==false&&<span className="ij-nook-custom-icon">{itemIcon(item,22)}</span>}<span>{translateIslandNav(item.name,language,item.pageKey,item.url)}{badge(item)}</span></a>;
+ const regionNodes:Record<'brand'|'menu'|'tools',React.ReactNode>={brand:(<a href="/" className="ij-brand" data-display-name={options.showName!==false?"true":undefined} title={siteName} aria-label={siteName} style={orderStyle('brand')}>
+						{options.showLogo!==false&&<span className="ij-brand-badge">
 							{avatar ? (
 								<img src={avatar} alt={siteName} referrerPolicy="no-referrer" />
 							) : (
 								<IslandIcon name="sailboat" size={20} />
 							)}
-						</span>
-						<span>{siteName}</span>
-					</a>
-
-					<nav className="ij-nav-desktop" aria-label={t("海岛手账主导航")}>
-						{navLinks.map((item) => {
-							const iconName = resolveNavIconName(item.pageKey, item.url, item.name);
+						</span>}
+						{options.tagline?<span className="ij-brand-copy">{options.showName!==false&&<span>{siteName}</span>}<small>{options.tagline}</small></span>:options.showName!==false?<span>{siteName}</span>:null}
+					</a>),menu:(<nav className="ij-nav-desktop" aria-label={t("海岛手账主导航")} style={orderStyle('menu')}>
+						{desktopLinks.map((item,index) => {
+							if(item.separator)return <span key={index} className="ij-nav-separator" role="separator"/>;
 							if (item.children && item.children.length > 0) {
-								const expanded = openMenu === item.name;
+								const menuKey=item.id??String(index);
+							const expanded = openMenu === menuKey;
 								const active = item.children.some((c) => isPathActive(c.url));
 								return (
-									<div key={item.name} className="ij-nav-group">
+									<div key={index} className="ij-nav-group" onMouseEnter={options.trigger==='hover'?()=>setOpenMenu(menuKey):undefined} onMouseLeave={options.trigger==='hover'?event=>{if(!event.currentTarget.contains(document.activeElement))setOpenMenu(null)}:undefined} onBlur={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpenMenu(null)}}>
 										<button
 											type="button"
 											className={`ij-nav-pill${active ? " is-active" : ""}`}
-											aria-expanded={expanded}
-											onClick={() => setOpenMenu(expanded ? null : item.name)}
+											aria-expanded={expanded} aria-controls={expanded?'ij-nav-dropdown-'+menuKey:undefined} ref={node=>{menuButtons.current[menuKey]=node}} onKeyDown={event=>menuKeyDown(event,menuKey)}
+											onClick={() => setOpenMenu(expanded ? null : menuKey)}
 										>
-											<IslandIcon name={iconName} size={17} />
-											<span>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>
+											{itemIcon(item)}
+											<span title={translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>{badge(item)}
 											<IslandIcon name="chevron-down" size={14} />
 										</button>
-										{expanded && (
-											<div className="ij-nav-dropdown" role="menu">
-												{item.children.map((child) => (
+										{(expanded||designNavigationPreview) && (
+											<div className="ij-nav-dropdown" data-studio-nav-menu={designNavigationPreview?"true":undefined} hidden={!expanded} id={'ij-nav-dropdown-'+menuKey} onKeyDown={dropdownKeyDown}>
+												{item.children.map((child,childIndex) => child.separator?<hr key={childIndex} className="ij-nav-dropdown-separator"/>:(
 													<a
-														key={child.name + (child.url || "")}
+														key={childIndex}
 														href={child.url || "/"}
 												data-no-swup={isStandaloneChatHref(child.url)?"true":undefined}
-														target={child.external ? "_blank" : undefined}
-														rel={child.external ? "noopener noreferrer" : undefined}
+														target={navigationOpensNewTab(child) ? "_blank" : undefined}
+														rel={navigationOpensNewTab(child) ? "noopener noreferrer" : undefined}
 														className="ij-nav-dropdown-item"
-														role="menuitem"
+														aria-current={isPathActive(child.url)?'page':undefined}
 														onClick={(event) => followMenuLink(event, () => setOpenMenu(null))}
 													>
-														<IslandIcon
-															name={resolveNavIconName(child.pageKey, child.url, child.name)}
-															size={16}
-														/>
-														<span>{translateIslandNav(child.name,language,child.pageKey,child.url)}</span>
+														{itemIcon(child,16)}
+														<span title={translateIslandNav(child.name,language,child.pageKey,child.url)}>{translateIslandNav(child.name,language,child.pageKey,child.url)}</span>{badge(child)}
 													</a>
 												))}
 											</div>
@@ -221,79 +283,41 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 							}
 							return (
 								<a
-									key={item.name + (item.url || "")}
+									key={index}
 									href={item.url || "/"}
 									data-no-swup={isStandaloneChatHref(item.url)?"true":undefined}
-									target={item.external ? "_blank" : undefined}
-									rel={item.external ? "noopener noreferrer" : undefined}
-									className={`ij-nav-pill${isPathActive(item.url) ? " is-active" : ""}`}
+									target={navigationOpensNewTab(item) ? "_blank" : undefined}
+									rel={navigationOpensNewTab(item) ? "noopener noreferrer" : undefined}
+									aria-current={isPathActive(item.url)?'page':undefined} className={`ij-nav-pill${isPathActive(item.url) ? " is-active" : ""}`}
 								>
-									<IslandIcon name={iconName} size={17} />
-									<span>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>
+									{itemIcon(item)}
+									<span title={translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}>{translateIslandNav(item.name,language,item.pageKey,item.url,Boolean(item.children?.length))}</span>{badge(item)}
 								</a>
 							);
 						})}
-					</nav>
-
-					<div className="ij-header-actions">
-						<button
-							type="button"
-							className="ij-icon-pill"
-							aria-label={t("站内搜索")}
-							title={t("站内搜索 (Ctrl+K)")}
-							onClick={() => setSearchOpen(true)}
-						>
-							<IslandIcon name="search" size={17} />
-							<span className="ij-icon-pill--label">{t("搜索")}</span>
-						</button>
-
-						<button
-							type="button"
-							className="ij-icon-pill"
-							aria-label={t(isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式")}
-							title={t(isDark ? "切换暖纸日间模式" : "切换暖炭暗夜模式")}
-							onClick={toggleDark}
-						>
-							<IslandIcon name={isDark ? "sun" : "moon"} size={17} />
-						</button>
-
-						{allowDisplaySettings ? (
-						<button
-							ref={settingsButtonRef}
-							type="button"
-							id="ij-display-settings-switch"
-							className="ij-icon-pill"
-							aria-label={t("外观设置")}
-							title={t("外观设置")}
-							aria-expanded={settingsOpen}
-							aria-haspopup="dialog"
-							aria-controls={settingsOpen ? "ij-display-settings-panel" : undefined}
-							onClick={() => { setOpenMenu(null); setSettingsTab("appearance"); setSettingsOpen(prev => !prev); }}
-						>
-							<IslandIcon name="palette" size={17} />
-						</button>
-						) : allowThemeSwitch ? (
-							<button type="button" className="ij-icon-pill" id="ij-switch-shirone" title={t("切换回清新风")} onClick={switchToShirone}>
-								<IslandIcon name="palette" size={17} /><span className="ij-icon-pill--label">{t("清新风")}</span>
-							</button>
-						) : null}
-
-						<button
-							type="button"
-							className="ij-icon-pill"
-							aria-haspopup="dialog"
-							aria-expanded={drawerOpen}
-							aria-label={t("打开岛屿便携导航")}
-							title={t("岛屿便携导航")}
-							onClick={() => setDrawerOpen(true)}
-						>
-							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-						</button>
-					</div>
+					</nav>),tools:(<div className="ij-header-actions" style={orderStyle('tools')}>
+      {tools.map(tool=>{
+       if(tool==='passport')return <PassportEntry key={tool} preview={passportPreview}/>;
+       if(tool==='search')return <button key={tool} type="button" className="ij-icon-pill" ref={searchButtonRef} aria-keyshortcuts="Control+K Meta+K" aria-label={t("站内搜索")} title={t("站内搜索 (Ctrl+K)")} onClick={()=>setSearchOpen(true)}><IslandIcon name="search" size={17}/><span className="ij-icon-pill--label">{t("搜索")}</span></button>;
+       if(tool==='theme')return <button key={tool} type="button" className="ij-icon-pill" aria-label={t(isDark?"切换暖纸日间模式":"切换暖炭暗夜模式")} onClick={toggleDark}><IslandIcon name={isDark?"sun":"moon"} size={17}/></button>;
+       if(tool==='appearance')return allowDisplaySettings?<button key={tool} ref={settingsButtonRef} type="button" id="ij-display-settings-switch" className="ij-icon-pill" aria-label={t("外观设置")} title={t("外观设置")} aria-expanded={settingsOpen} aria-haspopup="dialog" aria-controls={settingsOpen?"ij-display-settings-panel":undefined} onClick={()=>{setOpenMenu(null);setSettingsTab("appearance");setSettingsOpen(prev=>!prev)}}><IslandIcon name="palette" size={17}/></button>:null;
+       if(tool==='language')return <label key={tool} className="ij-nav-language ij-icon-pill" title={t("语言")}><IslandIcon name="globe" size={17}/><select aria-label={t("语言")} value={language} onChange={e=>updateIslandDisplayPrefs({language:e.target.value as IslandLanguage})} disabled={!allowDisplaySettings||passportPreview}>{ISLAND_LANGUAGES.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label>;
+       if(tool==='messages')return <a key={tool} href="/passport/#interactions" data-no-swup="true" className="ij-icon-pill ij-nav-extra-tool" aria-label={t("互动与消息")} title={t("互动与消息")}><IslandIcon name="comment" size={17}/></a>;
+       if(tool==='music')return <a key={tool} href="/music/" className="ij-icon-pill ij-nav-extra-tool" aria-label={t("音乐馆")} title={t("音乐馆")}><IslandIcon name="music" size={17}/></a>;
+       return <button key={tool} type="button" className="ij-icon-pill ij-nav-drawer-button" data-required={!declaredTools.includes('drawer')?'true':undefined} aria-haspopup="dialog" aria-expanded={drawerOpen} aria-label={t("打开岛屿便携导航")} title={t("岛屿便携导航")} onClick={()=>setDrawerOpen(true)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>;
+      })}
+      {desktopShortcuts.map((item,index)=><a key={'shortcut-'+index} href={item.url} target={navigationOpensNewTab(item)?'_blank':undefined} rel={navigationOpensNewTab(item)?'noopener noreferrer':undefined} className="ij-icon-pill ij-nav-shortcut" aria-label={item.name} title={item.name}>{itemIcon(item)??<IslandIcon name="link" size={17}/>}</a>)}
+     </div>)};
+	return (
+		<>
+			<IslandContextMenu />
+			<header className="ij-header-shell" data-ij-nav-config={defaultNavigation?JSON.stringify(defaultNavigation):undefined} data-ij-nav-unavailable={unavailableNavigationRoutes?JSON.stringify(unavailableNavigationRoutes):undefined} data-ij-nav-custom={customNavigation?"true":undefined} data-ij-nav-overflow={menuOverflow?"true":undefined} data-nav-enhanced={Object.keys(options).length>0||navigationWidth==='custom'?'true':undefined} data-nav-style={options.style} data-nav-layout={options.layout} data-nav-regions={options.regionOrder?'custom':undefined} data-nav-active={options.active} data-nav-trigger={options.trigger} data-nav-behavior={options.behavior==='inherit'?undefined:options.behavior} data-nav-hero-transparent={options.heroTransparent===true?'true':undefined} data-nav-top-blur={options.topBlur===false?'false':undefined} data-nav-shadow={options.shadow===undefined?undefined:String(options.shadow)} data-nav-scroll-hidden={hiddenOnScroll?'true':undefined} style={headerStyles}>
+				<div className="ij-header-bar" ref={navRef}>
+					{regionOrder.map(key=><React.Fragment key={key}>{regionNodes[key]}</React.Fragment>)}
 				</div>
 			</header>
 
-			{mounted && allowDisplaySettings && <IslandDisplaySettings open={settingsOpen} anchorRef={settingsButtonRef} onClose={closeSettings} onSwitchShirone={allowThemeSwitch ? switchToShirone : undefined} defaults={displayDefaults} wallpaperOptions={wallpaperOptions} introOptions={introOptions} avatar={avatar} initialTab={settingsTab} initialLanguage={initialLanguage} />}
+			{mounted && allowDisplaySettings && <IslandDisplaySettings open={settingsOpen} anchorRef={settingsButtonRef} onClose={closeSettings} defaults={displayDefaults} wallpaperOptions={wallpaperOptions} introOptions={introOptions} avatar={avatar} initialTab={settingsTab} initialLanguage={initialLanguage} />}
 
 			{mounted && (
 				<Modal
@@ -310,17 +334,17 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 				footer={null}
 				onClose={() => setSearchOpen(false)}
 			>
-				<div style={{ display: "grid", gap: 14 }}>
+				<div ref={searchInputWrap} className="ij-search-content" style={{ display: "grid", gap: 14 }}>
 					<Input
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder={t("输入标题、摘要、分类或标签关键词...")}
+						placeholder={t("输入标题、摘要、分类或标签关键词...")} aria-label={t("输入标题、摘要、分类或标签关键词...")}
 						allowClear
 						onClear={() => setQuery("")}
 						prefix={<IslandIcon name="search" size={16} />}
 					/>
 
-					<div style={{ maxHeight: 320, overflowY: "auto", display: "grid", gap: 8, paddingRight: 4 }}>
+					<div className="ij-search-results" style={{ maxHeight: 320, overflowY: "auto", display: "grid", gap: 8, paddingRight: 4 }}>
 						{filteredPosts.length === 0 ? (
 							<NoData
 								variant="search"
@@ -331,7 +355,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						) : (
 							filteredPosts.map((post) => (
 								<a
-									key={post.slug}
+									key={post.slug} className="ij-search-result"
 									href={post.url}
 									style={{
 										display: "grid",
@@ -344,12 +368,12 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 									}}
 									onClick={(event) => followMenuLink(event, () => setSearchOpen(false))}
 								>
-									<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-										<strong style={{ fontSize: 14, color: "var(--ij-ink-strong)" }}>{post.title}</strong>
+									<div className="ij-search-result-heading" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+										<strong title={post.title} style={{ fontSize: 14, color: "var(--ij-ink-strong)" }}>{post.title}</strong>
 										<span style={{ fontSize: 11.5, color: "var(--ij-ink-soft)", flexShrink: 0 }}>{post.published}</span>
 									</div>
 									{post.description && (
-										<span style={{ fontSize: 12.5, color: "var(--ij-ink-soft)", lineHeight: 1.45 }}>
+										<span className="ij-search-result-summary" style={{ fontSize: 12.5, color: "var(--ij-ink-soft)", lineHeight: 1.45 }}>
 											{post.description.slice(0, 90)}
 										</span>
 									)}
@@ -377,7 +401,7 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 			<Drawer
 				className="ij-nook-drawer"
 				open={drawerOpen}
-				placement="right"
+				placement={options.drawerSide??'right'}
 				width={360}
 				pushBackground={true}
 				title={
@@ -393,43 +417,20 @@ export const IslandHeader: React.FC<IslandHeaderProps> = ({
 						{t("快速前往博客各个功能角落，或一键切换页面风格与明暗主题。")}
 					</p>
 
-					<div className="ij-nook-grid">
-						{NOOK_APPS.map((app) => (
-							<a
-								key={app.url}
-								href={app.url}
-								data-no-swup={isStandaloneChatHref(app.url)?"true":undefined}
-								className="ij-nook-app"
-								aria-current={isPathActive(app.url) ? "page" : undefined}
-								onClick={(event) => followMenuLink(event, () => setDrawerOpen(false))}
-							>
-								<span
-									style={{
-										width: 40,
-										height: 40,
-										borderRadius: 14,
-										display: "inline-flex",
-										alignItems: "center",
-										justifyContent: "center",
-										background: isDark ? "var(--ij-paper-deep)" : app.tint,
-									}}
-								>
-									<IslandIcon name={app.icon} size={22} />
-								</span>
-								<span>{t(app.name)}</span>
-							</a>
-						))}
-					</div>
+					{customNavigation?<div className={'ij-nook-custom '+(options.mobileLayout==='list'?'ij-nook-list':'')}>
+						{(small?mobileLinks:desktopLinks).map((item,index)=>item.separator?<hr key={index} className="ij-nav-dropdown-separator"/>:item.children?.length?<section key={index} className="ij-nook-group"><strong>{translateIslandNav(item.name,language,item.pageKey,item.url,true)}{badge(item)}</strong><div className={'ij-nook-grid '+(options.mobileLayout==='list'?'ij-nook-list':'')}>{item.children.map((child,i)=>child.separator?<hr key={i} className="ij-nav-dropdown-separator"/>:drawerLink(child,i))}</div></section>:drawerLink(item,index))}
+					</div>:<div className={'ij-nook-grid '+(options.mobileLayout==='list'?'ij-nook-list':'')}>
+						{(small?mobileLinks:desktopLinks).flatMap(item=>item.children??[item]).filter(item=>item.url&&!item.separator).map((item,index)=>{
+ const app=NOOK_APPS.find(x=>x.url===item.url);
+ return <a key={item.id??index} href={item.url} data-no-swup={isStandaloneChatHref(item.url)?"true":undefined} target={navigationOpensNewTab(item)?"_blank":undefined} rel={navigationOpensNewTab(item)?"noopener noreferrer":undefined} className="ij-nook-app" title={item.name} aria-current={isPathActive(item.url)?"page":undefined} onClick={event=>followMenuLink(event,()=>setDrawerOpen(false))}>{options.showIcons!==false&&<span className="ij-nook-custom-icon" style={{background:isDark?'var(--ij-paper-deep)':app?.tint??'var(--ij-mint-soft)'}}><IslandIcon name={item.icon??app?.icon??resolveNavIconName(item.pageKey,item.url,item.name)} size={22}/></span>}<span>{translateIslandNav(item.name,language,item.pageKey,item.url)}{badge(item)}</span></a>
+})}
+					</div>}
 
+					{(small?mobileShortcuts:desktopShortcuts).length>0&&<section className="ij-nook-group"><strong>{t('快捷入口')}</strong><div className={'ij-nook-grid '+(options.mobileLayout==='list'?'ij-nook-list':'')}>{(small?mobileShortcuts:desktopShortcuts).map(drawerLink)}</div></section>}
 					<div style={{ display: "flex", gap: 10, flexWrap: "wrap", paddingTop: 6 }}>
-						<Button type="default" size="small" onClick={toggleDark} icon={<IslandIcon name={isDark ? "sun" : "moon"} size={15} />}>
+						{declaredTools.includes('theme')&&<Button type="default" size="small" onClick={toggleDark} icon={<IslandIcon name={isDark ? "sun" : "moon"} size={15} />}>
 							{t(isDark ? "切换日间暖纸" : "切换暗夜木炭")}
-						</Button>
-						{allowThemeSwitch && (
-							<Button type="primary" size="small" onClick={switchToShirone} icon={<IslandIcon name="palette" size={15} />}>
-								{t("切回清新风")}
-							</Button>
-						)}
+						</Button>}
 					</div>
 				</div>
 			</Drawer>

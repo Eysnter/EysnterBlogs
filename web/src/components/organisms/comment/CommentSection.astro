@@ -5,6 +5,11 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { commentConfig, resolveCommentOptions } from "@/config";
 import type { CommentContext } from "@/types/commentConfig";
+import { requestProfile } from "@utils/preview";
+import { mergeAppearance } from "@utils/appearance";
+import ManagedComments from "./ManagedComments.astro";
+import { walinePagePath } from "@utils/waline-managed";
+import { activeAppearancePreview } from "@utils/appearance-preview-context";
 
 interface Props {
 	context: CommentContext;
@@ -14,28 +19,30 @@ interface Props {
 
 const { context, postCommentEnabled = true, class: className } = Astro.props;
 const options = resolveCommentOptions(commentConfig);
+const settings=Astro.isPrerendered?null:mergeAppearance((await requestProfile(Astro.request).catch(()=>null))?.appearance_settings).extras.comments;
+const managed=!activeAppearancePreview()&&settings?.provider==="waline"&&settings.enable&&!!walinePagePath(context.key);
 
-if (!options || !postCommentEnabled) {
+if ((!options&&!managed) || !postCommentEnabled) {
 	return null;
 }
 
 const Twikoo =
-	options.provider === "twikoo"
+	options?.provider === "twikoo"
 		? (await import("@components/organisms/comment/Twikoo.astro")).default
 		: null;
 
 const Giscus =
-	options.provider === "giscus"
+	options?.provider === "giscus"
 		? (await import("@components/organisms/comment/Giscus.astro")).default
 		: null;
 
 const Waline =
-	options.provider === "waline"
+	options?.provider === "waline"
 		? (await import("@components/organisms/comment/Waline.astro")).default
 		: null;
 ---
 
-<section
+{managed&&settings ? <ManagedComments pageKey={context.key} pageTitle={context.title} theme="shirone" settings={settings}/> : options&&<section
 	id="comments"
 	aria-labelledby="comments-title"
 	class:list={["comment-section w-full mb-4", className]}
@@ -49,7 +56,7 @@ const Waline =
 			</h2>
 		</div>
 
-		{options.provider === "twikoo" && Twikoo && (
+		{options?.provider === "twikoo" && Twikoo && (
 			<Twikoo
 				context={context}
 				config={options.twikoo}
@@ -57,7 +64,7 @@ const Waline =
 			/>
 		)}
 
-		{options.provider === "giscus" && Giscus && (
+		{options?.provider === "giscus" && Giscus && (
 			<Giscus
 				context={context}
 				config={options.giscus}
@@ -65,7 +72,7 @@ const Waline =
 			/>
 		)}
 
-		{options.provider === "waline" && Waline && (
+		{options?.provider === "waline" && Waline && (
 			<Waline
 				context={context}
 				config={options.waline}
@@ -73,4 +80,4 @@ const Waline =
 			/>
 		)}
 	</Card>
-</section>
+</section>}

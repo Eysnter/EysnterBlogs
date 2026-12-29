@@ -216,9 +216,14 @@ async def settings_patch(payload: SettingsPatch, db: Session = Depends(get_db)):
     _commit(db)
     out = _settings(row)
     await _scope_broadcast(db, None, {"type": "settings", "settings": out})
-    if (old_enabled and not row.enabled) or (old_read and not row.allow_guest_read):
+    if old_enabled and not row.enabled:
         for (rid,) in db.query(ChatRoom.id).filter(ChatRoom.is_active.is_(True)).all():
             await chat_hub.disconnect_room(rid)
+    elif old_read and not row.allow_guest_read:
+        # A 4403 close is the authoritative revocation event; do not wait for
+        # a slow guest to consume the best-effort settings notification.
+        # Remaining authenticated members keep their writer queues active.
+        await chat_hub.disconnect_guests(code=4403)
     return out
 
 
@@ -328,8 +333,10 @@ async def message_pin(message_id: int, payload: PinInput, db: Session = Depends(
 
 
 @router.get("/identities")
-async def identity_list(q: str = Query("", max_length=100), page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)):
+async def identity_list(q: str = Query("", max_length=100), role: Literal["all","guest","member","admin","matrix"] = "all", page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)):
     query = db.query(ChatIdentity)
+    if role != "all":
+        query = query.filter(ChatIdentity.role == role)
     if q.strip():
         keyword = q.strip()
         query = query.filter(or_(ChatIdentity.nickname.contains(keyword, autoescape=True), ChatIdentity.public_id.contains(keyword, autoescape=True)))
@@ -355,9 +362,9 @@ async def restriction_list(
 
 @router.post("/restrictions", status_code=201)
 async def restriction_create(payload: RestrictionCreate, db: Session = Depends(get_db)):
-    identity = _row(db, ChatIdentity, payload.identity_id, "访客")
-    if identity.role != "guest":
-        raise HTTPException(403, "只有访客可被限制")
+    identity = _row(db, ChatIdentity, payload.identity_id, "聊天成员")
+    if identity.role not in ("guest", "member", "matrix"):
+        raise HTTPException(403, "站主及系统身份不可被限制")
     if payload.room_id is not None:
         _row(db, ChatRoom, payload.room_id, "房间")
     now = datetime.utcnow()
@@ -424,3 +431,7 @@ async def stats_get(db: Session = Depends(get_db)):
             ChatModeration.is_active.is_(True), or_(ChatModeration.expires_at.is_(None), ChatModeration.expires_at > datetime.utcnow())
         ).count(),
     }
+
+# Read-only process metrics share the admin-only route scope.
+from app.api.v1.chat_metrics import router as metrics_router
+router.include_router(metrics_router)

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from datetime import date
 
 import frontmatter
@@ -8,6 +9,19 @@ from fastapi import HTTPException
 from app.models.md_file import MDFile
 from app.services.md_file import MDFileService
 from app.services.article_reading import count_body_characters
+
+
+def public_series_metadata(meta):
+    """Only explicit, safe metadata from an already-public Markdown record."""
+    raw=meta.get("series")
+    slug=raw.strip() if isinstance(raw,str) else ""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}",slug):
+        return {}
+    result={"series":slug}
+    order=meta.get("seriesOrder")
+    if type(order) is int and abs(order)<=9007199254740991:
+        result["seriesOrder"]=order
+    return result
 
 
 def published(db, article_id=None, include_body=False):
@@ -50,8 +64,10 @@ def published(db, article_id=None, include_body=False):
                     category=row.category or '', pinned=bool(row.pinned),
                     image=cover_url, raw_image=valid_raw_cover, show_cover=show_cover,
                     words=count_body_characters(post.content))
+        item.update(public_series_metadata(meta))
         item['revision'] = hashlib.sha256((json.dumps(item) + raw).encode()).hexdigest()
         item['updated'] = row.updated_at.isoformat() + 'Z'
         if article_id is not None or include_body:
             item['body'] = post.content
         yield item
+

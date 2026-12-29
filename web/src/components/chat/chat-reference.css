@@ -1,0 +1,249 @@
+/*
+ * Coldxi chat default skin and geometry, ported from MIT
+ * lengxiqwq-site / matrix-client-login src/styles/pages/chat/{tokens,layout,window,message,responsive,modals}.css
+ * Copyright (c) 2024 saicaca; Copyright (c) 2025 CuteLeaf.
+ * See LICENSE.lengxiqwq beside this stylesheet.
+ * This file maps the source values onto Eysnter's React markup; no external assets or services.
+ */
+.ec-root{
+ --chat-hue:175;--chat-surface:oklch(.997 0 0);--chat-rail:oklch(.955 0 0);--chat-canvas:oklch(.972 0 0);
+ --chat-line:oklch(.9 0 0);--chat-line-soft:oklch(.938 0 0);
+ --chat-text:oklch(.255 .022 var(--chat-hue));--chat-dim:oklch(.46 .024 var(--chat-hue));--chat-muted:oklch(.54 .022 var(--chat-hue));
+ --chat-accent:oklch(.45 .12 var(--chat-hue));--chat-accent-soft:color-mix(in oklab,var(--chat-accent) 13%,var(--chat-surface));
+ --chat-bubble:oklch(.998 .002 var(--chat-hue));--chat-self:oklch(.875 .044 var(--chat-hue));--chat-self-text:oklch(.22 .02 var(--chat-hue));
+ --chat-input:oklch(.999 0 0);--chat-on-accent:oklch(.992 .003 var(--chat-hue));--chat-radius:18px;
+ --chat-shadow:0 2.5px 9.5px -1px rgb(15 23 42/.13),0 1px 3.5px rgb(15 23 42/.09);
+ --chat-nav:color-mix(in srgb,var(--chat-surface),oklch(1 .01 var(--chat-hue)) 45%);
+ --chat-modal-filter:blur(5px) brightness(.84);--chat-modal-shade:rgb(15 23 42/.45);
+ --chat-hover:color-mix(in srgb,var(--chat-text) 5%,transparent);
+ --chat-active:color-mix(in srgb,var(--chat-text) 9%,transparent);
+ --chat-left-panel-width:335px;--chat-right-panel-width:380px;--chat-topbar:72px;
+ color:var(--chat-text);background:var(--chat-surface);
+}
+.ec-root[data-chat-scheme=dark]{
+ --chat-surface:oklch(.215 .014 var(--chat-hue));--chat-rail:oklch(.19 .016 var(--chat-hue));--chat-canvas:oklch(.172 .016 var(--chat-hue));
+ --chat-line:oklch(.322 .02 var(--chat-hue));--chat-line-soft:oklch(.272 .018 var(--chat-hue));
+ --chat-text:oklch(.94 .012 var(--chat-hue));--chat-dim:oklch(.8 .016 var(--chat-hue));--chat-muted:oklch(.7 .016 var(--chat-hue));
+ --chat-accent:oklch(.78 .115 var(--chat-hue));--chat-accent-soft:color-mix(in oklab,var(--chat-accent) 20%,var(--chat-surface));
+ --chat-bubble:oklch(.258 .016 var(--chat-hue));--chat-self:oklch(.39 .058 var(--chat-hue));--chat-self-text:oklch(.95 .01 var(--chat-hue));
+ --chat-input:oklch(.238 .015 var(--chat-hue));--chat-on-accent:oklch(.2 .02 var(--chat-hue));
+ --chat-shadow:0 3.5px 12px -1px rgb(0 0 0/.40),0 1.5px 4px rgb(0 0 0/.26);
+ --chat-nav:var(--chat-surface);--chat-modal-filter:blur(6px) brightness(.76);--chat-modal-shade:rgb(4 6 12/.65);
+}
+.ec-root[data-chat-size=small]{--chat-message-font:12.5px}
+.ec-root[data-chat-size=medium]{--chat-message-font:13.5px}
+.ec-root[data-chat-size=large]{--chat-message-font:15.5px}
+.ec-root[data-chat-density=compact]{--chat-radius:15px}
+/* Source 4.5rem navbar + 54px panel headers. */
+.ec-root .ec-topbar{height:var(--chat-topbar);min-height:var(--chat-topbar);padding:0 1.25rem;gap:12px;background:var(--chat-nav);border-bottom:1px solid var(--chat-line-soft)}
+.ec-root .ec-brand{gap:10px}.ec-root .ec-brand strong{font-size:16px;line-height:1.2;font-weight:700}.ec-root .ec-brand small{display:none}
+.ec-root .ec-brand-glyph{transform:none;width:34px;height:34px;border-radius:8px;background:transparent}
+.ec-root .ec-top-center{flex:1;justify-content:center;gap:16px;min-width:0}
+.ec-root .ec-top-actions{gap:4px}.ec-root .ec-top-actions .ec-icon-btn,.ec-root .ec-home-link{width:40px;height:40px;border-radius:8px;color:var(--chat-dim)}
+.ec-root .ec-nav-links{display:flex;align-items:center;gap:4px;min-width:0}.ec-root .ec-nav-links a{display:inline-flex;align-items:center;white-space:nowrap;gap:4px;padding:9px 13px;border-radius:8px;font-size:14px;font-weight:600}
+.ec-root .ec-nav-links a:hover,.ec-root .ec-nav-links a[aria-current=page]{color:var(--chat-accent);background:var(--chat-hover)}
+.ec-root .ec-status{font-size:11px;gap:5px;border-radius:999px;border:1px solid color-mix(in oklab,var(--chat-accent) 28%,var(--chat-surface));background:color-mix(in oklab,var(--chat-accent) 12%,var(--chat-surface));color:var(--chat-accent);padding:4px 8px}
+.ec-root .ec-status:not(.is-online){--chat-status-color:light-dark(#80510a,#ffd180);color:var(--chat-status-color);background:color-mix(in oklab,var(--chat-status-color) 12%,var(--chat-surface));border-color:color-mix(in oklab,var(--chat-status-color) 28%,var(--chat-surface))}
+.ec-root .ec-status.is-error{--chat-status-color:light-dark(#a12d3a,#ff9fa7)}
+.ec-root .ec-status i{width:6px;height:6px;background:currentColor}
+.ec-root .ec-identity-trigger{background:transparent;border:0;border-radius:8px;padding:4px 8px}
+.ec-root .ec-identity-trigger:hover{background:var(--chat-hover)}
+/* Panels reproduce source default widths, flat rails and resizable 1px dividers. */
+.ec-root .ec-workspace{grid-template-columns:var(--ec-left-width,var(--chat-left-panel-width)) minmax(0,1fr) var(--ec-right-width,var(--chat-right-panel-width));overflow:hidden;gap:0;min-height:0}
+.ec-root .ec-room-panel,.ec-root .ec-inspector{background:var(--chat-rail);border:0;min-height:0;min-width:0;box-shadow:none;overflow:hidden}
+.ec-root .ec-room-panel{border-right:1px solid var(--chat-line)}
+.ec-root .ec-inspector{border-left:1px solid var(--chat-line);position:relative;transform:none;visibility:visible;width:auto;max-width:none;right:auto;top:auto;bottom:auto}
+.ec-root .ec-room-header,.ec-root .ec-inspector-head,.ec-root .ec-room-top{height:54px;min-height:54px;flex:none;padding:0 18px;gap:8px;border-bottom:1px solid var(--chat-line);background:transparent;align-items:center}
+.ec-root .ec-room-header h2{font-size:14px;font-weight:700;line-height:1.3;display:flex;align-items:center;gap:8px}
+.ec-root .ec-room-header h2 svg{color:var(--chat-text);width:18px;height:18px}
+.ec-root .ec-kicker{display:none}
+.ec-root .ec-count{font-weight:600;padding:3px 8px;background:var(--chat-accent-soft);font-size:11px}
+.ec-root .ec-room-search{margin:10px 12px 0;padding:7px 10px;background:var(--chat-surface);border-color:var(--chat-line);border-radius:8px}
+.ec-root .ec-rooms{padding:10px;overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.ec-root .ec-nav-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--chat-muted);padding:7.2px 12px 4px}
+.ec-root .ec-room-button{padding:8.8px 12px;gap:10px;border-radius:12px;border:0;margin:2px 0;font-size:13.5px;background:transparent}
+.ec-root .ec-room-button:hover{background:var(--chat-hover)}.ec-root .ec-room-button[aria-current=page]{background:var(--chat-accent-soft);color:var(--chat-accent);box-shadow:none;font-weight:600}
+.ec-root .ec-room-button[aria-current=page]::before{display:none}
+.ec-root .ec-room-icon{width:32px;height:32px;border-radius:8px;background:transparent;color:inherit;border:1px solid var(--chat-line)}
+.ec-root .ec-room-button[aria-current=page] .ec-room-icon{background:transparent;color:var(--chat-accent);border-color:color-mix(in srgb,var(--chat-accent) 20%,transparent)}
+.ec-root .ec-room-copy{gap:2px}.ec-root .ec-room-copy b{font-size:13.5px;font-weight:600;color:inherit}.ec-root .ec-room-copy small{font-size:10.4px;font-weight:400;line-height:1.3}
+.ec-root .ec-left-members{border-top:1px solid var(--chat-line);margin-top:10px;padding-top:5px}
+.ec-root .ec-online-list{display:grid;gap:4px}
+.ec-root .ec-online-person{display:flex;gap:8px;align-items:center;padding:6.8px 10px;min-height:44px;border-radius:10px;color:var(--chat-text);font-size:13px}
+.ec-root .ec-online-person:hover{background:var(--chat-hover)}
+.ec-root .ec-online-person .ec-avatar{width:32px!important;height:32px!important;box-shadow:none;border:0}
+.ec-root .ec-online-person b{font-size:13px;font-weight:600}.ec-root .ec-online-person small{font-size:12px}
+.ec-root .ec-online-avatar i{border-color:var(--chat-rail)}
+.ec-root .ec-left-footer{background:var(--chat-rail);border-top:1px solid var(--chat-line);padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:6px}
+.ec-root .ec-footer-profile{gap:9px;margin-bottom:0}
+.ec-root .ec-footer-profile .ec-avatar{width:38px!important;height:38px!important}
+.ec-root .ec-footer-profile small{font-size:11px}.ec-root .ec-footer-actions{display:flex;gap:4px}.ec-root .ec-footer-actions>*{flex:1}
+.ec-root .ec-footer-actions button{min-height:32px;padding:5px 8px;font-size:12px;border-radius:8px}
+.ec-root .ec-room-top{gap:6px;background:color-mix(in oklab,var(--chat-surface) 92%,transparent);backdrop-filter:blur(10px);padding:0 14px}
+.ec-root .ec-room-top-icon{width:32px;height:32px;border-radius:8px;background:transparent;color:var(--chat-accent)}
+.ec-root .ec-room-top-icon svg{width:20px;height:20px}
+.ec-root .ec-room-title{display:flex;align-items:center;gap:12px;min-width:0}
+.ec-root .ec-room-title h1{font-size:14px;font-weight:700;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.ec-root .ec-room-title p{font-size:12px;line-height:1.35;white-space:normal;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;flex:1;min-width:0}
+.ec-root .ec-room-top .ec-icon-btn{width:32px;height:32px;border-radius:8px;color:var(--chat-dim)}
+.ec-root .ec-members-trigger{border:0;background:transparent;border-radius:8px;padding:6px;color:var(--chat-dim);font-size:12px!important}
+.ec-root .ec-members-trigger:hover{background:var(--chat-hover)}
+.ec-root .ec-icon-btn:hover,.ec-root .ec-home-link:hover{background:var(--chat-hover);color:var(--chat-accent)}
+.ec-root .ec-icon-btn:active{background:var(--chat-active)}
+.ec-root .ec-room-quick{background:var(--chat-surface)}
+.ec-root .ec-chat-surface,.ec-root .ec-main{background:var(--chat-surface)}
+.ec-root[data-chat-background=dots] .ec-chat-surface::before{background-image:radial-gradient(circle,color-mix(in oklab,var(--chat-accent) 26%,transparent) 1.35px,transparent 1.35px);background-size:18px 18px}
+.ec-root[data-chat-background=glow] .ec-chat-surface::before{background-image:radial-gradient(68% 52% at 16% 12%,color-mix(in oklab,var(--chat-accent) 22%,transparent),transparent 70%),radial-gradient(58% 48% at 88% 86%,color-mix(in oklab,var(--chat-accent) 18%,transparent),transparent 72%)}
+/* Source message grouping and cloud bubble upper corner/tail. */
+.ec-root .ec-timeline{overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable both-edges;padding:16px max(0px,calc(min(36px,3.5vw) - 10px)) 26px}
+.ec-root .ec-message-group{display:flow-root;margin-top:0;padding-block:6px}
+.ec-root .ec-message-group:has(.is-grouped){margin-top:0;padding-top:0;padding-bottom:4px}
+.ec-root .ec-message-group:has(+.ec-message-group .is-grouped){padding-bottom:2px}
+.ec-root .ec-message{gap:10px;margin:2px 0;align-items:flex-start}
+.ec-root .ec-message-avatar{width:38px;align-items:flex-start}
+.ec-root .ec-message-avatar .ec-avatar{width:38px!important;height:38px!important;border:0;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.ec-root .ec-message-body{max-width:min(68%,calc(100% - 100px));width:fit-content;gap:4px}
+.ec-root .ec-message-meta{font-size:11px;color:var(--chat-muted);gap:5px;line-height:1.15}
+.ec-root .ec-message-meta b{font-size:12px;font-weight:600;color:var(--chat-accent)}
+.ec-root .ec-bubble{border:0!important;padding:10px 14px;border-radius:var(--chat-radius);box-shadow:var(--chat-shadow);line-height:1.58;max-width:100%;min-width:0;background:var(--chat-bubble);color:var(--chat-text)}
+.ec-root[data-chat-bubble=cloud] .ec-message:not(.is-own):not(.is-grouped) .ec-bubble:not(.is-retracted){border-top-left-radius:0}
+.ec-root[data-chat-bubble=cloud] .ec-message.is-own:not(.is-grouped) .ec-bubble:not(.is-retracted){border-top-right-radius:0}
+.ec-root .ec-message.is-own .ec-bubble{background:var(--chat-self);color:var(--chat-self-text);border-radius:var(--chat-radius)}
+.ec-root[data-chat-bubble=cloud] .ec-message:not(.is-grouped) .ec-bubble:not(.is-retracted):not(:has(.ec-sticker)):not(:has(.ec-share-card))::before{content:"";position:absolute;top:0;left:-7px;width:8px;height:11px;background:var(--chat-bubble);clip-path:path("M0 0 L8 0 L8 11 Q5 4 0 0Z");pointer-events:none}
+.ec-root[data-chat-bubble=cloud] .ec-message.is-own:not(.is-grouped) .ec-bubble:not(.is-retracted):not(:has(.ec-sticker)):not(:has(.ec-share-card))::before{left:auto;right:-7px;background:var(--chat-self);transform:scaleX(-1)}
+.ec-root .ec-bubble:has(.ec-share-card){padding:0!important;background:transparent;box-shadow:none;border-radius:16px}
+.ec-root .ec-bubble:has(.ec-share-card) .ec-share-card{background:var(--chat-bubble);box-shadow:var(--chat-shadow);border-radius:16px;padding:13px 14px}
+.ec-root .ec-message.is-own .ec-bubble:has(.ec-share-card) .ec-share-card{background:var(--chat-self)}
+.ec-root .ec-bubble:has(.ec-sticker):not(:has(.ec-message-text,.ec-reply-quote,.ec-message-image:not(.ec-sticker),.ec-file-card,audio,video)){padding:3px 8px!important;background:transparent;box-shadow:none}
+.ec-root .ec-message-text{font-size:var(--chat-message-font,13.5px);line-height:1.58}
+.ec-root .ec-message.is-own .ec-message-text a{color:color-mix(in oklab,var(--chat-self-text) 45%,var(--chat-accent));text-decoration:underline}
+.ec-root .ec-bubble.is-retracted{color:var(--chat-muted);background:transparent!important;box-shadow:none}
+.ec-root .ec-message-actions{align-self:center}.ec-root .ec-message-actions .ec-icon-btn{width:27px;height:27px;border-radius:999px;border:0;box-shadow:0 1px 5px #0001}
+.ec-root .ec-reactions{margin:1px 0 0 48px;gap:4px}
+.ec-root .ec-message-group.is-own .ec-reactions{margin:1px 48px 0 0}
+.ec-root .ec-reactions button,.ec-root .ec-reaction-add summary{padding:2px 7px;border:1px solid var(--chat-line);background:var(--chat-surface);border-radius:999px;box-shadow:0 1px 3px rgb(0 0 0/.06)}
+.ec-root .ec-day-divider{margin:8px 0;gap:10px;font-size:11px}.ec-root .ec-day-divider::before,.ec-root .ec-day-divider::after{display:none}
+.ec-root .ec-day-divider span{margin:auto;padding:4px 10px;background:color-mix(in oklab,var(--chat-text) 7%,var(--chat-surface));border:0;border-radius:999px}
+.ec-root[data-chat-density=compact] .ec-message-group{margin-top:0;padding-block:3px}
+.ec-root[data-chat-density=compact] .ec-bubble{padding:7px 11px}
+.ec-root[data-chat-density=compact] .ec-message{gap:8px;margin:0}
+.ec-root[data-chat-density=compact] .ec-timeline{padding:10px min(28px,3vw) 19px}
+.ec-root .ec-virtual-row{content-visibility:auto;contain-intrinsic-size:auto 72px}
+/* Native input dock: source free textarea, no rounded outlined editor. */
+.ec-root .ec-composer-area{position:relative;z-index:20;border-top:1px solid var(--chat-line);padding:0;background:var(--chat-surface);transition:border-color 160ms ease}
+.ec-root .ec-composer-area:focus-within{border-top-color:var(--chat-accent)}
+.ec-root .ec-typing{position:absolute;top:-24px;left:min(1.75rem,2.5vw);height:auto;padding:3.5px 9px;line-height:1;font-size:11px;border-radius:999px;border:1px solid var(--chat-line);background:color-mix(in oklab,var(--chat-surface) 92%,transparent);backdrop-filter:blur(8px);box-shadow:0 2px 8px -1px rgb(0 0 0/.08);pointer-events:none}
+.ec-root .ec-typing:empty,.ec-root .ec-typing[data-active=false]{display:none}
+.ec-root .ec-composer{border:0!important;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.ec-root .ec-composer textarea{min-height:84px;max-height:50dvh;resize:none;border:0;box-sizing:border-box;padding:13.6px min(1.75rem,2.5vw) 5.6px;font-size:14px;line-height:1.55;color:var(--chat-text);font-family:inherit;background:transparent}
+.ec-root[data-chat-size=small] .ec-composer textarea{font-size:12.5px;line-height:1.5}
+.ec-root[data-chat-size=large] .ec-composer textarea{font-size:15.5px;line-height:1.64}
+.ec-root .ec-compose-bottom{padding:4px min(1.75rem,2.5vw) max(12px,env(safe-area-inset-bottom)) min(1.45rem,2.3vw);border:0;gap:7px}
+.ec-root .ec-compose-tools{gap:2px}
+.ec-root .ec-compose-tools .ec-icon-btn{width:32px;height:32px;border-radius:8px;color:var(--chat-dim)}
+.ec-root .ec-send{min-height:34px;border-radius:8px;padding:5px 13px}
+.ec-root .ec-join-compose{border:0;border-radius:0;background:transparent;padding:11px 16px max(12px,env(safe-area-inset-bottom));}
+.ec-root .ec-reply-preview,.ec-root .ec-attachment-preview{border-radius:0;padding:8px min(1.75rem,2.5vw)}
+.ec-root .ec-emoji-pop,.ec-root .ec-menu-fixed{border-radius:12px;box-shadow:0 12px 32px -7px rgb(15 23 42/.24)}
+/* Flat source rail and panel header; use Eysnter buttons for actual local functions. */
+.ec-root .ec-inspector-head{padding:0 12px}
+.ec-root .ec-inspector-tabs{border:0;background:transparent;border-radius:0;padding:0;gap:4px}
+.ec-root .ec-inspector-tabs button{height:34px;border-radius:8px;font-size:13px;font-weight:600;padding:7px 6px}
+.ec-root .ec-inspector-tabs button[aria-pressed=true]{background:var(--chat-accent-soft);color:var(--chat-accent);box-shadow:none}
+.ec-root .ec-inspector-content{padding:12px;scrollbar-width:thin}
+.ec-root .ec-side-heading{margin:0 0 12px;gap:4px}
+.ec-root .ec-side-heading .ec-side-icon{width:34px;height:34px;border-radius:8px}
+.ec-root .ec-side-heading h3{font-size:14px;font-weight:650}.ec-root .ec-side-heading p{font-size:12px}
+.ec-root .ec-info-box{border:1px solid var(--chat-line);background:var(--chat-surface);border-radius:12px;padding:10px 12px}
+.ec-root .ec-modal{border:1px solid var(--chat-line);border-radius:16px;background:var(--chat-surface);box-shadow:0 18px 55px rgb(0 0 0/.22);width:min(460px,calc(100vw - 24px))}
+.ec-root .ec-modal::backdrop{background:var(--chat-modal-shade);backdrop-filter:var(--chat-modal-filter)}
+.ec-root .ec-modal h2{font-size:17px;font-weight:700}
+.ec-root .ec-modal-content{padding:18px;gap:12px}
+.ec-root .ec-field input,.ec-root .ec-field textarea,.ec-root .ec-field select,.ec-root .ec-search-form input{background:var(--chat-input);border-radius:8px;border:1px solid var(--chat-line)}
+.ec-root .ec-toast{top:calc(var(--chat-topbar) + 8px)}
+/* Source 1px draggable strip with 10px hit target; never widens grid. */
+.ec-root .ec-resizer{position:absolute;top:0;bottom:0;width:1px;z-index:35;background:var(--chat-line);border:0;padding:0;cursor:col-resize;touch-action:none;user-select:none;outline:none}
+.ec-root .ec-resizer-left{left:calc(var(--ec-left-width,var(--chat-left-panel-width)) - 1px)}
+.ec-root .ec-resizer-right{right:calc(var(--ec-right-width,var(--chat-right-panel-width)) - 1px)}
+.ec-root .ec-resizer::after{content:"";position:absolute;top:0;bottom:0;left:-5px;right:-5px}
+.ec-root .ec-resizer>i{position:absolute;top:50%;left:50%;width:4px;height:36px;border-radius:999px;transform:translate(-50%,-50%) scaleY(.85);background:var(--chat-accent);opacity:0;pointer-events:none;transition:opacity 150ms ease,transform 150ms ease}
+.ec-root .ec-resizer:hover,.ec-root .ec-resizer:focus-visible,.ec-root .ec-resizer[data-dragging=true]{background:color-mix(in oklab,var(--chat-accent) 82%,transparent);box-shadow:0 0 0 1px color-mix(in oklab,var(--chat-accent) 42%,transparent)}
+.ec-root .ec-resizer:hover>i,.ec-root .ec-resizer:focus-visible>i,.ec-root .ec-resizer[data-dragging=true]>i{opacity:.95;transform:translate(-50%,-50%) scaleY(1.1)}
+.ec-root .ec-resizer span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:4px 9px;border-radius:999px;background:var(--chat-surface);color:var(--chat-accent);border:1px solid var(--chat-accent);font-size:11px;white-space:nowrap;pointer-events:none}
+.ec-root.ec-focus .ec-resizer{display:none}.ec-root.ec-focus .ec-workspace{grid-template-columns:minmax(0,1fr)}
+.ec-root .ec-drawer-backdrop{display:none}
+@media(max-width:1200px){.ec-root{--chat-left-panel-width:280px;--chat-right-panel-width:340px}.ec-root .ec-nav-links a{padding-inline:9px}.ec-root .ec-room-title p{display:none}.ec-root .ec-compose-tip{display:none}}
+/* Tablet split: retain music rail, move room/member rail to drawer. */
+@media(min-width:768px) and (max-width:1030px){.ec-root:not(.ec-focus) .ec-workspace{grid-template-columns:minmax(0,1fr) var(--ec-right-width,var(--chat-right-panel-width))}.ec-root .ec-room-panel{position:absolute;top:0;bottom:0;left:0;width:min(300px,85vw);transform:translate3d(-104%,0,0);visibility:hidden;pointer-events:none;transition:transform 260ms cubic-bezier(.22,1,.36,1);z-index:55}.ec-root .ec-room-panel.is-open{visibility:visible;transform:translate3d(0,0,0);pointer-events:auto;box-shadow:16px 0 42px -8px rgb(0 0 0/.32)}.ec-root .ec-main .ec-mobile-only,.ec-root .ec-room-panel .ec-mobile-only{display:grid}.ec-root .ec-resizer-left{display:none}.ec-root .ec-drawer-backdrop{display:block;position:absolute;inset:0;z-index:50;background:rgb(15 23 42/.42);backdrop-filter:blur(3px);border:0;padding:0}}
+/* Source mobile: left drawer up to 350px, right music panel full workspace cover. */
+@media(max-width:767px){
+ .ec-root{--chat-topbar:54px}
+ .ec-root .ec-topbar{height:54px;min-height:54px;padding:0 8px;gap:4px}
+ .ec-root .ec-nav-links{display:none}.ec-root .ec-top-center{justify-content:flex-end;margin-left:auto;flex:1}
+ .ec-root .ec-brand{gap:4px}.ec-root .ec-brand strong{font-size:13px}.ec-root .ec-brand-glyph{width:28px;height:28px}
+ .ec-root .ec-top-actions{gap:1px}.ec-root .ec-top-actions .ec-icon-btn,.ec-root .ec-home-link{width:33px;height:33px}
+ .ec-root .ec-workspace{grid-template-columns:minmax(0,1fr)}
+ .ec-root .ec-room-panel,.ec-root.ec-focus .ec-room-panel.is-open{position:absolute;inset:0 auto 0 0;width:min(86vw,350px);max-width:100%;transform:translate3d(-104%,0,0);visibility:hidden;pointer-events:none;transition:transform 260ms cubic-bezier(.22,1,.36,1);z-index:55}
+ .ec-root .ec-room-panel.is-open,.ec-root.ec-focus .ec-room-panel.is-open{display:flex;visibility:visible;transform:translate3d(0,0,0);pointer-events:auto;box-shadow:16px 0 42px -8px rgb(0 0 0/.32)}
+ .ec-root .ec-inspector,.ec-root.ec-focus .ec-inspector.is-open{position:absolute;inset:0;width:100%!important;max-width:100%!important;transform:translate3d(100%,0,0);visibility:hidden;pointer-events:none;transition:transform 260ms cubic-bezier(.22,1,.36,1);z-index:55;border:0;box-shadow:none}
+ .ec-root .ec-inspector.is-open,.ec-root.ec-focus .ec-inspector.is-open{display:flex;visibility:visible;transform:translate3d(0,0,0);pointer-events:auto}
+ .ec-root .ec-drawer-backdrop{display:block;position:absolute;inset:0;padding:0;z-index:50;background:rgb(15 23 42/.42);backdrop-filter:blur(3px);border:0}
+ .ec-root .ec-resizer{display:none}
+ .ec-root .ec-mobile-only{display:grid}
+ .ec-root .ec-room-header,.ec-root .ec-inspector-head,.ec-root .ec-room-top{padding-inline:12px;height:54px;min-height:54px}
+ .ec-root .ec-room-header h2{font-size:15px}.ec-root .ec-room-title{display:grid;gap:1px}.ec-root .ec-room-title h1{font-size:14px;max-width:100%}.ec-root .ec-room-title p{display:none}
+ .ec-root .ec-room-copy b,.ec-root .ec-online-person b{font-size:14px}.ec-root .ec-room-copy small,.ec-root .ec-online-person small{font-size:12px}
+ .ec-root .ec-room-icon,.ec-root .ec-online-person .ec-avatar{width:36px!important;height:36px!important}
+ .ec-root .ec-timeline{padding:12px 10px 16px;scrollbar-gutter:auto}
+ .ec-root .ec-message{gap:7px}.ec-root .ec-message-avatar{width:32px}.ec-root .ec-message-avatar .ec-avatar{width:32px!important;height:32px!important}
+ .ec-root .ec-message-body{max-width:calc(100% - 78px)}.ec-root .ec-bubble{padding:8px 11px}
+ .ec-root .ec-message-text{font-size:14px;line-height:1.52}
+ .ec-root .ec-message-actions .ec-icon-btn{width:26px;height:26px}
+ .ec-root .ec-reactions{margin-left:39px}.ec-root .ec-message-group.is-own .ec-reactions{margin-right:39px}
+ .ec-root .ec-composer textarea{min-height:57.6px;max-height:45dvh;padding:8.8px 15.2px 3.2px;font-size:16px;line-height:1.48}
+ .ec-root .ec-compose-bottom{padding:3.2px 12px max(8.8px,env(safe-area-inset-bottom));gap:5px}
+ .ec-root .ec-compose-tools .ec-icon-btn{width:30px;height:30px;min-width:30px}
+ .ec-root .ec-compose-count,.ec-root .ec-compose-tip{display:none}
+ .ec-root .ec-modal{border-radius:16px;max-height:calc(100dvh - 24px)}
+ .ec-root .ec-toast{top:calc(var(--chat-topbar) + 8px);max-width:calc(100vw - 16px);right:8px}
+}
+@media(prefers-reduced-motion:reduce){.ec-root *{transition-duration:0s!important;animation-duration:0s!important}}
+
+.ec-root .ec-virtual-stream{display:block}.ec-root .ec-virtual-row{display:flow-root;content-visibility:visible;contain-intrinsic-size:auto}.ec-root [data-chat-virtualized=true]{overflow-anchor:none}.ec-root .ec-media-placeholder{display:grid;place-items:center;min-height:32px;max-width:100%;padding:5px;background:var(--chat-hover);border-radius:8px;overflow:hidden}.ec-root .ec-media-placeholder small{font-size:10px}
+.ec-root .ec-mobile-radio{display:none}
+@media(max-width:767px){.ec-root .ec-top-actions .ec-focus-toggle{display:none}.ec-root .ec-topbar .ec-brand{flex:1 1 auto;min-width:0}.ec-root .ec-top-center{flex:0 0 auto;margin-left:0}.ec-root .ec-brand strong{white-space:nowrap;text-overflow:ellipsis}.ec-root .ec-room-top .ec-mobile-radio{display:grid}.ec-root .ec-members-trigger{gap:3px;padding:5px}.ec-root .ec-room-top{gap:4px}}
+@media(max-width:767px){.ec-root .ec-workspace,.ec-root .ec-room-panel,.ec-root .ec-inspector,.ec-root .ec-timeline{touch-action:pan-y pinch-zoom}}
+/* HTML generated by Markdown-It must not inherit the plain-text bubble's pre-wrap. */
+.ec-root .ec-message-text .ec-markdown{white-space:normal}.ec-root .ec-message-text .ec-markdown pre{white-space:pre-wrap}.ec-root .ec-message-text .ec-markdown :not(pre)>code{white-space:break-spaces}
+/* Two-route native identity modal, adapted from MIT ChatAuthModal's recommended + secondary disclosure. */
+.ec-root .ec-auth-intro{font-size:13px;color:var(--chat-muted);line-height:1.5}
+.ec-root .ec-auth-recommended{border:1px solid color-mix(in oklab,var(--chat-accent) 24%,var(--chat-line));border-radius:13px;background:color-mix(in oklab,var(--chat-accent-soft) 34%,var(--chat-surface));padding:12px;display:grid;gap:10px}
+.ec-root .ec-auth-recommended header{display:flex;align-items:center;gap:9px;min-width:0}
+.ec-root .ec-auth-mark{width:39px;height:39px;display:grid;place-items:center;flex:none;border-radius:10px;color:var(--chat-accent);background:var(--chat-accent-soft)}
+.ec-root .ec-auth-recommended header>div:nth-child(2){flex:1;min-width:0}
+.ec-root .ec-auth-recommended h3{font-size:14px;font-weight:700;margin:0}
+.ec-root .ec-auth-recommended header p,.ec-root .ec-auth-help{font-size:11px;color:var(--chat-muted);line-height:1.45}
+.ec-root .ec-auth-recommend{align-self:flex-start;font-size:10px;color:var(--chat-accent);background:var(--chat-accent-soft);padding:2px 7px;border-radius:999px;font-weight:700}
+.ec-root .ec-auth-tabs{display:flex;gap:3px;padding:3px;border-radius:9px;background:var(--chat-rail);border:1px solid var(--chat-line)}
+.ec-root .ec-auth-tabs button{flex:1;border:0;background:transparent;border-radius:7px;font-weight:600;padding:7px 8px;font-size:12px;color:var(--chat-muted)}
+.ec-root .ec-auth-tabs button[aria-pressed=true]{color:var(--chat-accent);background:var(--chat-surface);box-shadow:0 1px 4px #1112}
+.ec-root .ec-auth-form{gap:10px!important}
+.ec-root .ec-auth-form .ec-field{gap:5px;font-size:12px;font-weight:600}
+.ec-root .ec-auth-form input{height:38px;padding:8px 10px;font-size:13px;background:var(--chat-input);border-radius:9px}
+.ec-root .ec-auth-password{position:relative}.ec-root .ec-auth-password input{padding-right:42px}.ec-root .ec-auth-password button{position:absolute;right:3px;top:3px;width:32px;height:32px;}
+.ec-root .ec-auth-form>small{font-size:11px;line-height:1.4}
+.ec-root .ec-auth-form>.ec-primary,.ec-root .ec-auth-form>.ec-outline{min-height:36px;font-size:12px;border-radius:10px}
+.ec-root .ec-auth-guest{border:1px solid var(--chat-line);border-radius:12px;overflow:hidden}
+.ec-root .ec-auth-guest-toggle{display:flex;width:100%;gap:8px;justify-content:space-between;align-items:center;text-align:left;background:transparent;border:0;padding:10px 12px;color:var(--chat-text)}
+.ec-root .ec-auth-guest-toggle:hover{background:var(--chat-hover)}
+.ec-root .ec-auth-guest-toggle>div{display:grid;gap:4px;min-width:0}
+.ec-root .ec-auth-guest-toggle strong{font-size:13px}
+.ec-root .ec-auth-guest-toggle small{font-size:11px;color:var(--chat-muted);line-height:1.4}
+.ec-root .ec-auth-guest-toggle>span{font-size:18px;transform:rotate(0deg);transition:transform .18s}.ec-root .ec-auth-guest-toggle>span.is-open{transform:rotate(180deg)}
+.ec-root .ec-auth-guest-form{padding:0 12px 12px}
+.ec-root .ec-auth-card-preview{display:flex;gap:9px;align-items:center;padding:8px;border-radius:9px;background:var(--chat-rail)}
+.ec-root .ec-auth-card-preview>div{display:grid;gap:2px}.ec-root .ec-auth-card-preview b{font-size:12px}.ec-root .ec-auth-card-preview small{font-size:10px;color:var(--chat-muted)}
+.ec-root .ec-auth-owner-note{display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--chat-muted)}
+.ec-root .ec-member-badge{font-size:10px;display:inline-flex;margin-left:5px;padding:2px 6px;border-radius:6px;color:var(--chat-accent);background:var(--chat-accent-soft);font-weight:650;white-space:nowrap}
+@media(max-width:767px){.ec-root .ec-auth-form input{font-size:16px}.ec-root .ec-auth-recommended{padding:10px}.ec-root .ec-auth-form{gap:8px!important}}
+

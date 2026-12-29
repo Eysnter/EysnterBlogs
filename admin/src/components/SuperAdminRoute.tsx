@@ -37,7 +37,7 @@ export default function SuperAdminRoute({ children }: SuperAdminRouteProps) {
 
   if (!ready) {
     return (
-      <div className="wc-loading">
+      <div className="wc-loading" role="status" aria-live="polite">
         <Loader2 size={18} className="wc-spinner" />加载中...
       </div>
     );

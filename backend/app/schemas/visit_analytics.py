@@ -10,7 +10,11 @@ class VisitSettings(BaseModel):
     articlePublicEnabled: bool = False
     dashboardEnabled: bool = False
 
-class VisitConfig(VisitSettings):
+class VisitAdminSettings(VisitSettings):
+    demoDataAllowed: bool = False
+    demoDataEnabled: bool = False
+
+class VisitConfig(VisitAdminSettings):
     eventKeys: list[str] = Field(default_factory=list)
 
 class VisitSettingsUpdate(BaseModel):
@@ -19,6 +23,7 @@ class VisitSettingsUpdate(BaseModel):
     performanceEnabled: bool | None = None
     articlePublicEnabled: bool | None = None
     dashboardEnabled: bool | None = None
+    demoDataEnabled: bool | None = None
 
 class VisitSite(BaseModel):
     id: int

@@ -2,7 +2,7 @@
 import io,re,struct,unicodedata,wave,json
 from pathlib import PurePath
 from dataclasses import dataclass
-from PIL import Image,UnidentifiedImageError
+from PIL import Image,ImageOps,UnidentifiedImageError
 
 MAX_MEDIA_BYTES=12*1024*1024
 MAX_SMALL_BYTES=5*1024*1024
@@ -39,12 +39,23 @@ def _duration(value):
     return int(value)
 
 
-def _image(raw,sticker):
+def _image(raw,sticker,quality="standard"):
     try:
         with Image.open(io.BytesIO(raw)) as img:
             if img.format not in {"JPEG","PNG","WEBP","GIF"}:raise MediaError("仅支持 JPEG、PNG、WebP、GIF 图片")
             if min(img.size)<1 or max(img.size)>4096 or img.width*img.height>MAX_IMAGE_PIXELS:raise MediaError("图片尺寸不得超过4096×4096")
             img.seek(0)
+            if quality=="original":
+                if sticker or getattr(img,"n_frames",1)!=1:raise MediaError("高清原尺寸仅支持静态图片；动图请使用普通发送")
+                visual=ImageOps.exif_transpose(img)
+                mode="RGBA" if "A" in visual.getbands() or "transparency" in visual.info else "RGB"
+                rendered=visual.convert(mode)
+                # No copying source EXIF, XMP, ICC, or embedded data into the sanitized lossless raster.
+                rendered.info.clear()
+                dest=io.BytesIO();rendered.save(dest,"WEBP",lossless=True,quality=100,method=4,exact=True)
+                result=dest.getvalue()
+                if len(result)>MAX_SMALL_BYTES:raise MediaError("高清原尺寸无损图片大小超过5 MB，请改为普通发送")
+                return Media(result,"image/webp","webp",*rendered.size)
             img.thumbnail((512,512) if sticker else (2048,2048))
             rendered=img.convert("RGBA" if "A" in img.getbands() or "transparency" in img.info else "RGB")
             dest=io.BytesIO();rendered.save(dest,"WEBP",quality=82,method=4)
@@ -304,12 +315,14 @@ def _file(raw,filename):
     return Media(raw,"text/plain; charset=utf-8","txt")
 
 
-def validate_media(raw,filename,kind):
+def validate_media(raw,filename,kind,quality="standard"):
+    if quality not in {"standard","original"} or quality=="original" and kind!="image":
+        raise MediaError("高清原尺寸仅支持图片")
     if kind not in {"image","sticker","audio","video","file"}:raise MediaError("不支持该附件类型")
     if not raw or len(raw)>(MAX_SMALL_BYTES if kind in {"image","sticker","file"} else MAX_MEDIA_BYTES):
         raise MediaError("附件大小超出限制")
     try:
-        if kind in {"image","sticker"}:return _image(raw,kind=="sticker")
+        if kind in {"image","sticker"}:return _image(raw,kind=="sticker",quality)
         if kind=="file":return _file(raw,filename)
         if raw.startswith(b"RIFF") and raw[8:12]==b"WAVE" and kind=="audio":return _wav(raw)
         if raw.startswith(b"\x1a\x45\xdf\xa3"):return _webm(raw,kind)

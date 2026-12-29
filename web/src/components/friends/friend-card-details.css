@@ -86,3 +86,9 @@
 .ij-friend-category-list button[aria-pressed=true]{border-style:solid;color:var(--ij-ink-strong);background:color-mix(in srgb,var(--ij-mint) 20%,transparent);}
 [data-theme=dark] .friend-health-chip[data-health=online],.dark .friend-health-chip[data-health=online]{color:#9cd8bc;}
 [data-theme=dark] .friend-health-chip[data-health=restricted],.dark .friend-health-chip[data-health=slow],.dark .friend-recommend-chip{color:#f0d089;}
+
+/* Community UI audit: keep unusually long friend tags inside their original card. */
+.ij-friend-entry-tags{min-width:0}
+.ij-friend-entry-tags span{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.ij-friend-entry .friend-card-excerpt{overflow-wrap:anywhere}
+.ij-friend-entry-footer{flex-wrap:wrap}

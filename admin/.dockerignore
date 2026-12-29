@@ -25,3 +25,10 @@ logs
 # 杂项
 *.ipynb
 design-md
+
+**/dist*
+.local*
+**/.local*
+test-results
+playwright-report
+coverage

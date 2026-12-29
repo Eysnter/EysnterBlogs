@@ -5,7 +5,7 @@ import { activeAppearancePreview, appearanceForPreview } from "./appearance-prev
 import { designFeed } from "./design-preview-fixtures";
 export interface Article {
  updated:string; id:number; slug:string; title:string; published:string; tags:string[]; category:string;
- description:string; pinned:boolean; image:string; raw_image?:string; show_cover?:boolean; words:number; revision:string; body:string;
+ description:string; series?:string; seriesOrder?:number; pinned:boolean; image:string; raw_image?:string; show_cover?:boolean; words:number; revision:string; body:string;
 }
 
 export async function readArticles(id = "") {
@@ -28,7 +28,7 @@ export async function readProfile(request?:Request):Promise<{
  site_signature?:string;
  profile_image?:string;
  appearance_settings?:Record<string, unknown>;
- visitAnalytics?:{enabled?:boolean;publicEnabled?:boolean;articlePublicEnabled?:boolean;performanceEnabled?:boolean;eventKeys?:string[]};
+ visitAnalytics?:{enabled?:boolean;publicEnabled?:boolean;articlePublicEnabled?:boolean;performanceEnabled?:boolean;eventKeys?:string[];demoDataAllowed?:boolean;demoDataEnabled?:boolean};
 }> {
  const headers=new Headers();
  // Server-owned deployment origin selects this site; never trust a browser-supplied Origin.
@@ -116,3 +116,4 @@ export async function articleIndex(request:Request) {
    days:Math.max(1,Math.floor((Date.now()-(Number.isFinite(startMs)?startMs:Date.UTC(2025,2,20)))/86400000)),lastActivity:latest?new Date(latest).toISOString():null}
  };
 }
+

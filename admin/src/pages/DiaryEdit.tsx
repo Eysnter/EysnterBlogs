@@ -42,6 +42,7 @@ export default function DiaryEdit() {
     tagInput: '',
     is_public: false,
   });
+  const [originalMood, setOriginalMood] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -55,6 +56,7 @@ export default function DiaryEdit() {
     setLoading(true);
     try {
       const diary: DiaryResponse = await Service.getDiaryApiV1DiariesDiaryIdGet(Number(id));
+      setOriginalMood(diary.mood || '');
       const gal: GalleryImage[] = Array.isArray(diary.gallery_images)
         ? diary.gallery_images
             .filter((item): item is GalleryImage => Boolean(item && typeof item.src === 'string' && item.src.trim()))
@@ -311,7 +313,7 @@ export default function DiaryEdit() {
   };
 
   const isCustomMood =
-    Boolean(formData.mood) && !SHIRONE_MOOD_PRESETS.some((p) => p.value === formData.mood);
+    Boolean(originalMood) && !SHIRONE_MOOD_PRESETS.some((p) => p.value === originalMood);
 
   return (
     <div className="wc-page diary-edit-page">
@@ -521,7 +523,7 @@ export default function DiaryEdit() {
                   {SHIRONE_MOOD_PRESETS.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
-                  {isCustomMood && <option value={formData.mood}>自定义：{formData.mood}</option>}
+                  {isCustomMood && <option value={originalMood}>自定义：{originalMood}</option>}
                 </select>
               </div>
 

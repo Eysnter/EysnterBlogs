@@ -1,0 +1,68 @@
+/* An independent title-first paper sheet. Existing Journal cards have no
+   editorial template marker and never match these selectors. */
+html[data-site-theme="island-journal"] .ij-post-card[data-island-card-template="editorial-paper"] {
+ min-width:0; border:1px solid var(--ij-border); border-radius:14px!important;
+ background:var(--ij-paper); color:var(--ij-ink); box-shadow:0 3px 12px color-mix(in srgb,var(--ij-ink) 5%,transparent);
+}
+html[data-site-theme="island-journal"] .ij-editorial-card:hover {transform:translateY(-2px)!important;box-shadow:var(--ij-shadow-hover);}
+.ij-editorial-heading {display:grid;gap:7px;min-width:0;margin-bottom:12px;}
+.ij-editorial-kicker {display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;font-size:12px;color:var(--ij-ink-soft);line-height:1.5;font-weight:700;min-width:0;}
+.ij-editorial-category,.ij-editorial-pin {display:inline-flex;align-items:center;gap:4px;max-width:100%;overflow-wrap:anywhere;}
+.ij-editorial-kicker .ij-editorial-category {
+ padding:2px 7px;border:1px solid color-mix(in srgb,var(--ij-border) 72%,var(--ij-mint));border-radius:4px;
+ background:color-mix(in srgb,var(--ij-paper) 86%,var(--ij-mint-soft));color:var(--ij-ink-strong);
+}
+.ij-editorial-kicker svg {flex-shrink:0;}
+.ij-editorial-date {margin-inline-start:auto;font-variant-numeric:tabular-nums;}
+.ij-editorial-title-link {display:block;min-width:0;}
+.ij-editorial-title-link .ij-post-title {margin:0;font-size:19px;line-height:1.4;font-weight:800;text-wrap:balance;}
+.ij-editorial-title-link:is(:hover,:focus-visible) .ij-post-title {color:var(--ij-link);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;}
+.ij-editorial-card>.ij-editorial-cover {margin:0 0 12px;border:1px solid var(--ij-border);border-radius:8px;flex-shrink:0;}
+.ij-editorial-summary {font-size:13.5px;line-height:1.7;margin:0 0 13px;text-wrap:pretty;}
+.ij-editorial-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-top:auto;padding-top:9px;border-top:1px solid var(--ij-border);font-size:12px;line-height:1.5;min-width:0;color:var(--ij-ink-soft);}
+.ij-editorial-tags,.ij-editorial-stats {display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:4px 9px;}
+.ij-editorial-tags a {max-width:100%;overflow-wrap:anywhere;color:var(--ij-ink-soft);}
+.ij-editorial-tags a:is(:hover,:focus-visible),.ij-editorial-category:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px;}
+.ij-editorial-stats {margin-inline-start:auto;font-variant-numeric:tabular-nums;}
+.ij-editorial-stats>span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+.ij-editorial-stats>span+span::before {content:"";width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.55;margin-inline-end:1px;}
+html[data-site-theme="island-journal"]:is([data-ij-list="grid"],[data-ij-list="grid-wide-3"]) .ij-editorial-card[data-island-cover-ratio="auto"]>.ij-editorial-cover {max-height:220px;}
+@container (max-width:459px){
+ html[data-site-theme="island-journal"] .ij-editorial-card[data-island-cover-ratio="auto"]>.ij-editorial-cover {max-height:200px;}
+}
+@container (min-width:460px){
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover {
+  grid-template-columns:minmax(0,1fr) minmax(136px,var(--ij-post-cover-width,36%));grid-template-rows:auto minmax(0,1fr) auto;column-gap:16px;
+ }
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover>.ij-editorial-heading {grid-column:1;grid-row:1;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover>.ij-editorial-cover {grid-column:2;grid-row:1/4;margin:0;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover>.ij-editorial-summary {grid-column:1;grid-row:2;align-self:start;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover>.ij-editorial-footer {grid-column:1;grid-row:3;align-self:end;}
+}
+/* Keep the editorial list's grouped paper heading and right-hand image.
+   In auto ratio use a landscape thumbnail, never a full-height crop.
+   Manual ratios and fit options continue to use their selected dimensions. */
+@container (min-width:460px){
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card .ij-editorial-date {margin-inline-start:0;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card .ij-editorial-title-link .ij-post-title {font-size:20px;line-height:1.32;text-wrap:pretty;}
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card[data-island-cover-ratio="auto"].ij-post-card--has-cover>.ij-editorial-cover {
+  align-self:center;aspect-ratio:var(--ij-post-cover-ratio,16 / 9);width:100%;min-height:0;max-height:none;
+ }
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card[data-island-cover-ratio="auto"]:hover>.ij-editorial-cover img {transform:none;}
+}
+
+/* A quiet paper mount connects the otherwise empty top/bottom area of wide
+   list thumbnails. This empty grid item is behind the original image, never
+   crops it, and contributes zero intrinsic size. The underlying custom card
+   background remains visible through the translucent mount. */
+@container (min-width:460px){
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover::after {
+  content:"";grid-column:2;grid-row:1/4;align-self:stretch;justify-self:stretch;min-width:0;min-height:0;
+  margin:-5px -7px;position:relative;z-index:0;pointer-events:none;border:1px solid color-mix(in srgb,var(--ij-border) 80%,transparent);border-radius:12px;
+  background:
+   linear-gradient(var(--ij-border),var(--ij-border)) center top 8px/28% 1px no-repeat,
+   linear-gradient(var(--ij-border),var(--ij-border)) center bottom 8px/28% 1px no-repeat,
+   color-mix(in srgb,var(--ij-border) 12%,transparent);
+ }
+ html[data-site-theme="island-journal"]:is([data-ij-list="list"],[data-ij-list="list-right"]) .ij-editorial-card.ij-post-card--has-cover>.ij-editorial-cover {position:relative;z-index:1;}
+}

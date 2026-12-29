@@ -11,7 +11,7 @@ from app.core.rate_limit import client_ip
 from app.models.md_file import MDFile
 from app.models.site_config import SiteConfig
 from app.models.visit_analytics import VisitAnalyticsSite as Site, VisitAnalyticsSettings as Settings, VisitAnalyticsSession as VisitSession, VisitAnalyticsView as View
-from app.schemas.visit_analytics import VisitSettings, VisitPublic, VisitSummary, VisitPublicArticles
+from app.schemas.visit_analytics import VisitAdminSettings, VisitSettings, VisitPublic, VisitSummary, VisitPublicArticles
 from app.services.visit_analytics_migration import upgrade_core_schema
 from app.services.ip_location import get_ip_location_service, to_country_bucket, to_province_bucket, CHINA_PROVINCES
 from app.services.published_articles import published
@@ -207,6 +207,23 @@ def valid_path(db,path,site_id=1):
         while len(_validity)>1024:_validity.popitem(last=False)
     return value
 
+def local_demo_data_allowed(site):
+    """Only an operator-configured local development origin may use fixture data."""
+    if not site or not site.active or settings.ENVIRONMENT.lower() != "development":
+        return False
+    if os.getenv("BLOG_LOCAL_DEMO_ALLOWED","").strip().lower() not in ("true","1"):
+        return False
+    origin = os.getenv("BLOG_PUBLIC_ORIGIN","").strip().rstrip("/")
+    try:
+        url = urlsplit(origin)
+        if not (url.scheme in ("http","https") and url.hostname in ("localhost","127.0.0.1","::1")
+            and url.port is not None and not url.username and not url.password and not url.path
+            and not url.query and not url.fragment and origin == url.scheme+"://"+url.netloc):
+            return False
+    except ValueError:
+        return False
+    return site.id == 1 or site.origin == origin
+
 def read_settings(db,legacy_missing_ok=False,site_id=1):
     try:row=db.get(Settings,site_id)
     except (OperationalError,ProgrammingError) as exc:
@@ -215,15 +232,17 @@ def read_settings(db,legacy_missing_ok=False,site_id=1):
         missing=(args and args[0]==1146 and "visit_analytics_settings" in str(original)) or str(original)=="no such table: visit_analytics_settings"
         if not legacy_missing_ok or not missing:raise
         db.rollback()
-        return VisitSettings()
+        return VisitAdminSettings()
     active=db.get(Site,site_id)
     enabled=bool(row and row.enabled and active and active.active and (site_id==1 or active.origin in extra_origins()))
-    return VisitSettings(enabled=enabled,publicEnabled=bool(enabled and row.public_enabled),performanceEnabled=bool(enabled and row.performance_enabled),articlePublicEnabled=bool(site_id==1 and enabled and row.public_enabled and row.article_public_enabled),dashboardEnabled=bool(site_id==1 and enabled and row.public_enabled and row.dashboard_enabled))
+    demo_allowed=local_demo_data_allowed(active)
+    return VisitAdminSettings(enabled=enabled,publicEnabled=bool(enabled and row.public_enabled),performanceEnabled=bool(enabled and row.performance_enabled),articlePublicEnabled=bool(site_id==1 and enabled and row.public_enabled and row.article_public_enabled),dashboardEnabled=bool(site_id==1 and enabled and row.public_enabled and row.dashboard_enabled),demoDataAllowed=demo_allowed,demoDataEnabled=bool(demo_allowed and row and row.demo_data_enabled))
 
 def write_settings(db,values,site_id=1):
     site=db.get(Site,site_id)
     if not site:raise LookupError("Site not found")
     if values.enabled and (not site.active or (site_id!=1 and site.origin not in extra_origins())):raise ValueError("Site inactive or origin not approved")
+    if values.demoDataEnabled is True and not local_demo_data_allowed(site):raise ValueError("Simulation is local-only")
     row=db.get(Settings,site_id)
     if row is None:
         row=Settings(id=site_id,performance_enabled=False,article_public_enabled=False);db.add(row)
@@ -234,6 +253,7 @@ def write_settings(db,values,site_id=1):
     row.article_public_enabled=bool(site_id==1 and row.enabled and row.public_enabled and row.article_public_enabled)
     if values.dashboardEnabled is not None:row.dashboard_enabled=values.dashboardEnabled
     row.dashboard_enabled=bool(site_id==1 and row.enabled and row.public_enabled and row.dashboard_enabled)
+    if values.demoDataEnabled is not None:row.demo_data_enabled=values.demoDataEnabled
     db.commit()
     return read_settings(db,site_id=site_id)
 
@@ -315,11 +335,14 @@ def install_collector_access_filter():
 
 def ensure_schema(engine):
     with engine.begin() as conn:upgrade_core_schema(conn)
+    seed_analytics_site(engine)
+    from app.services.visit_analytics_advanced import ensure_advanced_schema
+    ensure_advanced_schema(engine)
+
+def seed_analytics_site(engine):
     with Session(engine) as db:
         if db.get(Site,1) is None:db.add(Site(id=1,name="Eysnter Blog",origin=main_origin(),active=True))
         db.commit()
-    from app.services.visit_analytics_advanced import ensure_advanced_schema
-    ensure_advanced_schema(engine)
 
 def purge(db,when=None):
     now=when or now_utc()

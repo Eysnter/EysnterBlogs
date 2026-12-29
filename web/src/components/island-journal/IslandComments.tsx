@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, Button, Card, Divider, Input, NoData, Notification, Tag, Title } from "animal-island-ui";
+import "./island-discovery.css";
+import "./island-comments.css";
 import { IslandIcon, type IslandIconName } from "./IslandIcon";
+import {commentMemberToken,verifyCommentMember,subscribeCommentMemberChanges,savedGuestNickname,type MemberState} from "../../utils/native-comment-member";
 
 interface CommentNode {
 	id: number;
@@ -8,10 +11,13 @@ interface CommentNode {
 	parent_id: number | null;
 	nickname: string;
 	avatar?: string;
+	avatar_url?: string;
 	website?: string;
 	content: string;
 	mood?: string;
 	is_admin?: boolean;
+	is_owner?: boolean;
+	is_member?: boolean;
 	likes: number;
 	created_at: string;
 	replies?: CommentNode[];
@@ -22,6 +28,7 @@ interface IslandCommentsProps {
 	pageTitle: string;
 	enabled?: boolean;
 	requireModeration?: boolean;
+	designPreview?:boolean;
 }
 
 const MOOD_OPTIONS: { key: string; label: string; icon: IslandIconName }[] = [
@@ -40,13 +47,18 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 	pageTitle,
 	enabled = true,
 	requireModeration = false,
+	designPreview=false,
 }) => {
 	const guestbook = pageKey === "guestbook";
 	const [items, setItems] = useState<CommentNode[]>([]);
 	const [total, setTotal] = useState(0);
-	const [loading, setLoading] = useState(true);
+	const [loading, setLoading] = useState(!designPreview);
+	const [loadFailed, setLoadFailed] = useState(false);
+	const loadRequest = useRef(0);
 	const [submitting, setSubmitting] = useState(false);
 
+	const [member,setMember]=useState<MemberState>({kind:"anonymous"});
+	const [memberRefresh,setMemberRefresh]=useState(0);
 	const [nickname, setNickname] = useState("");
 	const [email, setEmail] = useState("");
 	const [website, setWebsite] = useState("");
@@ -56,40 +68,70 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 	const [likedIds, setLikedIds] = useState<Record<number, boolean>>({});
 
 	useEffect(() => {
+        if(designPreview)return;
 		try {
 			const saved = JSON.parse(localStorage.getItem(VISITOR_STORAGE_KEY) || "null");
 			if (saved && typeof saved === "object") {
-				if (typeof saved.nickname === "string") setNickname(saved.nickname);
+				if (typeof saved.nickname === "string"&&saved.nickname) setNickname(saved.nickname);
+				else setNickname(savedGuestNickname());
 				if (typeof saved.email === "string") setEmail(saved.email);
 				if (typeof saved.website === "string") setWebsite(saved.website);
-			}
-		} catch {}
+			} else setNickname(savedGuestNickname());
+		} catch {setNickname(savedGuestNickname());}
 	}, []);
 
+	useEffect(()=>designPreview?undefined:subscribeCommentMemberChanges(()=>setMemberRefresh(v=>v+1)),[designPreview]);
+	useEffect(()=>{
+	 if(!enabled||designPreview)return;
+	 const token=commentMemberToken();const abort=new AbortController();
+	 if(!token){setMember({kind:"anonymous"});return}
+	 setMember({kind:"checking",token});
+	 void verifyCommentMember(token,abort.signal).then(value=>{if(!abort.signal.aborted&&commentMemberToken()===token)setMember(value)}).catch(()=>{});
+	 return()=>abort.abort()
+	},[enabled,memberRefresh,designPreview]);
+
 	const loadComments = useCallback(async () => {
+		const request = ++loadRequest.current;
 		setLoading(true);
+		setLoadFailed(false);
 		try {
 			const res = await fetch(`/api/comments/?page_key=${encodeURIComponent(pageKey)}`, {
 				cache: "no-store",
 			});
 			if (!res.ok) throw new Error("Failed");
 			const data = await res.json();
+			if(request!==loadRequest.current)return;
 			setItems(Array.isArray(data.items) ? data.items : []);
 			setTotal(Number(data.total || 0));
 		} catch {
-			setItems([]);
+			if(request===loadRequest.current){setItems([]);setTotal(0);setLoadFailed(true);}
 		} finally {
-			setLoading(false);
+			if(request===loadRequest.current)setLoading(false);
 		}
 	}, [pageKey]);
 
 	useEffect(() => {
-		if (enabled) loadComments();
-	}, [enabled, loadComments]);
+		if (enabled&&!designPreview) loadComments();
+	}, [enabled, loadComments,designPreview]);
+
+    useEffect(()=>{
+        if(designPreview||loading)return;
+        let timer:number|undefined,focused:HTMLElement|null=null;
+        const focus=()=>{const match=/^#comment-([1-9]\d{0,9})$/.exec(window.location.hash);if(!match)return;
+            const node=document.getElementById("comment-"+match[1]);if(!node)return;
+            node.scrollIntoView({block:"center",behavior:"instant"});node.classList.add("ij-comment-focus");focused=node;
+            if(timer)clearTimeout(timer);timer=window.setTimeout(()=>node.classList.remove("ij-comment-focus"),1800)};
+        const frame=requestAnimationFrame(focus);window.addEventListener("hashchange",focus);
+        return()=>{cancelAnimationFrame(frame);window.removeEventListener("hashchange",focus);if(timer)clearTimeout(timer);focused?.classList.remove("ij-comment-focus")};
+    },[items,loading,designPreview]);
 
 	const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		if (!nickname.trim()) {
+        if(designPreview)return;
+		const token=commentMemberToken();
+		const authenticated=member.kind==="member"&&member.token===token;
+		if ((member.kind==="member"&&!authenticated)||member.kind==="checking"||member.kind==="error"||(token&&member.kind==="anonymous"&&member.rejectedToken!==token)) {setMemberRefresh(v=>v+1);Notification.warning({message:"账号状态有变化，请确认身份后再发送"});return;}
+		if (!authenticated&&!nickname.trim()) {
 			Notification.warning({ message: "请先填写你的称呼", description: "告诉岛主怎么称呼你吧" });
 			return;
 		}
@@ -99,7 +141,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 		}
 		setSubmitting(true);
 		try {
-			try {
+			if(!authenticated)try {
 				localStorage.setItem(
 					VISITOR_STORAGE_KEY,
 					JSON.stringify({ nickname: nickname.trim(), email: email.trim(), website: website.trim() }),
@@ -108,21 +150,22 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 
 			const res = await fetch("/api/comments/", {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: { "Content-Type": "application/json",...(authenticated?{Authorization:"Bearer "+token}:{}) },
 				body: JSON.stringify({
 					page_key: pageKey,
 					page_title: pageTitle,
-					nickname: nickname.trim(),
-					email: email.trim(),
-					website: website.trim(),
+					nickname: authenticated?"":nickname.trim(),
+					email: authenticated?"":email.trim(),
+					website: authenticated?"":website.trim(),
 					content: content.trim(),
-					mood,
-					parent_id: replyTo ? replyTo.id : null,
+					mood_tag:mood,
+					reply_to_id: replyTo ? replyTo.id : null,
 					hp: "",
 				}),
 			});
 			const data = await res.json().catch(() => ({}));
 			if (!res.ok) {
+                if(authenticated&&res.status===401)setMemberRefresh(v=>v+1);
 				Notification.error({
 					message: "发送失败",
 					description: typeof data.detail === "string" ? data.detail : "请稍后再试",
@@ -167,9 +210,9 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 	const renderNode = (node: CommentNode, depth = 0) => (
 		<div
 			key={node.id}
+			id={"comment-"+node.id}
+            className={"ij-comment-node"+(depth>0?" is-reply":"")}
 			style={{
-				marginLeft: depth > 0 ? 22 : 0,
-				padding: depth > 0 ? "12px 14px" : "16px 18px",
 				borderRadius: 18,
 				background: depth > 0 ? "var(--ij-paper)" : "var(--ij-paper-warm)",
 				border: "1.5px solid var(--ij-border)",
@@ -178,18 +221,19 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 			}}
 		>
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-				<div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-					<Avatar size={36} src={node.avatar || undefined} alt={node.nickname}>
+				<div className="ij-comment-author" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+					<Avatar size={36} src={node.avatar_url || node.avatar || undefined} alt={node.nickname}>
 						{node.nickname.slice(0, 1)}
 					</Avatar>
 					<div>
 						<div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
 							<strong style={{ fontSize: 14, color: "var(--ij-ink-strong)" }}>{node.nickname}</strong>
-							{node.is_admin && (
+							{(node.is_owner || node.is_admin) && (
 								<Tag size="small" variant="solid" color="app-teal">
 									岛主
 								</Tag>
 							)}
+                            {node.is_member===true&&!node.is_owner&&<Tag size="small" color="app-teal" variant="soft">注册成员</Tag>}
 						</div>
 						<span style={{ fontSize: 11.5, color: "var(--ij-ink-soft)" }}>
 							{(node.created_at || "").replace("T", " ").slice(0, 16)}
@@ -224,7 +268,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 				{node.content}
 			</div>
 			{node.replies && node.replies.length > 0 && (
-				<div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+				<div className="ij-comment-replies" style={{ display: "grid", gap: 10, marginTop: 4 }}>
 					{node.replies.map((child) => renderNode(child, depth + 1))}
 				</div>
 			)}
@@ -247,7 +291,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 					<NoData variant="simple" title={guestbook ? "岛主暂时关闭了留言板" : "岛主暂时关闭了本文评论区"} />
 				) : (
 					<>
-						<form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
+						<form className="ij-comment-form" onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
 							{replyTo && (
 								<div
 									style={{
@@ -268,7 +312,8 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 								</div>
 							)}
 
-							<div className="ij-comment-inputs" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+                            <div className="ij-comment-member" style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",fontSize:13,color:"var(--ij-ink-soft)"}}>{member.kind==="member"?<><Tag size="small" color="app-teal" variant="soft">已登录账号</Tag><strong>{member.profile.nickname}</strong><span>使用本站账号发表评论</span><a href="/chat/">账号管理</a></>:<><a href="/chat/">登录或注册正式账号</a><span>{member.kind==="checking"?"正在验证账号…":member.kind==="error"?member.notice:member.notice||"也可以匿名留言"}</span>{member.kind==="error"&&<button type="button" onClick={()=>setMemberRefresh(v=>v+1)}>重试</button>}</>}</div>
+							{member.kind!=="member"&&<div className="ij-comment-inputs" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: 10 }}>
 								<label className="ij-comment-field"><span>昵称（必填）</span><Input autoComplete="nickname" aria-required="true"
 									value={nickname}
 									onChange={(e) => setNickname(e.target.value)}
@@ -291,7 +336,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 									maxLength={200}
 									prefix={<IslandIcon name="link" size={15} />}
 								/></label>
-							</div>
+							</div>}
 
 							<div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
 								{MOOD_OPTIONS.map((m) => (
@@ -340,6 +385,8 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 							<div style={{ textAlign: "center", padding: 20, fontSize: 13.5, color: "var(--ij-ink-soft)" }}>
 								正在打捞岛民留言...
 							</div>
+						) : loadFailed ? (
+							<div role="alert" style={{textAlign:"center",padding:16,display:"grid",justifyItems:"center",gap:8}}><span>留言加载失败，请稍后重试。</span><Button type="default" size="small" onClick={loadComments}>重试</Button></div>
 						) : items.length === 0 ? (
 							<NoData
 								variant="default"
@@ -348,7 +395,7 @@ export const IslandComments: React.FC<IslandCommentsProps> = ({
 								description={guestbook ? "来寄出第一封信吧" : "快来写下你的第一封海岛漂流瓶吧"}
 							/>
 						) : (
-							<div style={{ display: "grid", gap: 12 }}>{items.map((node) => renderNode(node))}</div>
+							<div className="ij-comment-list" style={{ display: "grid", gap: 12 }}>{items.map((node) => renderNode(node))}</div>
 						)}
 					</>
 				)}

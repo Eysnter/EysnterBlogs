@@ -1,0 +1,46 @@
+.waline-ai-panel{display:grid;gap:18px;padding:20px;min-width:0}
+.waline-ai-head,.waline-ai-title,.waline-ai-switch-row,.waline-ai-inbox-head,.waline-ai-task-head,.waline-ai-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;min-width:0;flex-wrap:wrap}
+.waline-ai-title{justify-content:flex-start;flex-wrap:nowrap}
+.waline-ai-title>svg{flex-shrink:0;color:var(--primary-600)}
+.waline-ai-panel h2,.waline-ai-panel h3{margin:0;font-size:17px;line-height:1.5}
+.waline-ai-panel h3{font-size:15px}
+.waline-ai-panel p{margin:0;line-height:1.6;overflow-wrap:anywhere}
+.waline-ai-title p,.waline-ai-switch-row p,.waline-ai-inbox-head p,.waline-ai-muted{font-size:13px;color:var(--text-secondary)}
+.waline-ai-settings{display:grid;gap:14px;justify-items:stretch;border-block:1px solid var(--hairline);padding:16px 0}
+.waline-ai-switch-row>div{flex:1 1 220px}
+.waline-ai-switch{width:46px;height:26px;border-radius:16px;border:1px solid var(--hairline);background:var(--bg-secondary);display:flex;align-items:center;padding:3px;transition:background-color .15s;flex-shrink:0;cursor:pointer}
+.waline-ai-switch>span{width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.waline-ai-switch[aria-checked=true]{background:var(--primary-600);border-color:var(--primary-600)}
+.waline-ai-switch[aria-checked=true]>span{transform:translateX(19px)}
+.waline-ai-switch:focus-visible{outline:2px solid var(--primary-600);outline-offset:3px}
+.waline-ai-switch:disabled{opacity:.5;cursor:not-allowed}
+.waline-ai-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;align-items:center}
+.waline-ai-meta>span{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--hairline);padding:3px 8px;border-radius:5px}
+.wai-ok{color:var(--text-primary);background:#31926f12}
+.wai-warn{color:var(--text-primary);background:#d49a3a20}
+.wai-emotion{background:#31926f15;color:var(--text-primary)}
+.wai-intent{background:#5185ca16;color:var(--text-primary)}
+.waline-ai-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.waline-ai-form label{display:grid;gap:6px;font-size:13px;min-width:0}
+.waline-ai-form .appearance-input{width:100%;min-width:0}
+.waline-ai-consent{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--text-secondary)}
+.waline-ai-consent input{flex-shrink:0;margin-top:4px;accent-color:var(--primary-600)}
+.waline-ai-settings>button{justify-self:start}
+.waline-ai-error{border:1px solid var(--hairline);background:#c1434514;color:var(--text-primary);border-radius:7px;padding:8px 12px}
+.waline-ai-notice{border:1px solid var(--hairline);background:#31926f12;color:var(--text-primary);border-radius:7px;padding:8px 12px}
+.waline-ai-inbox{display:grid;gap:14px}
+.waline-ai-empty{display:grid;justify-items:center;gap:8px;text-align:center;color:var(--text-secondary);padding:28px 10px}
+.waline-ai-empty>span{font-size:13px}
+.waline-ai-list{list-style:none;display:grid;gap:0;padding:0;margin:0}
+.waline-ai-list>li{padding:14px 0;border-top:1px solid var(--hairline);display:grid;gap:9px}
+.waline-ai-task-head>div{display:flex;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere;align-items:baseline;min-width:0}
+.waline-ai-task-head>div>span{font-size:13px;color:var(--text-secondary)}
+.waline-ai-list blockquote{margin:0;padding:10px 12px;background:var(--bg-secondary);border-radius:8px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-secondary)}
+.waline-ai-reply{display:flex;gap:7px;align-items:flex-start}
+.waline-ai-reply>svg{flex-shrink:0;margin-top:4px;color:var(--primary-600)}
+.waline-ai-actions{justify-content:flex-end;gap:7px}
+.waline-ai-actions .waline-ai-muted{margin-right:auto}
+@media(max-width:500px){.waline-ai-panel{padding:14px}.waline-ai-title p{font-size:12px}.waline-ai-head{align-items:start}.waline-ai-actions{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){.waline-ai-switch,.waline-ai-switch>span{transition:none}}
+
+.waline-ai-inbox-head>select{width:min(100%,180px)}

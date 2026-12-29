@@ -1,5 +1,5 @@
 import type { SidebarPage, SidebarWidget } from "@/types/sidebarConfig";
-import {widgetType,canCopyWidget,normalizeIslandCenterItems,type IslandCenterItem} from "./island-center-layout";
+import {widgetType,canCopyWidget,isIslandCenterPortable,normalizeIslandCenterItems,type IslandCenterItem} from "./island-center-layout";
 
 export type PageWidgetScope =
 	| "default"
@@ -9,6 +9,7 @@ export type PageWidgetScope =
 	| "circle"
 	| "music"
 	| "skills"
+	| "anime"
 	| "dashboard";
 
 export type UniversalWidgetId =
@@ -51,6 +52,9 @@ export type DedicatedWidgetId =
 	| "skill-learning"
 	| "skill-categories"
 	| "skill-projects"
+	| "anime-status"
+	| "anime-genres"
+	| "anime-watching"
 	| "dash-status"
 	| "dash-content"
 	| "dash-today"
@@ -111,6 +115,12 @@ export interface CustomWidgetDef {
 }
 
 export type IslandWidgetClockStyle='digital'|'analog'|'flip'|'lcd';
+export type IslandWidgetWeatherStyle='simple'|'detailed';
+export type IslandWidgetWeatherLocationMode='current'|'region';
+export function sanitizeWeatherRegion(value:unknown):string{const s=typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,60):'';return /\p{L}/u.test(s)&&/^[\p{L}\p{M}0-9 ,，·'’-]+$/u.test(s)?s:''}
+export type IslandWidgetCalendarStyle='writing'|'lunar';
+export type IslandWidgetGreetingStyle='classic'|'postcard';
+export type IslandWidgetTimeProgressStyle='bars'|'year-ring';
 export interface PageWidgetItem {
 	id: PageWidgetId;
 	slot: "top" | "sticky";
@@ -122,14 +132,25 @@ export interface PageWidgetItem {
 	surfaceStyle?: WidgetSurfaceStyle;
 	chartTooltipMode?: ChartTooltipMode;
 	clockStyle?: IslandWidgetClockStyle;
+  weatherStyle?: IslandWidgetWeatherStyle;
+  weatherLocationMode?: IslandWidgetWeatherLocationMode;
+  weatherRegion?: string;
+  calendarStyle?: IslandWidgetCalendarStyle;
+  greetingStyle?: IslandWidgetGreetingStyle;
+  timeProgressStyle?: IslandWidgetTimeProgressStyle;
 	minHeight?: number;
 	recentStyle?: "cards" | "timeline";
 	recentMode?: "scroll" | "pagination";
 }
 
-export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"> {
- const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode">={};
+export function widgetInstanceOptions(raw:Record<string,unknown>,id:string):Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"|"weatherStyle"|"weatherLocationMode"|"weatherRegion"|"calendarStyle"|"greetingStyle"|"timeProgressStyle"> {
+ const result:Pick<PageWidgetItem,"minHeight"|"recentStyle"|"recentMode"|"weatherStyle"|"weatherLocationMode"|"weatherRegion"|"calendarStyle"|"greetingStyle"|"timeProgressStyle">={};
  if(typeof raw.minHeight==="number"&&Number.isFinite(raw.minHeight)&&raw.minHeight>0)result.minHeight=Math.max(80,Math.min(1200,Math.round(raw.minHeight)));
+ if(id==="weather"&&(raw.weatherStyle==="simple"||raw.weatherStyle==="detailed"))result.weatherStyle=raw.weatherStyle;
+ if(id==="weather"){if(raw.weatherLocationMode==="current"||raw.weatherLocationMode==="region")result.weatherLocationMode=raw.weatherLocationMode;const region=sanitizeWeatherRegion(raw.weatherRegion);if(region)result.weatherRegion=region;}
+ if(id==="calendar"&&(raw.calendarStyle==="writing"||raw.calendarStyle==="lunar"))result.calendarStyle=raw.calendarStyle;
+ if(id==="greeting-card"&&(raw.greetingStyle==="classic"||raw.greetingStyle==="postcard"))result.greetingStyle=raw.greetingStyle;
+ if(id==="time-progress"&&(raw.timeProgressStyle==="bars"||raw.timeProgressStyle==="year-ring"))result.timeProgressStyle=raw.timeProgressStyle;
  if(id==="friend-rss-mini"){
   if(raw.recentStyle==="cards"||raw.recentStyle==="timeline")result.recentStyle=raw.recentStyle;
   if(raw.recentMode==="scroll"||raw.recentMode==="pagination")result.recentMode=raw.recentMode;
@@ -253,6 +274,7 @@ export interface PageWidgetLayout {
 	right: PageWidgetItem[];
 	center?: IslandCenterItem[];
 	clockPlacementVersion?:1;
+  discoveryPlacementVersion?:1;
 }
 
 export type PageWidgetsConfig = Record<PageWidgetScope, PageWidgetLayout>;
@@ -284,6 +306,7 @@ export const PAGE_WIDGET_SCOPES: readonly PageWidgetScope[] = [
 	"circle",
 	"music",
 	"skills",
+	"anime",
 	"dashboard",
 ];
 
@@ -319,6 +342,7 @@ const DEDICATED_BY_SCOPE: Record<PageWidgetScope, readonly DedicatedWidgetId[]> 
 		"skill-categories",
 		"skill-projects",
 	],
+	anime: ["anime-status","anime-genres","anime-watching"],
 	dashboard: [
 		"dash-status",
 		"dash-content",
@@ -342,6 +366,7 @@ export function isWidgetAllowedOnScope(scope: PageWidgetScope, id: string, islan
 	if(widgetType(id)!==id)return island;
 	if(id==='island-clock')return island;
 	if(id==="chat-overview")return true;
+	if(id.startsWith("anime-"))return island && (DEDICATED_BY_SCOPE.anime as readonly string[]).includes(id);
 	if (id === "toc") return scope === "post";
 	if (isCustomWidgetId(id)) return true;
 	if (isUniversalWidgetId(id)) return true;
@@ -436,6 +461,7 @@ export const DEFAULT_PAGE_WIDGETS: PageWidgetsConfig = {
 			{ id: "skill-projects", slot: "top" },
 		],
 	},
+	anime:{left:[{id:"profile",slot:"top"},{id:"music",slot:"top"}],right:[{id:"tags",slot:"top"}]},
 	dashboard: {
 		left: [],
 		right: [
@@ -529,6 +555,7 @@ export const DEFAULT_ISLAND_PAGE_WIDGETS: PageWidgetsConfig = {
 			{ id: "skill-projects", slot: "sticky" },
 		],
 	},
+	anime:{left:[{id:"anime-status",slot:"top"},{id:"anime-watching",slot:"top"}],right:[{id:"anime-genres",slot:"top"}]},
 	dashboard: {
 		left: [
 			{ id: "dash-status", slot: "top" },
@@ -547,10 +574,10 @@ export function normalizeIslandClockStyle(value:unknown):IslandWidgetClockStyle|
 type LegacyIslandClock={showHudClock?:unknown;clockStyle?:unknown};
 function migrateIslandClock(layout:PageWidgetLayout,legacy:LegacyIslandClock={}):PageWidgetLayout{
  const fallback=layout.clockPlacementVersion===1?'digital' as const:normalizeIslandClockStyle(legacy.clockStyle)||"digital";
- const normalize=(items:PageWidgetItem[])=>items.map(item=>item.id==="island-clock"?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
- const left=normalize(layout.left),right=normalize(layout.right);
- if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right].some(x=>x.id==="island-clock"))right.unshift({id:"island-clock",slot:"top",clockStyle:fallback});
- return {...layout,left,right,clockPlacementVersion:1};
+ const normalize=<T extends {id:string;clockStyle?:IslandWidgetClockStyle}>(items:T[]):T[]=>items.map(item=>item.id==="island-clock"?{...item,clockStyle:normalizeIslandClockStyle(item.clockStyle)||fallback}:item);
+ const left=normalize(layout.left),right=normalize(layout.right),center=Array.isArray(layout.center)?normalize(layout.center):undefined;
+ if(layout.clockPlacementVersion!==1&&legacy.showHudClock!==false&&![...left,...right,...(center??[])].some(x=>x.id==="island-clock"))right.unshift({id:"island-clock",slot:"top",clockStyle:fallback});
+ return {...layout,left,right,...(center?{center}:{}),clockPlacementVersion:1};
 }
 for(const scope of PAGE_WIDGET_SCOPES)DEFAULT_ISLAND_PAGE_WIDGETS[scope]=migrateIslandClock(DEFAULT_ISLAND_PAGE_WIDGETS[scope]);
 export function mergeIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={}): PageWidgetsConfig {
@@ -568,8 +595,9 @@ export function mergeIslandPageWidgets(raw: unknown,legacy:LegacyIslandClock={})
 			left: sanitizeColumn(scope, obj.left, seen,true),
 			right: sanitizeColumn(scope, obj.right, seen,true),
 			...(obj.clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+      ...(obj.discoveryPlacementVersion===1?{discoveryPlacementVersion:1 as const}:{}),
 			...(Array.isArray(obj.center)?{center:normalizeIslandCenterItems(obj.center,scope,seen,(entry,id)=>{
-				const sanitized=sanitizeColumn(scope,[{...entry,id:canCopyWidget(id)?id:"dash-activity"}],new Set(),true)[0];
+				const sanitized=sanitizeColumn(scope,[{...entry,id:isIslandCenterPortable(id)?id:"dash-activity"}],new Set(),true)[0];
 				return {...sanitized,id,slot:entry.slot==="sticky"?"sticky":"top"};
 			})}:{}),
 		},legacy);
@@ -589,6 +617,7 @@ export function clonePageWidgetsConfig(src: PageWidgetsConfig = DEFAULT_PAGE_WID
 			left: src[scope].left.map(cloneItem),
 			right: src[scope].right.map(cloneItem),
 			...(src[scope].clockPlacementVersion===1?{clockPlacementVersion:1 as const}:{}),
+      ...(src[scope].discoveryPlacementVersion===1?{discoveryPlacementVersion:1 as const}:{}),
 			...(src[scope].center?{center:src[scope].center.map(item=>({...item,...(item.cardBg?{cardBg:cloneWidgetCardBg(item.cardBg)}:{}),...(item.visibility?{visibility:{...item.visibility}}:{})}))}:{}),
 		};
 	}
@@ -763,6 +792,9 @@ export function wc3GridModifier(layout: PageWidgetLayout): string {
 }
 
 export const CENTER_CARD_CATALOG = [
+  {scope:"home",id:"center-home-random",label:"随机阅读卡片"},
+  {scope:"post",id:"center-post-related",label:"相关文章卡片"},
+  {scope:"post",id:"center-post-random",label:"随机阅读卡片"},
   {
     "scope": "dashboard",
     "id": "dashboard-hero",
@@ -917,7 +949,10 @@ export const CENTER_CARD_CATALOG = [
     "scope": "skills",
     "id": "skills-main",
     "label": "技能展示主卡片"
-  }
+  },
+  {"scope":"anime","id":"anime-main","label":"追番手账标题"},
+  {"scope":"anime","id":"anime-filters","label":"番剧筛选"},
+  {"scope":"anime","id":"anime-shelf","label":"番剧书架"}
 ] as const;
 
 export type CenterCardId = (typeof CENTER_CARD_CATALOG)[number]['id'];
