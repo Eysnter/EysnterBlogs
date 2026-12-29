@@ -73,3 +73,7 @@ web/public/assets/shirone-examples/
 **/dist_*/
 /backend/chat-uploads/
 /uploads/
+
+# Public articles are supplied by the API; keep only the empty static collection marker.
+/web/src/content/posts/**
+!/web/src/content/posts/.gitkeep

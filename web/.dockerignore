@@ -4,7 +4,8 @@ dist*
 .shirones
 .git
 .env*
-src/content/posts
+src/content/posts/**
+!src/content/posts/.gitkeep
 *.log
 *test.mjs
 
